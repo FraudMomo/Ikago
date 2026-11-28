@@ -74,6 +74,7 @@ final class TabController: NSObject, WebTabDelegate {
     func startIfNeeded() {
         guard page == nil, internalView == nil, !isClosing else { return }
         if let builtIn = InternalPage(url: tab.url) { tab.isHibernating = false; return showInternal(builtIn) }
+        if CrashReports.shared.holds(tab.id) { return showHeldAfterCrash() }
         // Attaching a fresh WKWebView can publish its initial about:blank URL through KVO.
         // Keep the requested destination before attaching, rather than reading the live model again.
         let destination = tab.url

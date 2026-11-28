@@ -38,6 +38,9 @@ final class CrashReports: NSObject {
     private(set) var asking = false
     /// Saving the report (macOS may still be writing its own).
     private(set) var saving = false
+    /// After a run that ended unexpectedly, the tabs it had open stay unloaded until the person opens each one: a page
+    /// that brings Ikago down would otherwise do it again at every launch, before the person could close it.
+    @ObservationIgnored private var heldTabs: Set<String> = []
 
     private var folder: URL { WebProfiles.isTestMode ? SessionStore.testDirectory : AppIdentity.dataDirectory }
     private var markerURL: URL { folder.appending(path: "Running.json") }
@@ -74,6 +77,16 @@ final class CrashReports: NSObject {
         }
     }
     nonisolated(unsafe) private static var markerPath: URL?
+
+    /// Right after `start`: when the last run ended unexpectedly, the restored tabs wait to be opened (`holds`).
+    func holdPages(of tabs: [String]) {
+        if unexpected != nil { heldTabs = Set(tabs) }
+    }
+
+    /// Whether this restored tab waits for the person to open it.
+    func holds(_ tab: String) -> Bool { heldTabs.contains(tab) }
+
+    func release(_ tab: String) { heldTabs.remove(tab) }
 
     /// Updates the marker with what Ikago is doing now, such as "imported 340 tabs".
     func note(_ event: String) {

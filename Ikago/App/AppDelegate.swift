@@ -51,6 +51,7 @@ final class AppDelegate: NSObject, IKCEFApplicationDelegate {
         Task { @MainActor in
             state = BrowserState()
             CrashReports.shared.start { self.state?.tabs.count ?? 0 }
+            CrashReports.shared.holdPages(of: state.tabs.map(\.id) + state.pendingWindows.flatMap { $0.tabs.map(\.id) })
             let profiles = Set(state.spaces.map(\.profileID))
             if BrowserRuntime.runs(.chromium) {
                 while !IKCEFRuntime.ready { try? await Task.sleep(for: .milliseconds(10)) }

@@ -33,6 +33,18 @@ extension TabController {
         return true
     }
 
+    /// Ikago closed unexpectedly last time, maybe because of this page: it waits for the person to open it again.
+    func showHeldAfterCrash() {
+        present(ErrorPageView(url: tab.url, message: "Ikago closed unexpectedly, so this page wasn’t opened again in case it was the cause.",
+                              isDark: browserState?.isDark == true, title: "Page not reopened", symbol: "arrow.clockwise",
+                              retryTitle: "Open Page") { [weak self] in
+            guard let self else { return }
+            CrashReports.shared.release(self.tab.id)
+            self.hideError()
+            self.startIfNeeded()
+        })
+    }
+
     // MARK: Error page
     func showError(_ message: String) {
         present(ErrorPageView(url: tab.url, message: message, isDark: browserState?.isDark == true) { [weak self] in
