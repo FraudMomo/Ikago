@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Settings ▸ Customize: a live mockup of the current layout. The sidebar has its top and bottom rows; Top Tabs has the
-/// toolbar's left and right instead. Both have the inside of the address field, and the icons-only sidebar its foot.
+/// Settings ▸ Customize: a live mockup of the current layout. The sidebar has its top row (beside the traffic lights and
+/// at its end) and bottom row, and beside the address when it sits above the page; Top Tabs has the toolbar's left and
+/// right instead. Both have the inside of the address field, and the icons-only sidebar its top and foot.
 /// Drag items into any place, reorder within one, hover and click − to remove, drag (or click) from Available to add.
 struct CustomizeSection: View {
     let state: BrowserState
@@ -10,7 +11,7 @@ struct CustomizeSection: View {
         let colors = state.palette
         let tabs = state.usesTabsLayout
         PageSection(title: "Customize",
-                    footer: "Drag items into a row, into the address field or into the icons-only sidebar. Drag the address between the sidebar and above the page. Hover and click − to remove; click an item in Available to add it.") {
+                    footer: "Drag items into a row, into or beside the address field, or into the icons-only sidebar. Drag the address between the sidebar and above the page. Hover and click − to remove; click an item in Available to add it.") {
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
                     Spacer()
@@ -52,12 +53,12 @@ private struct SidebarMockup: View {
             VStack(spacing: 6) {
                 VStack(spacing: 3) { ForEach(0..<3, id: \.self) { _ in Circle().fill(colors.tertiary).frame(width: 7, height: 7) } }
                     .padding(.top, 4)
-                ZoneView(zone: .rail, state: state, colors: colors, vertical: true)
+                ZoneView(zone: .railTop, state: state, colors: colors, vertical: true)
                 ForEach(0..<4, id: \.self) { i in
                     RoundedRectangle(cornerRadius: Radius.inner).fill(i == 0 ? colors.selected : colors.hover).frame(width: 22, height: 22)
                 }
                 Spacer(minLength: 0)
-                Text("Icons").font(.system(size: 9, weight: .medium)).foregroundStyle(colors.tertiary)
+                ZoneView(zone: .rail, state: state, colors: colors, vertical: true)
             }
             .padding(6)
             .frame(width: 46, height: 250)
@@ -66,6 +67,7 @@ private struct SidebarMockup: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 4) {
                     TrafficLights()
+                    ZoneView(zone: .sidebarTopLeading, state: state, colors: colors).padding(.leading, 4)
                     Spacer(minLength: 4)
                     ZoneView(zone: .sidebarTop, state: state, colors: colors)
                 }
@@ -86,10 +88,15 @@ private struct SidebarMockup: View {
             .frame(height: 250)
             .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(colors.panel.opacity(0.8)))
             VStack(spacing: 0) {
-                // Above the page: the address, or a spot to drop it.
-                HStack(spacing: 8) {
-                    if pageBar { AddressChip(state: state, colors: colors) }
-                    else { AddressDropSlot(state: state, colors: colors, abovePage: true) }
+                // Above the page: the address with a place on each side, or a spot to drop it.
+                HStack(spacing: 6) {
+                    if pageBar {
+                        ZoneView(zone: .abovePageLeading, state: state, colors: colors)
+                        AddressChip(state: state, colors: colors)
+                        ZoneView(zone: .abovePageTrailing, state: state, colors: colors)
+                    } else {
+                        AddressDropSlot(state: state, colors: colors, abovePage: true)
+                    }
                 }
                 .padding(6)
                 .background(UnevenRoundedRectangle(topLeadingRadius: Radius.control, topTrailingRadius: Radius.control,

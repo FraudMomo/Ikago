@@ -37,7 +37,7 @@ struct SidebarView: View {
 
             if state.showsBookmarksBar && !state.showsSidebarTopTabs { SidebarBookmarksDrawer(state: state, chrome: chrome, commands: commands) }
             SidebarMediaPlayer(state: state, commands: commands)
-            // The bottom row, centred, as placed in Settings ▸ Sidebar & Toolbar ▸ Customize.
+            // The bottom row, centred, as placed in Settings ▸ Layout ▸ Buttons.
             let bottom = state.visibleChromeItems(state.chromeLayout.sidebarBottom)
                 + (state.addsTabGroupsButton(in: .sidebarBottom) ? [.tabGroups] : [])
             if !bottom.isEmpty {
@@ -58,20 +58,27 @@ struct SidebarView: View {
         .animation(.ikago, value: state.showsBookmarksBar)
     }
 
-    /// The traffic lights, then the customizable controls at the row's end, never under the lights. When the
-    /// controls don't fit at full size they get smaller; when they still don't fit, the plain buttons move into a
-    /// "More" menu at the end. Controls that anchor a popover (Downloads, Devices, Spaces, Share, Site Info) stay.
+    /// The traffic lights, the controls placed beside them, then those at the row's end, never under the lights. When
+    /// the controls don't fit at full size they get smaller; when they still don't fit, the plain buttons at the end
+    /// move into a "More" menu. Controls that anchor a popover (Downloads, Devices, Spaces, Share, Site Info) stay.
     private func topRow(_ colors: Palette) -> some View {
         let layout = state.chromeLayout
+        let leading = state.visibleChromeItems(layout.sidebarTopLeading)
         var all = state.visibleChromeItems(layout.sidebarTop)
         if (DownloadCenter.shared.showsToolbarButton || chrome.showDownloads) && !layout.contains(.downloads) {
             all.append(.downloads)
         }
-        let fitsFull = all.count <= Self.topRowCapacity(state: state)
+        // The gap between the two groups takes about one control's room.
+        let count = leading.count + all.count + (leading.isEmpty ? 0 : 1)
+        let fitsFull = count <= Self.topRowCapacity(state: state)
         let compactFit = Self.topRowCapacity(state: state, step: Self.compactStep)
         let size: CGFloat = fitsFull ? 28 : Self.compactSize
-        let split = fitsFull || all.count <= compactFit ? (shown: all, more: []) : Self.overflow(all, slots: compactFit - 1)
-        return HStack(spacing: 0) {
+        let split = fitsFull || count <= compactFit ? (shown: all, more: [])
+            : Self.overflow(all, slots: compactFit - 1 - leading.count)
+        return HStack(spacing: 8) {
+            if !leading.isEmpty {
+                controls(leading, colors, size: size).padding(.leading, Self.lightsReserve(state: state))
+            }
             Spacer(minLength: 0)
             controls(split.shown, colors, size: size, more: split.more)
         }

@@ -37,6 +37,13 @@ struct SidebarRail: View {
                     .opacity(magnified ? 0 : 1)
                     .modifier(RailButtonArea(key: "top", model: model, reports: !isCopy))
             }
+            // The controls placed at the top (Customize ▸ Icons-only sidebar, top), a column like the foot's.
+            ForEach(topItems) { item in
+                railItem(item, colors: colors, place: "top")
+                    .opacity(magnified ? 0 : 1)
+                    .frame(width: BrowserState.sidebarRailWidth)
+                    .modifier(RailButtonArea(key: "top-\(item.rawValue)", model: model, reports: !isCopy))
+            }
             // Essentials: pinned tabs as tiles at the top (Settings ▸ Show essentials). Off, they are ordinary tiles in the
             // list, or in Top Tabs icon tabs at the start of the tab row.
             if !state.pinnedTabs.isEmpty && state.pinsInRail {
@@ -58,14 +65,7 @@ struct SidebarRail: View {
             // The foot stays a column of icons, wider or not.
             Group {
                 if state.spaces.count > 1 { spaces(colors) }
-                ForEach(footItems) { item in
-                    if item == .sidebarToggle {
-                        sidebarToggle(colors)
-                    } else {
-                        ChromeItemView(item: item, state: state, colors: colors, commands: commands, size: 32)
-                            .recordLayout("rail-foot-\(item.rawValue)", enabled: !magnified)
-                    }
-                }
+                ForEach(footItems) { item in railItem(item, colors: colors, place: "foot") }
             }
             .opacity(magnified ? 0 : 1)
             .frame(width: BrowserState.sidebarRailWidth)
@@ -109,13 +109,27 @@ struct SidebarRail: View {
         reduceMotion ? nil : state.browserPreferences.railHover
     }
 
-    /// The controls at the rail's foot (Settings ▸ Sidebar & Toolbar ▸ Customize ▸ Icons-only sidebar). Downloads join
+    /// The controls at the rail's foot (Settings ▸ Layout ▸ Buttons ▸ Icons-only sidebar). Downloads join
     /// them while there are any, unless a toolbar above the page already shows them.
     private var footItems: [ChromeItem] {
         var items = state.visibleChromeItems(state.chromeLayout.rail).filter { ($0 != .spaces || state.spaces.count < 2) && !($0 == .sidebarToggle && toggleOnTop) }
         if !state.usesTabsLayout, !items.contains(.downloads), DownloadCenter.shared.showsToolbarButton { items.append(.downloads) }
         if state.addsTabGroupsButton(in: .rail) { items.append(.tabGroups) }
         return items
+    }
+
+    /// The controls placed at the rail's top, under the traffic lights.
+    private var topItems: [ChromeItem] {
+        state.visibleChromeItems(state.chromeLayout.railTop).filter { $0 != .spaces || state.spaces.count < 2 }
+    }
+
+    @ViewBuilder private func railItem(_ item: ChromeItem, colors: Palette, place: String) -> some View {
+        if item == .sidebarToggle {
+            sidebarToggle(colors)
+        } else {
+            ChromeItemView(item: item, state: state, colors: colors, commands: commands, size: 32)
+                .recordLayout("rail-\(place)-\(item.rawValue)", enabled: !magnified)
+        }
     }
 
     /// The rail shows the sidebar button (Customize ▸ Icons-only sidebar) and the full sidebar keeps its own in the top

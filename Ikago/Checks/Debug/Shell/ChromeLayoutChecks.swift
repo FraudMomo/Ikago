@@ -1,7 +1,7 @@
 #if DEBUG
 import Foundation
 
-/// Saved toolbar layouts from before the six places read into the place nearest each old one, once, and the new places
+/// Saved toolbar layouts from before the current places read into the place nearest each old one, once, and the new places
 /// round-trip.
 @MainActor
 enum ChromeLayoutChecks {
@@ -27,6 +27,23 @@ enum ChromeLayoutChecks {
         check(old?.address == [.siteInfo, .forward, .devices], "the bar above the page and the address switches move into the address field")
         check(old?.sidebarShowsNewTab == false && old?.rail == [.sidebarToggle], "the rest stays")
         check(decode("{}") == ChromeLayout(), "an empty layout is the default")
+        check(old?.sidebarTopLeading == [] && old?.abovePageLeading == [] && old?.abovePageTrailing == []
+              && old?.railTop == [], "the old bar above the page never fills the places beside the address")
+        var placed = old ?? ChromeLayout()
+        placed.place(.history, in: .sidebarTopLeading)
+        placed.place(.settings, in: .abovePageTrailing)
+        placed.place(.notes, in: .railTop)
+        placed.place(.sidebarToggle, in: .railTop)
+        check(placed.sidebarTopLeading == [.history] && !placed.sidebarTop.contains(.history),
+              "beside the traffic lights shares the sidebar rows' items")
+        check(placed.abovePageTrailing == [.settings] && placed.sidebarBottom.contains(.settings),
+              "beside the address above the page is a place of its own")
+        check(placed.railTop == [.notes, .sidebarToggle] && placed.rail.isEmpty, "the rail's top and foot share their items")
+        if let data = try? JSONEncoder().encode(placed) {
+            check(decode(String(decoding: data, as: UTF8.self)) == placed, "the four new places read back as saved")
+        } else {
+            check(false, "the four new places read back as saved")
+        }
         if let old, let data = try? JSONEncoder().encode(old) {
             check(decode(String(decoding: data, as: UTF8.self)) == old, "the new places read back as saved")
         } else {

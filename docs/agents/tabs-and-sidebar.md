@@ -49,6 +49,9 @@
   window (`RailOverlay`). The window server sends pointer moves only where a child window draws, so pages under it don't
   see hovers. Expand opens from anywhere on the rail and its full sidebar slides in whole; Magnify lets clicks through
   to the rail's own buttons. Look at the graph in its doc comment before changing it.
+  Magnify draws a copy of the rail in that window while the rail's own icons step aside. Only the real rail's icons
+  register with the model; the copy's icons grow by the real rail's keys (`RailMagnify`), or nothing grows on screen.
+  The driver's `railpoint` steps and the checks start the machine directly, so they don't cover real pointer tracking.
 - **Top Tabs** (`SidebarTopTabs`, `TabsToolbar`): the Space's tabs above the page, groups as chips, an optional rail
   of pins and groups. `LayoutSwitch.set` changes layouts in one frame with a cross-fade.
 - **Drags** carry `TabDrag` (`app.ikago.tab`) or `GroupDrag` (`app.ikago.group`) on the pasteboard, so the same drag

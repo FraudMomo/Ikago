@@ -1,23 +1,23 @@
 import SwiftUI
 
 /// Top Tabs: the bar between the tab row and the page, the top of the page's own card. The address spans a quiet field
-/// between the controls placed on its left and right (Settings ▸ Sidebar & Toolbar ▸ Customize); the
-/// Sidebar layout's bar above the page holds the address alone. It sits in its own host (`IsolatedHost`):
+/// between the controls placed on its left and right (Settings ▸ Layout ▸ Buttons); the
+/// Sidebar layout's bar above the page has places of its own beside the address. It sits in its own host (`IsolatedHost`):
 /// it follows the active page's address and progress, which the rest of the window doesn't need to hear about.
 struct TabsToolbar: View {
     let state: BrowserState
     let chrome: ChromeModel
     let palette: CommandPaletteModel
     weak var commands: BrowserCommands?
-    /// The Sidebar layout's bar above the page: the address only (its controls are the address field's own).
+    /// The Sidebar layout's bar above the page: the address and the controls placed beside it there.
     var addressOnly = false
 
     var body: some View {
         let colors = state.palette
         let layout = state.chromeLayout
-        // Above the page in the Sidebar layout the bar is the address alone; the sidebar keeps the controls.
-        let leading = addressOnly ? [] : state.visibleChromeItems(layout.toolbarLeading)
-        var trailing = addressOnly ? [] : state.visibleChromeItems(layout.toolbarTrailing)
+        // Above the page in the Sidebar layout the bar has its own places beside the address.
+        let leading = state.visibleChromeItems(addressOnly ? layout.abovePageLeading : layout.toolbarLeading)
+        var trailing = state.visibleChromeItems(addressOnly ? layout.abovePageTrailing : layout.toolbarTrailing)
         if !addressOnly, (DownloadCenter.shared.showsToolbarButton || chrome.showDownloads) && !layout.contains(.downloads, in: .toolbarTrailing) {
             trailing.append(.downloads)
         }

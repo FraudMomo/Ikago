@@ -34,7 +34,7 @@ struct TabsMockup: View {
     }
 }
 
-/// Below the mockup: in Top Tabs, the icons-only sidebar's foot; above the page, the address's style.
+/// Below the mockup: in Top Tabs, the icons-only sidebar's top and foot (it has no mockup of its own there).
 struct CustomizeExtras: View {
     let state: BrowserState
     let colors: Palette
@@ -42,14 +42,9 @@ struct CustomizeExtras: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             // Top Tabs has no full sidebar mockup: the icons-only sidebar's place is listed here instead.
-            if state.usesTabsLayout { line("Icons-only sidebar") { ZoneView(zone: .rail, state: state, colors: colors) } }
-            if !state.usesTabsLayout && state.browserPreferences.addressAbovePage == true {
-                line("Address style") {
-                    SettingsMenu(selection: Binding(
-                        get: { state.browserPreferences.pageBarStyle ?? .wide },
-                        set: { new in withAnimation(.ikago) { state.browserPreferences.pageBarStyle = new == .wide ? nil : new } }
-                    ), options: TabsAddressStyle.allCases.map { ($0, $0.name) })
-                }
+            if state.usesTabsLayout {
+                line("Icons-only sidebar, top") { ZoneView(zone: .railTop, state: state, colors: colors) }
+                line("Icons-only sidebar, bottom") { ZoneView(zone: .rail, state: state, colors: colors) }
             }
         }
     }

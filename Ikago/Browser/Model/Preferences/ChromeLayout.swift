@@ -1,6 +1,6 @@
 import Foundation
 
-/// A control that can be placed in the sidebar (Settings ▸ Sidebar & Toolbar ▸ Customize).
+/// A control that can be placed in the sidebar (Settings ▸ Layout ▸ Buttons).
 enum ChromeItem: String, Codable, CaseIterable, Identifiable {
     case sidebarToggle, back, forward, reload, newTab, spaces, newSpace, history, downloads, settings, bookmarks, notes
     case share, assistant, devices, siteInfo
@@ -62,45 +62,58 @@ enum ChromeItem: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-/// The places items can go: the sidebar's top row (after the traffic lights) and its bottom row (centred); the left and
-/// right of the Top Tabs toolbar; inside the address field, in every layout; and the foot of the icons-only sidebar.
+/// The places items can go: the sidebar's top row (beside the traffic lights, or at its end) and its bottom row
+/// (centred); the left and right of the Top Tabs toolbar; inside the address field, in every layout; beside the address
+/// above the page; and the top and foot of the icons-only sidebar.
 /// Each layout has its own places, so an item can sit in the sidebar and in the toolbar at once.
 enum ChromeZone: String, Codable, CaseIterable {
     case sidebarTop, sidebarBottom
+    /// The sidebar's top row, right after the traffic lights (`sidebarTop` is the row's end).
+    case sidebarTopLeading
     /// Top Tabs: the toolbar's left and right, the address between them.
     case toolbarLeading, toolbarTrailing
     /// Inside the address field, after the address. Reload and Site & Extensions there show while the pointer is over
     /// it (and while a page loads, or when a site asks for something).
     case address
-    case rail
+    /// The Sidebar layout's bar above the page: left and right of the address, outside it.
+    case abovePageLeading, abovePageTrailing
+    /// The icons-only sidebar: its foot, and its top under the traffic lights.
+    case rail, railTop
 
     var allowed: [ChromeItem] { ChromeItem.allCases }
-    var isTop: Bool { self != .sidebarBottom && self != .rail }
     var title: String {
         switch self {
+        case .sidebarTopLeading: "Top row, left"
         case .sidebarTop: "Top row"
         case .sidebarBottom: "Bottom row"
         case .toolbarLeading: "Left"
         case .toolbarTrailing: "Right"
         case .address: "In the address field"
-        case .rail: "Icons-only sidebar"
+        case .abovePageLeading: "Left of the address"
+        case .abovePageTrailing: "Right of the address"
+        case .rail: "Icons-only sidebar, bottom"
+        case .railTop: "Icons-only sidebar, top"
         }
     }
     /// The places an item moves between: placing it in one takes it out of the others in its family only.
     var family: [ChromeZone] {
         switch self {
-        case .sidebarTop, .sidebarBottom: Self.sidebarRows
+        case .sidebarTopLeading, .sidebarTop, .sidebarBottom: Self.sidebarRows
         case .toolbarLeading, .toolbarTrailing: Self.toolbarRow
         case .address: [.address]
-        case .rail: [.rail]
+        case .abovePageLeading, .abovePageTrailing: Self.abovePage
+        case .rail, .railTop: Self.railPlaces
         }
     }
-    static let sidebarRows: [ChromeZone] = [.sidebarTop, .sidebarBottom]
+    static let sidebarRows: [ChromeZone] = [.sidebarTopLeading, .sidebarTop, .sidebarBottom]
+    static let abovePage: [ChromeZone] = [.abovePageLeading, .abovePageTrailing]
+    static let railPlaces: [ChromeZone] = [.railTop, .rail]
     static let toolbarRow: [ChromeZone] = [.toolbarLeading, .toolbarTrailing]
 }
 
 /// Which controls show where, in order. Anything not placed is hidden.
 struct ChromeLayout: Codable, Equatable {
+    var sidebarTopLeading: [ChromeItem] = []
     var sidebarTop: [ChromeItem] = [.sidebarToggle, .back, .forward, .reload]
     var sidebarBottom: [ChromeItem] = [.spaces, .newSpace]
     /// Top Tabs: the toolbar's two sides, the address between them.
@@ -108,8 +121,13 @@ struct ChromeLayout: Codable, Equatable {
     var toolbarTrailing: [ChromeItem] = []
     /// Inside the address field, in every layout.
     var address: [ChromeItem] = [.reload, .siteInfo]
+    /// The Sidebar layout's bar above the page, outside the address field.
+    var abovePageLeading: [ChromeItem] = []
+    var abovePageTrailing: [ChromeItem] = []
     /// The controls at the foot of the icons-only sidebar.
     var rail: [ChromeItem] = [.sidebarToggle]
+    /// The controls at the top of the icons-only sidebar, under the traffic lights.
+    var railTop: [ChromeItem] = []
     var sidebarShowsAddress = true
     var sidebarShowsNewTab = true
 
@@ -139,6 +157,7 @@ struct ChromeLayout: Codable, Equatable {
             var seen = Set<ChromeItem>()
             return lists.flatMap { $0 ?? [] }.filter { seen.insert($0).inserted }
         }
+        sidebarTopLeading = try items(c, .sidebarTopLeading) ?? d.sidebarTopLeading
         sidebarTop = try merged(items(old, .topLeading), items(old, .topCenter), items(c, .sidebarTop) ?? d.sidebarTop)
         sidebarBottom = try merged(items(old, .bottomLeading), items(c, .sidebarBottom) ?? d.sidebarBottom,
                                    items(old, .bottomTrailing))
@@ -157,28 +176,39 @@ struct ChromeLayout: Codable, Equatable {
             address = try merged(reload ? [.reload] : [], site ? [.siteInfo] : [], items(old, .pageBarLeading),
                                  items(old, .pageBarTrailing))
         }
+        abovePageLeading = try items(c, .abovePageLeading) ?? d.abovePageLeading
+        abovePageTrailing = try items(c, .abovePageTrailing) ?? d.abovePageTrailing
         rail = try items(c, .rail) ?? d.rail
+        railTop = try items(c, .railTop) ?? d.railTop
     }
 
     subscript(zone: ChromeZone) -> [ChromeItem] {
         get {
             switch zone {
+            case .sidebarTopLeading: sidebarTopLeading
             case .sidebarTop: sidebarTop
             case .sidebarBottom: sidebarBottom
             case .toolbarLeading: toolbarLeading
             case .toolbarTrailing: toolbarTrailing
             case .address: address
+            case .abovePageLeading: abovePageLeading
+            case .abovePageTrailing: abovePageTrailing
             case .rail: rail
+            case .railTop: railTop
             }
         }
         set {
             switch zone {
+            case .sidebarTopLeading: sidebarTopLeading = newValue
             case .sidebarTop: sidebarTop = newValue
             case .sidebarBottom: sidebarBottom = newValue
             case .toolbarLeading: toolbarLeading = newValue
             case .toolbarTrailing: toolbarTrailing = newValue
             case .address: address = newValue
+            case .abovePageLeading: abovePageLeading = newValue
+            case .abovePageTrailing: abovePageTrailing = newValue
             case .rail: rail = newValue
+            case .railTop: railTop = newValue
             }
         }
     }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The Sidebar layout's optional tab row (Settings ▸ Appearance ▸ Layout ▸ Top Tabs): ungrouped tabs sit above the
+/// The Sidebar layout's optional tab row (Settings ▸ Layout ▸ Window ▸ Layout): ungrouped tabs sit above the
 /// page like folders' open documents, while the rail keeps the Space, pins and groups; with the rail hidden, pinned tabs
 /// lead the row as icon-only tabs. The active tab is drawn in the
 /// page's own color and meets the page card, so tab and page read as one sheet.
