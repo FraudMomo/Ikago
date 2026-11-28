@@ -13,6 +13,7 @@
   line), then loose tabs with groups among them. A group's rows are its groups, then its tabs; split tabs are one row.
   Views leave rows out (the divider when New Tab is off, loose tabs under Top Tabs, the rail's pins and essentials),
   never the model. ⌃Tab order is its tab order.
+  Deep groups stay in the outline and tab order. Only the drawn indentation is capped to keep labels usable.
 - **One drop rule.** A drop's target is `.before(row)`, `.into(group)`, `.end`, `.essential(before: tile)`. `acceptsSidebarRows` says whether it goes anywhere and `moveSidebarRows` moves it: into the
   essentials a single tab becomes one, before the tile named. For rows of the list,
   `SidebarOutline.place(for:at:)` gives the place, or nil (a group into itself, or above the essentials). Into an open

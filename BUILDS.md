@@ -9,6 +9,7 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 - Bookmarks no longer rebuild for keyboard shortcut lookup.
 - Long bookmark folder names no longer block session saves.
 - Ikago exports keep their full bookmark folder paths when re-imported.
+- Deeply nested tab groups stay visible and reachable in the sidebar.
 
 ## 0.8.1 — 2026-11-28
 

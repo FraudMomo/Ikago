@@ -174,7 +174,10 @@ extension BrowserState {
         let shown = shownFolderIDs
         let rowPins = pinnedTabs.filter { !presentsSidebarPinGrid || $0.pinAsRow || splitGroup(of: $0.id) != nil }
         let anchors = Dictionary(grouping: rowPins.filter { !$0.pinAboveGrid }) { tab in tab.pinAfterFolderID.flatMap { shown.contains($0) ? $0 : nil } ?? "" }
+        let childGroups = Dictionary(grouping: spaceFolders, by: \.parentID)
+        let groupTabs = Dictionary(grouping: regularTabs, by: \.folderID)
         var seen = Set<String>()
+        var seenGroups = Set<String>()
 
         func tabRows(_ list: [TabItem]) -> [SidebarOutline.Row] {
             listItems(list, seen: &seen).map { item in
@@ -184,15 +187,11 @@ extension BrowserState {
                 }
             }
         }
-        func groupRow(_ folder: TabFolder, depth: Int) -> SidebarOutline.Row {
-            var children: [SidebarOutline.Row] = []
-            if depth < 8 {
-                for child in childFolders(of: folder.id) where shown.contains(child.id) {
-                    children.append(groupRow(child, depth: depth + 1))
-                }
-            }
-            children += tabRows(tabs(in: folder))
-            return SidebarOutline.Row(kind: .group(folder.id), children: children, isOpen: folder.isOpen)
+        func groupRow(_ folder: TabFolder) -> SidebarOutline.Row? {
+            guard folder.isClosed != true, seenGroups.insert(folder.id).inserted else { return nil }
+            let groups = (childGroups[folder.id] ?? []).compactMap(groupRow)
+            return SidebarOutline.Row(kind: .group(folder.id), children: groups + tabRows(groupTabs[folder.id] ?? []),
+                                      isOpen: folder.isOpen)
         }
 
         // Pinned rows above the essentials, then the essentials' own row.
@@ -200,7 +199,7 @@ extension BrowserState {
         rows.append(SidebarOutline.Row(kind: .essentials))
         rows += tabRows(anchors[""] ?? [])
         for folder in blockFolders {
-            rows.append(groupRow(folder, depth: 0))
+            if let row = groupRow(folder) { rows.append(row) }
             // Pins placed after this group follow it.
             rows += tabRows(anchors[folder.id] ?? [])
         }
@@ -208,7 +207,7 @@ extension BrowserState {
         for entry in looseEntries {
             switch entry {
             case .tab(let tab): rows += tabRows([tab])
-            case .folder(let folder): rows.append(groupRow(folder, depth: 0))
+            case .folder(let folder): if let row = groupRow(folder) { rows.append(row) }
             }
         }
         return SidebarOutline(rows: rows)
@@ -259,12 +258,7 @@ extension BrowserState {
         let outline = sidebarOutline
         guard let place = outline.place(for: moving, at: target) else { return false }
         apply(outline.moving(moving, to: place))
-        var next = place.parent, steps = 0
-        while let id = next, steps < 16, let index = folders.firstIndex(where: { $0.id == id }) {
-            folders[index].isOpen = true
-            next = folders[index].parentID
-            steps += 1
-        }
+        openFolderAncestors(from: place.parent)
         scheduleSave()
         return true
     }

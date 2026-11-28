@@ -513,8 +513,10 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
     private func insets(for node: OutlineNode) -> (leading: CGFloat, trailing: CGFloat) {
         guard rail == nil else { return (0, 0) }
         let margin = SidebarOutlineList.margin
-        guard style.cards else { return (margin + CGFloat(node.depth) * 22, margin) }
-        return node.parent == nil ? (margin, margin) : (margin + 4 + CGFloat(node.depth - 1) * 16, margin + 4)
+        // Keep labels and disclosure buttons in view even in the narrowest sidebar.
+        let depth = CGFloat(min(node.depth, 5))
+        guard style.cards else { return (margin + depth * 22, margin) }
+        return depth == 0 ? (margin, margin) : (margin + 4 + (depth - 1) * 16, margin + 4)
     }
 
     /// The row's content, the same wherever it sits (its place is the cell's insets).

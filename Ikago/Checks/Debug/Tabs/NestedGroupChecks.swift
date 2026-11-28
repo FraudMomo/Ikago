@@ -123,6 +123,27 @@ enum NestedGroupChecks {
         for id in [x.id, y.id] { state.deleteFolder(id) }
         for id in [a.id, b.id, c.id] { state.closeTab(id) }
         for id in [outer.id, inner.id] { state.deleteFolder(id) }
+
+        let deepRoot = state.createFolder(named: "Deep root")
+        var deepest = deepRoot
+        for depth in 2...18 {
+            deepest = state.createFolder(named: "Level \(depth)", parentID: deepest.id)
+        }
+        if let deepTab = state.newTab(url: "about:blank#deep", select: false, folderID: deepest.id) {
+            check(state.sidebarOutline.location(of: "group:" + deepest.id) != nil &&
+                  state.navigationOrder.contains { $0.id == deepTab.id }, "deep groups and their tabs stay in the sidebar and tab order")
+            state.toggleFolder(deepRoot.id)
+            state.moveToFolder(deepTab.id, folderID: deepest.id)
+            check(state.folders.first { $0.id == deepRoot.id }?.isOpen == true, "moving a tab opens even its distant ancestors")
+            _ = state.hideFolder(deepRoot.id)
+            check(state.isInClosedFolder(deepTab), "tabs recognize a distant hidden ancestor")
+            state.reopenFolderIfClosed(containing: deepTab.id)
+            check(!state.isInClosedFolder(deepTab), "selecting a tab can reopen a distant hidden ancestor")
+            state.closeTab(deepTab.id, detaching: true)
+        } else {
+            check(false, "can create a tab in a deep group")
+        }
+        state.deleteFolderTree(deepRoot.id)
         print("IKTEST nestedgroupchecks \(failures == 0 ? "PASS" : "FAIL") failures=\(failures)")
     }
 }

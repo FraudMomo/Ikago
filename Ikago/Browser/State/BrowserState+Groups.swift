@@ -146,13 +146,8 @@ extension BrowserState {
     /// In the Sidebar layout the tab sits in a group above the New Tab line (or a group inside one): that is pinned, like
     /// a tab there, so closing it keeps it, unloaded.
     func isInPinnedFolder(_ tab: TabItem) -> Bool {
-        guard !usesTabsLayout else { return false }
-        var next = tab.folderID, steps = 0
-        while let id = next, steps < 16, let folder = folders.first(where: { $0.id == id }) {
-            if folder.parentID == nil { return folder.afterTabID == nil }
-            next = folder.parentID; steps += 1
-        }
-        return false
+        guard !usesTabsLayout, let root = folderAncestorIndices(from: tab.folderID).last else { return false }
+        return folders[root].parentID == nil && folders[root].afterTabID == nil
     }
 
     /// Removes a group and the groups inside it, leaving their tabs to the caller to close (`deleteGroup`).
@@ -179,13 +174,25 @@ extension BrowserState {
     func moveToFolder(_ tabID: String, folderID: String?) {
         move(tabID, before: nil, pinned: false, folderID: folderID)
         // Open the group and every group around it, so the moved tab is on screen.
-        var next = folderID
-        var steps = 0
-        while let id = next, steps < 16, let index = folders.firstIndex(where: { $0.id == id }) {
+        openFolderAncestors(from: folderID)
+    }
+
+    func openFolderAncestors(from folderID: String?) {
+        for index in folderAncestorIndices(from: folderID) {
             folders[index].isOpen = true
-            next = folders[index].parentID
-            steps += 1
         }
+    }
+
+    /// The group itself and its parents, stopping at broken or repeated links.
+    private func folderAncestorIndices(from folderID: String?) -> [Int] {
+        var next = folderID
+        var seen = Set<String>()
+        var indices: [Int] = []
+        while let id = next, seen.insert(id).inserted, let index = folders.firstIndex(where: { $0.id == id }) {
+            indices.append(index)
+            next = folders[index].parentID
+        }
+        return indices
     }
 }
 
@@ -311,12 +318,7 @@ extension BrowserState {
 
     /// The tab sits in a hidden group, or in a group inside one.
     func isInClosedFolder(_ tab: TabItem) -> Bool {
-        var next = tab.folderID, steps = 0
-        while let id = next, steps < 16, let folder = folders.first(where: { $0.id == id }) {
-            if folder.isClosed == true { return true }
-            next = folder.parentID; steps += 1
-        }
-        return false
+        folderAncestorIndices(from: tab.folderID).contains { folders[$0].isClosed == true }
     }
 
     /// Reopens a closed group, expanded, and selects its first tab.
@@ -333,10 +335,8 @@ extension BrowserState {
     /// Selecting a tab of a closed group (from history, the omnibox or the sidebar) reopens the group, and any hidden
     /// group around it.
     func reopenFolderIfClosed(containing tabID: String) {
-        var next = tab(tabID)?.folderID, steps = 0
-        while let id = next, steps < 16, let folder = folders.first(where: { $0.id == id }) {
-            if folder.isClosed == true { reopenFolder(id, selecting: false, expanding: true) }
-            next = folder.parentID; steps += 1
+        for index in folderAncestorIndices(from: tab(tabID)?.folderID) where folders[index].isClosed == true {
+            reopenFolder(folders[index].id, selecting: false, expanding: true)
         }
     }
 }
