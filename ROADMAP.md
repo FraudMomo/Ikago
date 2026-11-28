@@ -84,7 +84,7 @@ Features people expect from a daily browser.
 - ✅ Website notifications, with a permission per site
 - ✅ Reader mode that strips a page to its article
 - ✅ Whole-page translation on the device with Apple's Translation framework
-- Address and payment card autofill
+- ✅ Address and payment card autofill
 - ✅ Web apps: open a site in its own window, with a launcher for the Dock
 - ✅ Save a page as a web archive or PDF
 - Syncing Spaces, bookmarks and settings between your own Macs through iCloud
@@ -120,7 +120,7 @@ visibly.
 - ✅ Developer ID signing, notarization and a DMG from one release command
 - ✅ App and Chromium updates through a signed update feed (Sparkle)
 - ✅ Bundled Chromium credits and third-party notices
-- The first public release
+- ✅ The first public release
 - App Sandbox review, opt-in crash reporting and a privacy policy
 - Private vulnerability reporting and an independent security review
 - Accessibility, keyboard and visual regression passes across both layouts
@@ -133,8 +133,20 @@ visibly.
 
 ---
 
-## Known limitations
+## Limitations and known issues
 
+- **Devices from websites.** Sites can't connect to Bluetooth, USB, serial or HID devices themselves (Web
+  Bluetooth, WebUSB, Web Serial, WebHID), on either engine. Safari doesn't offer them, and Firefox offers only
+  Serial. On Chromium they need Chrome's device chooser, which Ikago's pages don't have, so a request waited
+  forever; they are now off, and sites show their own "use another browser" note. Devices connected through macOS
+  (headphones, keyboards, drives, printers, cameras) are not affected.
+- **Browser sign-in prompts on Chromium.** The automatic "Sign in with Google" prompt (FedCM) and digital ID
+  requests are off: both need Chrome's own windows, and FedCM crashed Ikago. Sites fall back to their ordinary
+  sign-in buttons, as in Safari and Firefox.
+- **Sites that ask for a username and password** (HTTP authentication). On Chromium, its own Sign in box opens on
+  the window; while it is open the page behind it reads "Can't open this page". WebKit pages can't sign in to these
+  sites yet.
+- **Printing on Chromium** opens the macOS print panel on its own instead of on the window, as WebKit pages do.
 - **Sound indicator on Chromium.** The tab's speaker comes from an isolated script that watches `<audio>` and
   `<video>` players, including those in open shadow roots. It can't see players embedded from another site (a
   YouTube or Spotify embed runs in its own process under site isolation), Web Audio (games, synths, some music

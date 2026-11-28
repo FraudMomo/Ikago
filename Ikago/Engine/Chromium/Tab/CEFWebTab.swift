@@ -183,6 +183,8 @@ final class CEFWebTab: WebTab {
         delegate = nil
         page.eventHandler = nil; page.externalLinkHandler = nil; page.popupHandler = nil; page.newTabHandler = nil; page.peekHandler = nil; page.navigationHandler = nil; page.downloadGateHandler = nil
         page.mediaPermissionHandler = nil
+        // The page on screen owns any Chromium dialog over its window (a Sign in); it goes first. Sleeping tabs aren't.
+        if let window = page.window, !page.isHiddenOrHasHiddenAncestor { ChromiumWindowGuard.closeDialogs(on: window) }
         page.close(); page.removeFromSuperview()
     }
     /// After full screen comes or goes (see `IKCEFPage.refitPage`).

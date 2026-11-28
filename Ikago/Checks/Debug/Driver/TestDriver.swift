@@ -23,7 +23,7 @@ enum TestDriver {
             let window = note.object as? NSWindow
             MainActor.assumeIsolated {
                 let left = NSApp.windows.filter { $0 !== window && $0.isVisible }.map { "\(type(of: $0))" }
-                print("IKTEST windowclose \(window.map { "\(type(of: $0)) main=\($0.canBecomeMain) visible=\($0.isVisible)" } ?? "?") left=\(left)")
+                print("IKTEST windowclose \(window.map { "\(type(of: $0)) main=\($0.canBecomeMain) visible=\($0.isVisible) attached=\($0.parent != nil)" } ?? "?") left=\(left)")
             }
         }
         let actions = script.split(separator: ";").map { $0.trimmingCharacters(in: .whitespaces) }
@@ -811,7 +811,7 @@ enum TestDriver {
         case "inspector":
             c.toggleDevTools(nil)
             try? await Task.sleep(for: .seconds(1.5))
-            print("IKTEST inspector visible=\(c.activeController?.page?.isInspectorVisible ?? false) extras=\(c.activeController?.page?.webView.configuration.preferences.value(forKey: "developerExtrasEnabled") ?? "nil")")
+            print("IKTEST inspector visible=\(c.activeController?.page?.isInspectorVisible ?? false) extras=\((c.activeController?.page as? WebKitTab)?.webView.configuration.preferences.value(forKey: "developerExtrasEnabled") ?? "nil")")
         case "responder": print("IKTEST responder \(c.window?.firstResponder.map { "\(type(of: $0))" } ?? "nil") query='\(c.palette.query)'")
         case "inline": print("IKTEST inline \(c.chrome.inlineAddress) palette=\(c.chrome.showPalette) query=\(c.palette.query)")
         case "space":  // name|symbol|isolated

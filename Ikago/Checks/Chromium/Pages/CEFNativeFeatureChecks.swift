@@ -25,6 +25,19 @@ enum CEFNativeFeatureChecks {
         IKCEFSecurity.configure(["trackers": false, "cookies": true, "safeBrowsing": true, "domains": ["localhost"]])
         guard try await value(browser, fetch, promise: true) as? Bool == true else { throw CEFError.script("Tracker positive control failed.") }
         IKCEFSecurity.configure(["trackers": true, "cookies": true, "safeBrowsing": true, "domains": BrowserSecurity.trackerDomains])
+        // FedCM's account chooser needs Chrome's tab UI and crashed the browser process without it (IKCEFRuntime).
+        // With FedCM on, this would fetch the missing config and fail with a NetworkError instead.
+        let fedcm = "navigator.credentials.get({identity:{providers:[{configURL:location.origin+'/fedcm-config.json',clientId:'fixture'}]}}).then(() => 'resolved', e => e.message)"
+        guard let refusal = try await value(browser, fedcm, promise: true) as? String, refusal.contains("not supported") else {
+            throw CEFError.script("FedCM is on: its account chooser crashes Ikago.")
+        }
+        // Digital ID requests opened a Chromium window and crashed; device requests waited forever with no chooser.
+        let digital = "navigator.credentials.get({digital:{requests:[{protocol:'openid4vp',data:{}}]}}).then(() => 'resolved', e => e.name)"
+        guard try await value(browser, digital, promise: true) as? String == "NotSupportedError",
+              try await value(browser, "[navigator.bluetooth, navigator.usb, navigator.serial, navigator.hid].every(api => api === undefined)") as? Bool == true else {
+            throw CEFError.script("Digital ID or device requests are on: they open Chromium windows or never answer.")
+        }
+        print("CEF_FEDCM_OFF_OK digital-id-off devices-off")
         try await CEFCertificateCheck.run(profile: profile)
         try await checkPrivateTools()
         try await CEFCaptureChecks.run(browser, url: url)

@@ -40,8 +40,10 @@ scripts/         build, package, install, release, Chromium updates, crash tools
 These protect people's data, their trust, and the app's stability. Everything else is your judgment.
 
 1. **Prebuilt CEF only.** Never fork or compile Chromium. Objective-C++ lives only in `CEF/Bridge/`.
-2. **No Chromium windows on screen, ever, in tests too.** Ikago draws all UI. Chromium's service windows stay hidden,
-   pages it opens become Ikago tabs, and DevTools docks in the window (`ChromiumWindowGuard`, `DevToolsDock`).
+2. **No Chromium windows on screen, ever, in tests too.** Ikago draws all UI. Chromium's service windows and pages
+   (extensions, settings) stay hidden, pages it opens become Ikago tabs, and DevTools docks in the window
+   (`ChromiumWindowGuard`, `DevToolsDock`). A web feature's prompt is Ikago's own popover or modal; Chromium's modal
+   attached to the page is the last resort, never a window of its own.
 3. **Never change a person's engine for them.** A new profile asks on the welcome page. After that, the default
    engine and per-site engines change only by the person's choice.
 4. **One owner per web view.** Only `Engine/WebKit/WebTab.swift` creates and configures a `WKWebView`. Only

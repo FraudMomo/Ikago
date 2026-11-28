@@ -14,7 +14,7 @@ enum ChromiumWindowGuard {
         let center = NotificationCenter.default
         observers.append(center.addObserver(forName: NSWindow.didUpdateNotification, object: nil, queue: .main) { note in
             guard let window = note.object as? NSWindow else { return }
-            MainActor.assumeIsolated { hideIfChromium(window) }
+            MainActor.assumeIsolated { hideIfChromium(window); attachIfDialog(window) }
         })
         // A service page (chrome://extensions for Settings ▸ Extensions, an install) opens in a Chrome browser frame
         // that becomes key for a moment. Hidden, it would keep the keyboard: Ikago's window looked inactive, its
@@ -59,6 +59,33 @@ enum ChromiumWindowGuard {
     private static func shouldHide(_ window: NSWindow) -> Bool {
         window.identifier != dockedDevTools && isChromiumWindow(window)
             && (window.styleMask.contains(.titled) || isBrowserFrame(window) || window.title == "Picture in Picture")
+    }
+
+    /// A dialog Chromium shows for a page, such as its Sign in for a site that asks for a password. Ikago's pages have
+    /// no Chrome tab to hold it, so Chromium shows it as a window of its own, only placed over Ikago's window: borderless,
+    /// at the normal level and titled, unlike its menus and bubbles.
+    private static func isPageDialog(_ window: NSWindow) -> Bool {
+        isChromiumWindow(window) && window.identifier != dockedDevTools && !shouldHide(window)
+            && window.styleMask == .borderless && window.level == .normal && !window.title.isEmpty && window.parent == nil
+    }
+
+    /// Fixes the dialog to the Ikago window it was placed over, so it stays on the page and moves with the window.
+    private static func attachIfDialog(_ window: NSWindow) {
+        guard window.isVisible, isPageDialog(window) else { return }
+        let center = NSPoint(x: window.frame.midX, y: window.frame.midY)
+        guard let host = NSApp.orderedWindows.first(where: {
+            !isChromiumWindow($0) && $0.isVisible && $0 !== window && $0.frame.contains(center)
+        }) else { return }
+        host.addChildWindow(window, ordered: .above)
+    }
+
+    /// Closes the Chromium dialogs on `window` while their page is still alive. Chrome's tab does this before a page
+    /// goes; without it Chromium closed a Sign in left open after its page was freed, and crashed. One made while Ikago
+    /// was in the background isn't shown or attached yet, so it is found by where it was placed. Docked DevTools stays.
+    static func closeDialogs(on window: NSWindow) {
+        let attached = (window.childWindows ?? []).filter { isChromiumWindow($0) && $0.identifier != dockedDevTools }
+        let placed = NSApp.windows.filter { isPageDialog($0) && window.frame.contains(NSPoint(x: $0.frame.midX, y: $0.frame.midY)) }
+        for dialog in attached + placed { dialog.close() }
     }
 
     private static func hideIfChromium(_ window: NSWindow) {

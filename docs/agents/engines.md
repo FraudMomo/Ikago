@@ -40,6 +40,17 @@
 - **Privacy keys.** Chromium calls protected macOS services on its own (Bluetooth on Google sign-in, local network,
   speech). A missing `NS…UsageDescription` makes macOS kill the app. Keep `Info.plist`'s keys a superset of Chrome's;
   `check_crash_risks.py` (run by packaging) checks them.
+- **Chrome features that need Chrome's tab UI crash.** CEF pages have no Chrome tab, so a feature that opens Chrome's
+  own bubble, chooser or dialog can dereference a missing tab, wait forever, or put a window on screen. FedCM (Google's
+  sign-in prompt) crashed once a provider returned accounts, digital ID requests opened a window, and Bluetooth, USB,
+  serial and HID requests never answered (no device chooser): all are off (`IKCEFRuntime`, checked by
+  `CEF_FEDCM_OFF_OK`). Serial has no browser feature switch, only the page feature (`disable-blink-features`). `scripts/web_feature_sweep.py` asks
+  for every such feature from a page; run it after a Chromium update. A crash that needs saved state (a signed-in
+  account) needs a fixture of its own: test profiles have none.
+- **Chromium's own dialogs** (Sign in for a password-protected site) are top-level windows placed over Ikago's.
+  `ChromiumWindowGuard` attaches them to that window, and the page on screen closes them before it goes
+  (`closeDialogs(on:)`): left open, Chromium closed one after its page was freed and crashed. Credentials stay in
+  Chromium; Ikago never builds its own prompt for them.
 - **WebKit popups** must return a web view built from the configuration WebKit passes in, synchronously, or
   `window.opener` (OAuth) breaks.
 - **Decision handlers run exactly once,** or WebKit raises. Permission handlers go through `PermissionRequest`.

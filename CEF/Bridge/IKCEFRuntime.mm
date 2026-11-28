@@ -28,7 +28,13 @@ class Application final : public CefApp, public CefBrowserProcessHandler {
     // Memory: Chromium keeps a spare renderer warm for the next site (one idle process), and the
     // optimization guide and page annotations load hints and models into the browser process for
     // Chrome UI Ikago doesn't have. Chromium's omnibox models go unused for the same reason.
+    // FedCM ("Sign in with Google" and other identity prompts) shows its account chooser in Chrome's tab UI, which CEF
+    // pages don't have: once a provider returned accounts, the browser process crashed on a null tab. Without it, sites
+    // use their ordinary sign-in buttons. Digital ID requests opened a Chromium window of their own and crashed when
+    // it closed. Bluetooth, USB, serial and HID requests need Chrome's device chooser, which CEF pages don't have, so
+    // they waited forever: all are off, as in Safari, and sites show their own "use another browser" note instead.
     std::string disabled =
+        "FedCm,WebIdentityDigitalCredentials,WebBluetooth,WebUSB,WebHID,"
         "AutofillServerCommunication,AimServerEligibilityEnabled,AimEnabled,"
         "SpareRendererForSitePerProcess,OptimizationHints,OptimizationHintsFetching,PageContentAnnotations,"
         "OmniboxOnDeviceHeadProviderNonIncognito,OmniboxOnDeviceHeadProviderIncognito,OmniboxOnDeviceTailModel";
@@ -36,6 +42,8 @@ class Application final : public CefApp, public CefBrowserProcessHandler {
     // keep every window hidden and never take focus, so only they lift it; Ikago itself keeps the rule.
     if (fixture_) disabled += ",SuppressFullscreenFromUnfocusedView";
     command->AppendSwitchWithValue("disable-features", disabled);
+    // Web Serial has no browser-wide feature switch, only the page feature.
+    command->AppendSwitchWithValue("disable-blink-features", "Serial");
     // Fixtures contain no credentials and never read a saved profile. Production
     // retains Chromium's real Keychain-backed encryption and security defaults.
     // Measuring where pages draw (Debug `peekshot`): software compositing keeps Chromium's pixels in Ikago's own window,
