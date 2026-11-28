@@ -126,6 +126,12 @@ struct HomePage: View {
         }
     }
 
+    /// Anything other than the page colour behind Ikago Home.
+    private var customBackground: Bool {
+        let prefs = state.browserPreferences
+        return prefs.homeBackgroundImage == true || prefs.homeBackgroundColor != nil || prefs.homeBackgroundPreset != nil
+    }
+
     private func customize(_ colors: Palette) -> some View {
         HStack(spacing: 10) {
             Spacer()
@@ -135,27 +141,38 @@ struct HomePage: View {
                 set: { color in
                     state.browserPreferences.homeBackgroundColor = color.hexValue
                     state.browserPreferences.homeBackgroundImage = nil
+                    state.browserPreferences.homeBackgroundPreset = nil
                 }), supportsOpacity: false)
                 .labelsHidden()
                 .help("Background colour")
             Menu {
                 Section("Background") {
+                    ForEach(HomeBackground.Preset.allCases) { preset in
+                        Toggle(preset.name, isOn: Binding(
+                            get: { state.browserPreferences.homeBackgroundPreset == preset.rawValue },
+                            set: { _ in
+                                state.browserPreferences.homeBackgroundPreset = preset.rawValue
+                                state.browserPreferences.homeBackgroundColor = nil
+                            }))
+                    }
                     Button("Choose Image…") {
                         if HomeBackground.choose() {
                             state.browserPreferences.homeBackgroundImage = true
+                            state.browserPreferences.homeBackgroundPreset = nil
                             imageVersion += 1
                         }
                     }
                     Toggle("Blur", isOn: Binding(get: { state.browserPreferences.homeBackgroundBlur == true },
                                                  set: { state.browserPreferences.homeBackgroundBlur = $0 ? true : nil }))
-                        .disabled(state.browserPreferences.homeBackgroundImage != true && state.browserPreferences.homeBackgroundColor == nil)
+                        .disabled(!customBackground)
                     Button("Plain") {
                         state.browserPreferences.homeBackgroundColor = nil
                         state.browserPreferences.homeBackgroundImage = nil
+                        state.browserPreferences.homeBackgroundPreset = nil
                         HomeBackground.remove()
                         imageVersion += 1
                     }
-                    .disabled(state.browserPreferences.homeBackgroundImage != true && state.browserPreferences.homeBackgroundColor == nil)
+                    .disabled(!customBackground)
                 }
                 Divider()
                 Toggle("Favorites", isOn: Binding(get: { showsFavorites },

@@ -3,11 +3,31 @@ import ImageIO
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Ikago Home's own background: the page colour, a colour the person picks, or an image of theirs, optionally blurred
-/// (`BrowserPreferences.homeBackgroundColor`, `homeBackgroundImage`, `homeBackgroundBlur`). The image is copied into the
-/// profile folder, downscaled, so the original can move or go.
+/// Ikago Home's own background: the page colour, a colour the person picks, one of Ikago's pictures, or an image of
+/// theirs, optionally blurred (`BrowserPreferences.homeBackgroundColor`, `homeBackgroundPreset`, `homeBackgroundImage`,
+/// `homeBackgroundBlur`). The person's image is copied into the profile folder, downscaled, so the original can move or go.
 @MainActor
 enum HomeBackground {
+    /// Ikago's own pictures, in `Resources/home-backgrounds`.
+    enum Preset: String, CaseIterable, Identifiable {
+        case deepSea = "deep-sea", dusk
+        var id: String { rawValue }
+        var name: String {
+            switch self {
+            case .deepSea: "Deep Sea"
+            case .dusk: "Dusk"
+            }
+        }
+        @MainActor var image: NSImage? {
+            if let cached = HomeBackground.presets[self] { return cached }
+            guard let url = Bundle.main.url(forResource: rawValue, withExtension: "jpg", subdirectory: "home-backgrounds"),
+                  let image = NSImage(contentsOf: url) else { return nil }
+            HomeBackground.presets[self] = image
+            return image
+        }
+    }
+    private static var presets: [Preset: NSImage] = [:]
+
     static var file: URL { SessionStore.standard.directory.appending(path: "home-background.jpg") }
     private static var cached: (date: Date, image: NSImage)?
 
@@ -62,9 +82,10 @@ struct HomeBackdrop: View {
     var body: some View {
         let prefs = state.browserPreferences
         let blur = prefs.homeBackgroundBlur == true
+        let preset = prefs.homeBackgroundPreset.flatMap(HomeBackground.Preset.init(rawValue:))
         ZStack {
             state.palette.pageBackground
-            if prefs.homeBackgroundImage == true, version >= 0, let image = HomeBackground.image {
+            if let image = preset?.image ?? (prefs.homeBackgroundImage == true && version >= 0 ? HomeBackground.image : nil) {
                 Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
                     .blur(radius: blur ? 28 : 0, opaque: true)
                     // A light veil in the page's mode keeps the names readable over any picture.

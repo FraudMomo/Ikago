@@ -703,13 +703,18 @@ enum TestDriver {
             for tab in state.looseTabs.suffix(2) { state.moveToFolder(tab.id, folderID: folder.id) }
             state.setFolderTag(folder.id, to: .blue)
             state.placeFolderAmongTabs(folder.id, relativeTo: state.looseTabs.first?.id, after: true)
-        case "homebg":  // color:<hex> | image:<path> | blur | plain: Ikago Home's background (screenshots)
+        case "homebg":  // color:<hex> | image:<path> | preset:<name> | blur | plain: Ikago Home's background (screenshots)
             let parts = arg.split(separator: ":", maxSplits: 1).map(String.init)
             switch parts.first {
             case "color": state.browserPreferences.homeBackgroundColor = UInt32(parts.last ?? "", radix: 16); state.browserPreferences.homeBackgroundImage = nil
             case "image": if HomeBackground.save(from: URL(fileURLWithPath: parts.last ?? "")) { state.browserPreferences.homeBackgroundImage = true }
             case "blur": state.browserPreferences.homeBackgroundBlur = true
-            default: state.browserPreferences.homeBackgroundColor = nil; state.browserPreferences.homeBackgroundImage = nil; state.browserPreferences.homeBackgroundBlur = nil; HomeBackground.remove()
+            case "preset":
+                state.browserPreferences.homeBackgroundPreset = parts.last; state.browserPreferences.homeBackgroundColor = nil
+                let preset = parts.last.flatMap(HomeBackground.Preset.init(rawValue:))
+                print("IKTEST homebg preset=\(parts.last ?? "") size=\(preset?.image?.size ?? .zero)")
+            default: state.browserPreferences.homeBackgroundColor = nil; state.browserPreferences.homeBackgroundImage = nil; state.browserPreferences.homeBackgroundBlur = nil
+                state.browserPreferences.homeBackgroundPreset = nil; HomeBackground.remove()
             }
             print("IKTEST homebg \(arg) image=\(HomeBackground.image != nil)")
         case "railclick":  // <layout name>: a real click at the middle of a recorded rail control; prints what it hit

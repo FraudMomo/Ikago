@@ -71,6 +71,8 @@ struct BrowserPreferences: Codable, Equatable {
     var homeBackgroundColor: UInt32? = nil
     var homeBackgroundImage: Bool? = nil
     var homeBackgroundBlur: Bool? = nil
+    /// One of Ikago's own pictures for Ikago Home (`HomeBackground.Preset`), in place of a colour or image. Unset: none.
+    var homeBackgroundPreset: String? = nil
     /// A hidden sidebar slides in when the pointer reaches the window's edge. Unset: on.
     var sidebarEdgePeek: Bool? = nil
     /// How the icon sidebar responds to the pointer (`RailHoverEffect`). Unset: no effect.
