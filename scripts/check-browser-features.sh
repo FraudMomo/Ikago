@@ -56,31 +56,56 @@ for attempt in {1..100}; do
 done
 port="$(cat "$work/port")"
 python3 scripts/build.py --flavor debug --jobs 4 > /dev/null
+run_checks() {
+    local launch_log="$IKAGO_TEST_PROFILE.log"
+    local app="${1:-$PWD/build/debug/Ikago.app}"
+    local -a launch=(open -n -W -g --stdout "$launch_log" --stderr "$launch_log.err"
+        --env IKAGO_TEST_MODE=1 --env "IKAGO_TEST_PROFILE=$IKAGO_TEST_PROFILE"
+        --env "IKAGO_TEST_ACTIONS=$IKAGO_TEST_ACTIONS")
+    if [[ -n "${IKAGO_TEST_AUTO_APPROVE:-}" ]]; then
+        launch+=(--env "IKAGO_TEST_AUTO_APPROVE=$IKAGO_TEST_AUTO_APPROVE")
+    fi
+    if [[ -n "${IKAGO_TEST_STORAGE_UUID:-}" ]]; then
+        launch+=(--env "IKAGO_TEST_STORAGE_UUID=$IKAGO_TEST_STORAGE_UUID")
+    fi
+    "${launch[@]}" "$app"
+    cat "$launch_log" "$launch_log.err" >> "$work/checks.log"
+    if ! grep -qx 'IKTEST exit' "$launch_log"; then
+        cat "$launch_log" "$launch_log.err" >&2
+        print -u2 "Ikago exited before finishing ${IKAGO_TEST_PROFILE:t}."
+        return 1
+    fi
+}
 IKAGO_TEST_MODE=1 IKAGO_TEST_AUTO_APPROVE=1 IKAGO_TEST_PROFILE="$work/profile" \
-IKAGO_TEST_ACTIONS="open:http://127.0.0.1:$port/;wait:2;new:http://127.0.0.1:$port/?second;wait:2;chromechecks;featurechecks;importchecks;storebridgechecks;downloadchecks:http://127.0.0.1:$port;tabanimationchecks;securitychecks:http://127.0.0.1:$port;privacychecks:http://127.0.0.1:$port;defaultbrowserchecks;autocompletechecks;addresstypingchecks;safariscanchecks;shiftpeekchecks:http://127.0.0.1:$port;pagegrabchecks:http://127.0.0.1:$port;extensionaccesschecks:http://127.0.0.1:$port;tabplacementchecks;railhoverchecks;permissionchecks;tabrowscrollchecks;findchecks:http://127.0.0.1:$port;sidebarmotionchecks:http://127.0.0.1:$port;spacemovechecks;chromiumremovalchecks;importexportchecks;topbargroupchecks;startpagechecks;nestedgroupchecks;outlinechecks;outlinedragchecks;raildragchecks;outlinedropchecks;raildropchecks;outlinestresschecks;railstresschecks;pinsabovegridchecks;chromelayoutchecks;shortcutchecks;middleclickchecks:http://127.0.0.1:$port;passwordautofillchecks:http://127.0.0.1:$port;agentchecks:http://127.0.0.1:$port;passwordsavechecks:http://127.0.0.1:$port;passwordstrongchecks:http://127.0.0.1:$port;autofillchecks:http://127.0.0.1:$port;pagetoolchecks:http://127.0.0.1:$port;newtabfocuschecks:http://127.0.0.1:$port;sizingchecks;quit" \
-    "build/debug/Ikago.app/Contents/MacOS/Ikago" > "$work/checks.log" 2>&1
+IKAGO_TEST_ACTIONS="open:http://127.0.0.1:$port/;wait:2;new:http://127.0.0.1:$port/?second;wait:2;chromechecks;featurechecks;importchecks;storebridgechecks;downloadchecks:http://127.0.0.1:$port;tabanimationchecks;securitychecks:http://127.0.0.1:$port;privacychecks:http://127.0.0.1:$port;defaultbrowserchecks;autocompletechecks;addresstypingchecks;safariscanchecks;shiftpeekchecks:http://127.0.0.1:$port;pagegrabchecks:http://127.0.0.1:$port;extensionaccesschecks:http://127.0.0.1:$port;tabplacementchecks;railhoverchecks;permissionchecks;tabrowscrollchecks;findchecks:http://127.0.0.1:$port;sidebarmotionchecks:http://127.0.0.1:$port;spacemovechecks;chromiumremovalchecks;parserfuzzchecks;mediaparserchecks;importexportchecks;topbargroupchecks;startpagechecks;nestedgroupchecks;outlinechecks;outlinedragchecks;raildragchecks;outlinedropchecks;raildropchecks;outlinestresschecks;railstresschecks;pinsabovegridchecks;chromelayoutchecks;shortcutchecks;middleclickchecks:http://127.0.0.1:$port;passwordautofillchecks:http://127.0.0.1:$port;agentchecks:http://127.0.0.1:$port;passwordsavechecks:http://127.0.0.1:$port;passwordstrongchecks:http://127.0.0.1:$port;autofillchecks:http://127.0.0.1:$port;pagetoolchecks:http://127.0.0.1:$port;newtabfocuschecks:http://127.0.0.1:$port;sizingchecks;quit" \
+    run_checks
 # Split fixtures exercise native pane controls in a separate window/profile so their
 # temporary tab/session state cannot influence the long-running chrome geometry fixtures.
 IKAGO_TEST_MODE=1 IKAGO_TEST_PROFILE="$work/split-profile" \
 IKAGO_TEST_ACTIONS="glass:off;page:settings;wait:1;engine:chromium;wait:1;engine:webkit;wait:1;glass:on;wait:1;engine:chromium;wait:1;engine:webkit;wait:1;downloadpopupchecks;extensionstoragechecks;faviconstabilitychecks;sidebarinteractionchecks;tabreorderingchecks;essentialschecks;bookmarknavigationchecks;protectedaddresschecks;bookmarkbarchecks;splitinteractionchecks;panebarchecks;quit" \
-    "build/debug/Ikago.app/Contents/MacOS/Ikago" >> "$work/checks.log" 2>&1
+    run_checks
 IKAGO_TEST_MODE=1 IKAGO_TEST_PROFILE="$work/background-profile" \
 IKAGO_TEST_ACTIONS="backgroundtabchecks:http://127.0.0.1:$port;quit" \
-    "build/debug/Ikago.app/Contents/MacOS/Ikago" >> "$work/checks.log" 2>&1
+    run_checks
 # Typing straight after ⌘T/⌘L keeps every letter, in both address styles; the rail's drawn traffic lights take clicks.
 IKAGO_TEST_MODE=1 IKAGO_TEST_PROFILE="$work/typing-profile" \
 IKAGO_TEST_ACTIONS="open:http://127.0.0.1:$port/;wait:2;addressstyle:floating;wait:1;typefast:new,0;addressstyle:integrated;wait:1;typefast:current,0;layout:sidebar;rail;wait:1;railhit:click;quit" \
-    "build/debug/Ikago.app/Contents/MacOS/Ikago" >> "$work/checks.log" 2>&1
+    run_checks
 # Feature batch: encrypted notes, manual unloading, layout placement and fullscreen restores.
 IKAGO_TEST_MODE=1 IKAGO_TEST_PROFILE="$work/feature-batch-profile" \
 IKAGO_TEST_ACTIONS="featurebatchchecks;pinassistantchecks;quit" \
-    "build/debug/Ikago.app/Contents/MacOS/Ikago" >> "$work/checks.log" 2>&1
-# Website data across a relaunch: two processes sharing one disposable store identifier.
+    run_checks
+# Website data across a relaunch. Give the test copy its own bundle ID so WebKit's on-disk
+# stores are separate from the installed app's storage, including any app-group symlink.
+storage_app="$work/Ikago Storage Checks.app"
+ditto "$PWD/build/debug/Ikago.app" "$storage_app"
+/usr/libexec/PlistBuddy -c 'Set :CFBundleIdentifier app.ikago.browser.storage-checks' "$storage_app/Contents/Info.plist"
+codesign --force --sign - --timestamp=none --preserve-metadata=entitlements "$storage_app"
 storage_uuid="$(uuidgen)"
 for phase in write read; do
     IKAGO_TEST_MODE=1 IKAGO_TEST_STORAGE_UUID="$storage_uuid" IKAGO_TEST_PROFILE="$work/persistence-$phase" \
     IKAGO_TEST_ACTIONS="wait:2;datapersistencechecks:$phase|http://127.0.0.1:$port;quit" \
-        "build/debug/Ikago.app/Contents/MacOS/Ikago" >> "$work/checks.log" 2>&1
+        run_checks "$storage_app"
 done
 cat "$work/checks.log"
 if ! grep -q 'pinassistantchecks PASS failures=0' "$work/checks.log" \
@@ -119,6 +144,9 @@ if ! grep -q 'pinassistantchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'importaccesschecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'tabgroupchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'nestedgroupchecks PASS failures=0' "$work/checks.log" \
+    || ! grep -q 'IKTEST importexportchecks PASS failures=0' "$work/checks.log" \
+    || ! grep -q 'IKTEST parserfuzzchecks PASS' "$work/checks.log" \
+    || ! grep -q 'IKTEST mediaparserchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'shortcutchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'downloadchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'datapersistencechecks write PASS failures=0' "$work/checks.log" \

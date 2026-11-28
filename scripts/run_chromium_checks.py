@@ -4,6 +4,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -72,26 +73,35 @@ def main():
 
 def run_launches(profile, server, log, tls_port):
     app = Path(os.environ.get('IKAGO_APP_PATH', str(ROOT/'build/checks/Ikago.app')))
+    log.write_text('')
     for reading in (False, True):
-        with log.open('a' if reading else 'w') as output:
-            args = [str(app/'Contents/MacOS/Ikago'), '--cef-smoke',
+        output, errors = [Path(profile)/f'{kind}-{int(reading)}.log' for kind in ('stdout', 'stderr')]
+        args = ['--cef-smoke',
                 f'http://127.0.0.1:{server.server_port}/', '--cef-smoke-root', profile,
                 '--cef-smoke-untrusted-url', f'https://127.0.0.1:{tls_port}/']
-            if reading: args.append('--cef-smoke-read')
-            if not reading and os.environ.get('IKAGO_CEF_SAFE_BROWSING_PROBE') == '1':
-                args.append('--cef-smoke-safe-browsing')
-            child = subprocess.Popen(args, stdout=output, stderr=subprocess.STDOUT,
-                start_new_session=True, env=dict(os.environ, IKAGO_CEF_FIXTURE_PROFILE=str(Path(profile)/'Shell')))
-            try: code = child.wait(timeout=300 if '--cef-smoke-safe-browsing' in args else 120)
-            except subprocess.TimeoutExpired:
-                os.killpg(child.pid, signal.SIGKILL); child.wait(); code = 124
-        if code:
+        if reading: args.append('--cef-smoke-read')
+        if not reading and os.environ.get('IKAGO_CEF_SAFE_BROWSING_PROBE') == '1':
+            args.append('--cef-smoke-safe-browsing')
+        command = ['open', '-n', '-W', '-g', '--stdout', str(output), '--stderr', str(errors),
+                   '--env', f'IKAGO_CEF_FIXTURE_PROFILE={Path(profile)/"Shell"}', str(app), '--args', *args]
+        try:
+            code = subprocess.run(command, timeout=300 if '--cef-smoke-safe-browsing' in args else 120).returncode
+        except subprocess.TimeoutExpired:
+            if output.exists() and (pid := re.search(r'^CEF_SMOKE_PID (\d+)$', output.read_text(), re.MULTILINE)):
+                try: os.kill(int(pid[1]), signal.SIGKILL)
+                except ProcessLookupError: pass
+            code = 124
+        stdout = output.read_text(errors='replace') if output.exists() else ''
+        with log.open('a') as combined:
+            combined.write(stdout)
+            if errors.exists(): combined.write(errors.read_text(errors='replace'))
+        if code or 'CEF_SMOKE_EXIT_STATUS 0' not in stdout.splitlines():
             # Chromium's own reason for aborting is here; the profile is about to be deleted.
             chromium_log = Path(profile)/'cef.log'
             if chromium_log.exists():
                 shutil.copy(chromium_log, ROOT/'out/cef-last-failure.log')
             print(log.read_text())
-            raise SystemExit(code)
+            raise SystemExit(code or 1)
 
 
 if __name__ == '__main__': main()

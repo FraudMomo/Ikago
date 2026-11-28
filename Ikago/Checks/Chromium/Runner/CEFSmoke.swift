@@ -7,6 +7,8 @@ import IKCEFBridge
 enum CEFSmoke {
     /// Runs the whole suite on a disposable profile, with no visible window or Dock icon, then exits.
     static func runAndExit(_ app: NSApplication) -> Never {
+        setvbuf(stdout, nil, _IOLBF, 0)
+        print("CEF_SMOKE_PID \(getpid())")
         app.setActivationPolicy(.prohibited)
         let delegate = CEFSmokeTerminationDelegate()
         app.delegate = delegate
@@ -39,6 +41,7 @@ enum CEFSmoke {
             withExtendedLifetime(delegate) {}
             if !CommandLine.arguments.contains("--cef-smoke-root"), let root = CEFSessions.overrideRoot { try? FileManager.default.removeItem(at: root) }
             print("CEF_SMOKE_SHUTDOWN_OK")
+            print("CEF_SMOKE_EXIT_STATUS \(status)")
             exit(status)
         } catch {
             print("CEF_SMOKE_FAILED \(error.localizedDescription)")
@@ -47,7 +50,6 @@ enum CEFSmoke {
     }
 
     static func run(url: String) async -> Int32 {
-        setvbuf(stdout, nil, _IOLBF, 0)
         var page: IKCEFPage?
         var popup: IKCEFPage?
         var extraPage: IKCEFPage?
