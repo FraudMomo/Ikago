@@ -22,5 +22,7 @@ trap 'rm -rf "$staging"' EXIT
 /usr/bin/ditto "$built" "$staging/Ikago Test.app"
 [[ ! -d "$target" ]] || /usr/bin/trash "$target"
 mv "$staging/Ikago Test.app" "$target"
+# ditto keeps the build folder's old date, and macOS shows the cached icon until the bundle's date changes.
+touch "$target"
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$target"
 print "Installed $target. Quit Ikago before opening it."

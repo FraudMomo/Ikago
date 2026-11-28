@@ -160,9 +160,9 @@ def main():
         # Build 0 so Launch Services prefers the installed Ikago for links and the default browser.
         info.update(CFBundleName='Ikago Test', CFBundleDisplayName='Ikago Test', CFBundleVersion='0', IkagoTestBuild=True)
     if DISTRIBUTION:
-        # Sparkle: the feed, the key updates and the feed must be signed with, a daily check, and no system profiling.
+        # Sparkle: the feed, the key updates and the feed must be signed with, a check twice a day, and no system profiling.
         info.update(SUFeedURL=RELEASE['feed'], SUPublicEDKey=RELEASE['updatePublicKey'], SUEnableAutomaticChecks=True,
-                    SUScheduledCheckInterval=86400, SUAllowsAutomaticUpdates=True, SUEnableSystemProfiling=False,
+                    SUScheduledCheckInterval=43200, SUAllowsAutomaticUpdates=True, SUEnableSystemProfiling=False,
                     # Only a feed signed with the update key is believed, and a download is verified before it opens.
                     SURequireSignedFeed=True, SUVerifyUpdateBeforeExtraction=True)
     if flavor == 'debug':
@@ -187,6 +187,9 @@ def main():
     # The marks of the agents Ikago recognizes (AgentLogos.swift).
     shutil.rmtree(contents/'Resources/agent-logos', ignore_errors=True)
     shutil.copytree(ROOT/'Ikago/Resources/agent-logos', contents/'Resources/agent-logos')
+    # Ikago Home's own background pictures (HomeBackground.Preset).
+    shutil.rmtree(contents/'Resources/home-backgrounds', ignore_errors=True)
+    shutil.copytree(ROOT/'Ikago/Resources/home-backgrounds', contents/'Resources/home-backgrounds')
 
     # Sparkle checks for and installs updates. Ikago isn't sandboxed, so its XPC services aren't needed.
     sparkle = contents/'Frameworks/Sparkle.framework'
@@ -233,6 +236,9 @@ def main():
         identity = '-'
         sign_bundle(app, framework, identity, ROOT/'CEF/development.entitlements')
     subprocess.run(['codesign', '--verify', '--deep', '--strict', str(app)], check=True)
+    # macOS keeps an app's icon cached until the bundle's own date changes, and this folder is reused between builds.
+    # Dating it now (the signature doesn't cover it) lets a copy from the DMG show its current icon.
+    os.utime(app)
     # A privacy API without its Info.plist key makes macOS end the app on first use (0.7.2's Google sign-in crash).
     subprocess.run([sys.executable, str(ROOT/'scripts/check_crash_risks.py'), str(app)], check=True)
     print(f'Signed {app} with {"an ad hoc signature" if identity == "-" else identity}')
