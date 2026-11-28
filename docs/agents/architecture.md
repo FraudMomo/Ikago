@@ -29,6 +29,8 @@
   names means Ikago's own UI.
 - **Shortcuts.** `MainMenu` holds every shortcut. `ShortcutRouter` sends ⌘/⌃ keys to the menu before the page (⌘C, V,
   X, A and Z stay with the page). Shortcuts are user-changeable (`KeyBindings`).
+  The Bookmarks menu skips its dynamic rows when AppKit asks for shortcut keys without images. For a full menu
+  update, each submenu uses its folder ID to load its own children.
 - **Settings** are `ikago://settings` pages: categories, sub-pages (`SettingsSubpage`) and sections (`PageSection`).
   A new section must be listed in its sub-page, and every setting goes into `SettingsSearch`'s index. A setting that
   does nothing in the current layout isn't shown.

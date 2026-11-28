@@ -94,7 +94,7 @@ enum MainMenu {
             $0.item("Bookmark This Page", #selector(BrowserWindowController.bookmarkPage(_:)), "d")
             $0.item("Show Bookmarks", #selector(BrowserWindowController.showBookmarks(_:)), "b", [.command, .option])
         }
-        bookmarks.delegate = BookmarksMenu.shared  // the bookmarks themselves follow, rebuilt each time it opens
+        bookmarks.delegate = BookmarksMenu.shared  // the bookmarks themselves follow, rebuilt on update
         main.addSubmenu("Tab") {
             $0.item("Next Tab", #selector(BrowserWindowController.nextTab(_:)), "\t", [.control])
             $0.item("Previous Tab", #selector(BrowserWindowController.previousTab(_:)), "\t", [.control, .shift])

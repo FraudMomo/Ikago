@@ -5,6 +5,9 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 
 ## Unreleased
 
+- Fixed a crash when pressing a keyboard shortcut with bookmark folders saved.
+- Bookmarks no longer rebuild for keyboard shortcut lookup.
+
 ## 0.8.1 — 2026-11-28
 
 - **More places for your buttons:** beside the traffic lights, at the top of the icons-only sidebar, and left or

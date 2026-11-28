@@ -54,6 +54,54 @@ enum ShortcutChecks {
         }
         NSApp.mainMenu.map(visit)
         check(bare.isEmpty, "no menu item fires on a key alone (\(bare.joined(separator: ", ")))")
+
+        let folders = state.bookmarkFolders
+        let bookmarks = state.bookmarks
+        let newTabMode = state.newTabMode
+        defer {
+            state.bookmarkFolders = folders
+            state.bookmarks = bookmarks
+            state.newTabMode = newTabMode
+            KeyBindings.apply(saved)
+        }
+        let root = BookmarkFolder(name: "Shortcut Check Folder")
+        let nested = BookmarkFolder(name: "Nested Folder", parentID: root.id)
+        state.bookmarkFolders.append(contentsOf: [root, nested])
+        state.bookmarks.append(Bookmark(url: "https://shortcut-check.example", title: "Nested Bookmark", folderID: nested.id))
+        if let menu = NSApp.mainMenu?.items.first(where: { $0.title == "Bookmarks" })?.submenu {
+            BookmarksMenu.shared.update(menu, properties: .propertyItemKeyEquivalent)
+            check(!menu.items.compactMap(\.submenu).contains { $0.identifier?.rawValue == root.id },
+                  "a shortcut-only update leaves bookmark rows unbuilt")
+            BookmarksMenu.shared.update(menu)
+            let rootMenu = menu.items.compactMap(\.submenu).first { $0.identifier?.rawValue == root.id }
+            rootMenu.map { BookmarksMenu.shared.update($0) }
+            let nestedMenu = rootMenu?.items.first?.submenu
+            nestedMenu.map { BookmarksMenu.shared.update($0) }
+            check(rootMenu?.items.map(\.title) == [nested.name] && nestedMenu?.items.map(\.title) == ["Nested Bookmark"],
+                  "bookmark submenu updates stay within their folders")
+            check(nestedMenu?.items.first?.image != nil, "bookmark icons are available for display")
+            func keyDown(_ key: String, code: UInt16, modifiers: NSEvent.ModifierFlags) -> NSEvent? {
+                NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers,
+                                 timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: browser.window?.windowNumber ?? 0, context: nil,
+                                 characters: key, charactersIgnoringModifiers: key, isARepeat: false, keyCode: code)
+            }
+            let unmatched = keyDown("9", code: 25, modifiers: [.command, .control, .option, .shift])
+            check(unmatched.map(ShortcutRouter.intercept) == false, "shortcut lookup finishes when nested bookmarks contain no match")
+            state.newTabMode = .home
+            KeyBindings.apply(nil)
+            // The test launches in the background, where AppKit may have no key window for target resolution.
+            let newTabItem = NSApp.mainMenu?.item(withTitle: "File")?.submenu?.item(withTitle: "New Tab")
+            let previousTarget = newTabItem?.target
+            newTabItem?.target = browser
+            defer { newTabItem?.target = previousTarget }
+            let before = state.tabs.count
+            let newTab = keyDown("t", code: 17, modifiers: .command)
+            let handled = newTab.map(ShortcutRouter.intercept) == true
+            check(handled && state.tabs.count == before + 1, "⌘T opens a tab with nested bookmarks present")
+            if state.tabs.count == before + 1 { browser.closeCurrentTab(nil) }
+        } else {
+            check(false, "Bookmarks menu is available")
+        }
         print("IKTEST shortcutchecks \(failures == 0 ? "PASS" : "FAIL") failures=\(failures)")
     }
 }
