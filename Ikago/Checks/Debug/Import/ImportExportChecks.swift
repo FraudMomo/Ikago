@@ -142,6 +142,23 @@ enum ImportExportChecks {
             check(mine.bookmarkFolders.contains { $0.name == "Imported from Chrome" } && mine.bookmarks.count == 4,
                   "another browser's bookmarks arrive in their Imported folder")
         }
+
+        let longName = String(repeating: "🇸🇪", count: 60)
+        let created = state.createBookmarkFolder(named: longName)
+        check(created?.name == String(repeating: "🇸🇪", count: 32), "new folder names preserve whole characters within the save limit")
+        if let id = created?.id { state.renameBookmarkFolder(id, to: "A" + longName) }
+        let unicodeImport = BrowserImportData(bookmarks: [
+            ImportedBookmark(url: "https://unicode.example", title: "Unicode", folders: [longName])
+        ])
+        _ = await state.applyImport(unicodeImport, selection: ImportSelection(), to: state.activeSpaceID)
+        let unicodeStore = SessionStore(directory: root.appending(path: "unicode"))
+        check(unicodeStore.saveAndWait(state.snapshot()), "imported and renamed Unicode folders allow the session to save")
+        if case .loaded(let restored) = unicodeStore.load() {
+            check(restored.bookmarks?.contains { $0.url == "https://unicode.example" } == true, "imported bookmark survives reload")
+        } else {
+            check(false, "Unicode session reloads")
+        }
+
         print("IKTEST importexportchecks \(failures == 0 ? "PASS" : "FAIL") failures=\(failures)")
     }
 

@@ -20,20 +20,20 @@ extension BrowserState {
 
     @discardableResult
     func createBookmarkFolder(named name: String, parentID: String? = nil) -> BookmarkFolder? {
-        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = BookmarkFolder.savedName(name.trimmingCharacters(in: .whitespacesAndNewlines), maxCharacters: 60)
         guard !name.isEmpty, bookmarkFolders.count < 500,
               parentID == nil || bookmarkFolders.contains(where: { $0.id == parentID }),
               bookmarkFolderDepth(parentID) < 30 else { return nil }
-        let folder = BookmarkFolder(name: String(name.prefix(60)), parentID: parentID)
+        let folder = BookmarkFolder(name: name, parentID: parentID)
         bookmarkFolders.append(folder)
         scheduleSave()
         return folder
     }
 
     func renameBookmarkFolder(_ id: String, to name: String) {
-        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = BookmarkFolder.savedName(name.trimmingCharacters(in: .whitespacesAndNewlines), maxCharacters: 60)
         guard !name.isEmpty, let index = bookmarkFolders.firstIndex(where: { $0.id == id }) else { return }
-        bookmarkFolders[index].name = String(name.prefix(60))
+        bookmarkFolders[index].name = name
         scheduleSave()
     }
 
