@@ -41,6 +41,15 @@ The icon sidebar can reveal tab names on hover. Press ⇧⌘K to find browser ac
 
 Choose WebKit or Chromium as your default and switch per site. Keep projects in Spaces with their own tabs, colors, and optional separate website data.
 
+## Privacy
+
+- **A cookie jar for each Space.** Cookies, sign-ins, and website storage stay separate
+  in both engines. Use different accounts on the same site in different Spaces.
+- **Encrypted browser data.** Ikago encrypts saved sessions, history, and autofill data
+  on disk, with the encryption key stored in the macOS Keychain.
+- **Local, opt-in agent access.** Agent control is off by default. When enabled, it runs
+  only on this Mac, requires a token, and shows when an agent is driving a tab.
+
 ## Download
 
 Get the latest signed DMG from [GitHub Releases](https://github.com/FraudMomo/Ikago/releases/latest). Ikago runs on **macOS 26+** on **Apple Silicon** and updates itself.
