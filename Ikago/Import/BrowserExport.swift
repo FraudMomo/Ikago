@@ -46,8 +46,8 @@ enum BrowserExport {
             let pad = String(repeating: "    ", count: depth)
             lines.append("\(pad)<DT><H3 ADD_DATE=\"\(stamp)\" LAST_MODIFIED=\"\(stamp)\"\(toolbar ? " PERSONAL_TOOLBAR_FOLDER=\"true\"" : "")>\(escape(name))</H3>")
             lines.append("\(pad)<DL><p>")
-            // Folders first, like Ikago's lists; depth is capped, as Ikago's own folders are.
-            if depth < 32 {
+            // The synthetic Bookmarks Bar starts at depth 1, outside the saved folder hierarchy.
+            if depth <= BookmarkFolder.maxDepth {
                 for child in children[id] ?? [] where visited.insert(child.id).inserted {
                     folder(child.id, name: child.name, depth: depth + 1)
                 }

@@ -26,7 +26,8 @@
 - **Import** reads other browsers' files read-only (`Import/`, `ImportFileParser`). macOS hides their folders until the
   person allows each one, so discovery shows a "needs access" entry and opens the folder picker, after a card that says
   what comes (`ImportAccessPrompt`; Full Disk Access for Safari gets one too, before System Settings opens).
-  Bookmark folder names are shortened at whole characters to fit the saved UTF-8 byte limit.
+  Bookmark folder names are shortened at whole characters to fit the saved UTF-8 byte limit. Ikago's own export and
+  re-import support the same folder depth as saved sessions.
 - **Agents.** `AgentServer` listens on loopback only, refuses requests with an `Origin`, and needs the sealed token.
   An agent's name only labels it and grants nothing.
 

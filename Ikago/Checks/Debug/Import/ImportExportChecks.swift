@@ -159,6 +159,19 @@ enum ImportExportChecks {
             check(false, "Unicode session reloads")
         }
 
+        var deepFolders: [BookmarkFolder] = []
+        for depth in 1...BookmarkFolder.maxDepth {
+            deepFolders.append(BookmarkFolder(name: "Level \(depth)", parentID: deepFolders.last?.id))
+        }
+        let deepBookmark = Bookmark(url: "https://depth.example", title: "Deep bookmark", folderID: deepFolders.last?.id)
+        let deepFile = root.appending(path: "Deep.html")
+        try? Data(BrowserExport.bookmarksHTML([deepBookmark], folders: deepFolders).utf8).write(to: deepFile)
+        if let deepImport = try? ImportFileParser.read(deepFile) {
+            _ = await state.applyImport(deepImport, selection: ImportSelection(), to: state.activeSpaceID)
+        }
+        let restoredFolderID = state.bookmarks.first { $0.url == deepBookmark.url }?.folderID
+        check(state.bookmarkFolderChoices.first { $0.id == restoredFolderID }?.path == deepFolders.map(\.name).joined(separator: " / "),
+              "Ikago's export and re-import preserve the entire path at the saved depth limit")
         print("IKTEST importexportchecks \(failures == 0 ? "PASS" : "FAIL") failures=\(failures)")
     }
 

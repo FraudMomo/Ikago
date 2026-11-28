@@ -150,9 +150,10 @@ extension BrowserState {
                 let path = data.fromIkago && item.folders.first == "Bookmarks Bar" ? Array(item.folders.dropFirst()) : item.folders
                 var folder = root
                 var depth = 0
-                for name in path.prefix(8) where !name.isEmpty {
+                let limit = data.fromIkago ? BookmarkFolder.maxDepth : 8
+                for name in path.prefix(limit) where !name.isEmpty {
                     guard root != nil || data.fromIkago, depth == 0 || folder != nil,
-                          let next = importFolder(named: name, parent: folder) else { break }
+                          let next = importFolder(named: name, parent: folder, fromIkago: data.fromIkago) else { break }
                     folder = next; depth += 1
                 }
                 placed.insert(item.url)
@@ -241,8 +242,8 @@ extension BrowserState {
 
     /// A bookmark folder for imported bookmarks: the existing one with that name in that place, or a new one while
     /// there is room (nil when Ikago's folder limit is reached; the bookmark then stays in the folder above).
-    private func importFolder(named name: String, parent: String?) -> String? {
-        let name = BookmarkFolder.savedName(name, maxCharacters: 128)
+    private func importFolder(named name: String, parent: String?, fromIkago: Bool = false) -> String? {
+        let name = fromIkago ? BookmarkFolder.savedName(name) : BookmarkFolder.savedName(name, maxCharacters: 128)
         guard !name.isEmpty else { return nil }
         if let existing = bookmarkFolders.first(where: { $0.name == name && $0.parentID == parent }) { return existing.id }
         guard bookmarkFolders.count < 500 else { return nil }

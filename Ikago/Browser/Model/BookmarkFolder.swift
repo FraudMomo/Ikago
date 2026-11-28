@@ -2,6 +2,7 @@ import Foundation
 
 /// Shared bookmark folders are independent of Space-specific live tab groups.
 struct BookmarkFolder: Codable, Equatable, Identifiable {
+    static let maxDepth = 32
     private static let maxNameBytes = 256
 
     var id = UUID().uuidString
@@ -27,7 +28,7 @@ struct BookmarkFolder: Codable, Equatable, Identifiable {
             var seen: Set<String> = [folder.id]
             var ancestor = folder.parentID
             while let id = ancestor {
-                guard seen.insert(id).inserted, seen.count <= 32 else { throw InvalidFolders() }
+                guard seen.insert(id).inserted, seen.count <= maxDepth else { throw InvalidFolders() }
                 ancestor = parents[id] ?? nil
             }
         }

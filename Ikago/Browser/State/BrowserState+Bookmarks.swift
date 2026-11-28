@@ -96,7 +96,7 @@ extension BrowserState {
 
     private func bookmarkFolderDepth(_ id: String?) -> Int {
         var depth = 0, parent = id
-        while let id = parent, let folder = bookmarkFolders.first(where: { $0.id == id }), depth < 32 {
+        while let id = parent, let folder = bookmarkFolders.first(where: { $0.id == id }), depth < BookmarkFolder.maxDepth {
             depth += 1; parent = folder.parentID
         }
         return depth
