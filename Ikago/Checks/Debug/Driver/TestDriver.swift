@@ -320,6 +320,8 @@ enum TestDriver {
         case "mute": c.toggleMuteTab(nil)
         case "zoomin": c.zoomInPage(nil)
         case "palette": c.showCommandPalette(newTab: arg == "new")
+        case "commandbar": c.showCommandBar()  // ⇧⌘K: the floating command bar, scoped to actions
+        case "paletteclose": c.dismissCommandPalette()  // Esc out of the address field or command bar
         case "palettecommit": c.palette.query = arg; c.palette.commit()  // <text>: types into the open address field and presses Return
         case "palettequery": c.palette.userEdited(arg)
         case "palettescope": _ = c.palette.toggleScope(Int(arg) ?? 0)
@@ -941,6 +943,22 @@ enum TestDriver {
         case "windowsize":
             let size = arg.split(separator: ",").compactMap { Double($0) }
             if size.count == 2 { c.window?.setContentSize(NSSize(width: size[0], height: size[1])) }
+        case "backdrop":  // <image path>|off: the image in a window just behind the browser window, so translucent chrome
+            // has a desktop to blur (screenshots)
+            TestBackdrop.window?.close(); TestBackdrop.window = nil
+            if arg != "off", let browser = c.window, let image = NSImage(contentsOfFile: arg) {
+                let backdrop = NSWindow(contentRect: browser.frame.insetBy(dx: -240, dy: -240), styleMask: .borderless, backing: .buffered, defer: false)
+                backdrop.isReleasedWhenClosed = false
+                let view = NSView(); view.wantsLayer = true
+                view.layer?.contents = image; view.layer?.contentsGravity = .resizeAspectFill
+                backdrop.contentView = view
+                backdrop.order(.below, relativeTo: browser.windowNumber)
+                TestBackdrop.window = backdrop
+                if let screen = browser.screen {  // the window on its own display, top-left origin, for screen captures
+                    let f = browser.frame, s = screen.frame
+                    print("IKTEST backdrop window=\(Int(f.minX - s.minX)),\(Int(s.maxY - f.maxY)),\(Int(f.width)),\(Int(f.height)) screen=\(Int(s.width))x\(Int(s.height))")
+                }
+            }
         case "frame":  // window frame in screen coordinates (top-left origin), for synthetic events
             if let w = c.window, let screen = w.screen {
                 print("IKTEST frame \(Int(w.frame.minX)) \(Int(screen.frame.maxY - w.frame.maxY)) \(Int(w.frame.width)) \(Int(w.frame.height))")
@@ -1005,4 +1023,9 @@ enum TestDriver {
         }
     }
 }
+#endif
+
+#if DEBUG
+/// The window `backdrop` shows behind the browser window.
+@MainActor enum TestBackdrop { static var window: NSWindow? }
 #endif

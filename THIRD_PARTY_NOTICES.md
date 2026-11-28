@@ -37,11 +37,10 @@ following third-party components, each under its own license.
 - **WebKit** is a trademark of Apple Inc. Its logo isn't free to reuse, so Ikago identifies WebKit with its own
   original mark instead.
 
-## Showcase image
+## README images
 
-`docs/showcase.jpg` shows Wikipedia's [Octopus](https://en.wikipedia.org/wiki/Octopus) article. Its text is by
-Wikipedia contributors under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and its images are
-under the licenses listed on Wikipedia. The site icons in the sidebar belong to their owners.
+The screenshots in `docs/media` show public websites as examples of browsing in Ikago. Those pages, their logos and
+the site icons in the sidebar belong to their owners.
 
 ## Data downloaded at runtime
 
