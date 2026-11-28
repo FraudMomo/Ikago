@@ -5,6 +5,8 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 
 ## Unreleased
 
+## 0.8.2 — 2026-11-28
+
 - Fixed a crash when pressing a keyboard shortcut with bookmark folders saved.
 - Bookmarks no longer rebuild for keyboard shortcut lookup.
 - Long bookmark folder names no longer block session saves.
