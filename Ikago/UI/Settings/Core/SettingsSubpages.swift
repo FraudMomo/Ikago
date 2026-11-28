@@ -20,18 +20,13 @@ extension SettingsCategory {
                     page("Other Devices", "Other Devices"),
                     page("Shortcuts", "Keyboard Shortcuts"),
                     page("Advanced", "Advanced")]
-        case .appearance:
-            return [page("Theme", "Color & Theme", "Materials"),
-                    page("Layout", "Layout", "Top Tabs", "Window and Sidebar", "Full Screen"),
-                    page("Details", "Tab Groups")]
-        case .toolbar:
-            return [page("Sidebar", "Sidebar Essentials", "Pinned Tabs", "Bookmarks Bar"),
-                    page("Toolbar", "Customize")]
+        case .layout:
+            return [page("Window", "Layout", "Address Bar", "Full Screen"),
+                    page("Sidebar", "Sidebar", "Essentials", "Tab Groups", "Bookmarks Bar"),
+                    page("Buttons", "Customize")]
         case .tabs:
             return [page("New Tabs", "New Tab", "Tab Placement", "Background Tabs", "Opening Bookmarks"),
                     page("Links & Peek", "Peek", "Tab Previews")]
-        case .search:
-            return [page("Search & Address", "Search & Address Bar"), page("Suggestions", "Suggestions")]
         case .extensions:
             return [page("Installed", "Extensions", "Installed", "Safari Extensions"), page("Get & Update", "Add Extensions", "Extension Updates")]
         case .security:
@@ -42,7 +37,7 @@ extension SettingsCategory {
             return [page("AutoFill", "AutoFill"), page("Saved", "Saved in Ikago", "Import from Apple Passwords", "Export to Apple Passwords")]
         case .about:
             return [page("Overview", "Ikago", "Acknowledgements"), page("Developer", "Developer")]
-        case .history, .imports, .performance, .autofill, .agents:
+        case .appearance, .search, .history, .imports, .performance, .autofill, .agents:
             return []
         }
     }

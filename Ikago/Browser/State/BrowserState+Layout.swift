@@ -3,7 +3,7 @@ import SwiftUI
 
 // MARK: - Bar
 extension BrowserState {
-    /// Settings ▸ Appearance ▸ Layout ▸ Top Tabs: tabs and an address bar above the page, and the sidebar only as
+    /// Settings ▸ Layout ▸ Window ▸ Layout: tabs and an address bar above the page, and the sidebar only as
     /// a rail of icons or hidden (never the full sidebar).
     var usesTabsLayout: Bool { browserPreferences.sidebarTopTabs == true }
     /// The tab row and address bar are on screen (full screen gives the page the whole display).

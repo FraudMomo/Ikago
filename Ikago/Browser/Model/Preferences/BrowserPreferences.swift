@@ -56,7 +56,7 @@ struct BrowserPreferences: Codable, Equatable {
     /// Top Tabs: how the address bar sits under the tabs (`TabsAddressStyle`). Unset: Full Width.
     var tabsAddressStyle: TabsAddressStyle? = nil
     /// Sidebar layout: the address bar sits above the page, the top of its card, instead of in the sidebar (Settings ▸
-    /// Appearance ▸ Layout). Unset: in the sidebar.
+    /// Layout ▸ Window ▸ Address Bar). Unset: in the sidebar.
     var addressAbovePage: Bool? = nil
     /// That bar's style. Unset: Full Width, like Chrome's address bar over the page with vertical tabs.
     var pageBarStyle: TabsAddressStyle? = nil

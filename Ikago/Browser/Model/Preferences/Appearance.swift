@@ -26,7 +26,7 @@ enum GroupPlacement: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-/// The icon sidebar's response to the pointer (Settings ▸ Appearance ▸ Layout ▸ Window and Sidebar).
+/// The icon sidebar's response to the pointer (Settings ▸ Layout ▸ Sidebar).
 enum RailHoverEffect: String, Codable, CaseIterable, Identifiable {
     /// Icons near the pointer grow in place like the Dock's, the one under it most; names show in help tags.
     case magnify

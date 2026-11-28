@@ -48,8 +48,8 @@ enum AnimationProbe {
         if browser.chrome.showFind { browser.closeFindBar() }
         await phase("idle-after")
         // Settings with its looping drawings on screen (tab highlight, page switch).
-        state.settingsCategory = .appearance
-        state.settingsSubpage[.appearance] = "Details"
+        state.settingsCategory = .layout
+        state.settingsSubpage[.layout] = "Sidebar"
         browser.openPage(.settings)
         await pause(2)
         await phase("idle-settings-details")

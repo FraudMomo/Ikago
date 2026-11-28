@@ -49,7 +49,7 @@ SITE = {
 }
 PAGES = list(SITE) + ['about:blank', 'ikago://history', 'ikago://settings', 'ikago://welcome', 'ikago://downloads',
                       'ikago://bookmarks', 'ikago://performance']
-SETTINGS = ['general', 'appearance', 'toolbar', 'tabs', 'search', 'performance', 'extensions', 'history', 'security',
+SETTINGS = ['general', 'appearance', 'layout', 'tabs', 'search', 'performance', 'extensions', 'history', 'security',
             'passwords', 'imports', 'about']
 
 

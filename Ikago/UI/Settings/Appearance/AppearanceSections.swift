@@ -30,38 +30,57 @@ struct AppearanceSection: View {
     }
 }
 
-/// Settings only the Top Tabs layout uses: how the address bar sits. Not shown in the Sidebar layout.
-struct TabsLayoutSection: View {
+/// Settings ▸ Layout ▸ Window: where the address bar sits (the Sidebar layout: in the sidebar or above the page) and how
+/// it shows the page in the bar (Top Tabs, and above the page). The one place for the address bar's look.
+struct AddressBarSection: View {
     let state: BrowserState
 
     var body: some View {
-        if state.usesTabsLayout {
-        PageSection(title: "Top Tabs") {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Address bar").font(.system(size: 13, weight: .medium))
-                HStack(spacing: 14) {
-                    ForEach(TabsAddressStyle.allCases) { style in
-                        TabsAddressCard(style: style, selected: state.tabsAddressStyle == style, colors: state.palette) {
-                            withAnimation(.ikago) { state.browserPreferences.tabsAddressStyle = style == .wide ? nil : style }
+        let tabs = state.usesTabsLayout
+        let above = state.browserPreferences.addressAbovePage == true
+        PageSection(title: "Address Bar") {
+            if !tabs {
+                PageRow(title: "Position", subtitle: "You can also drag it in Layout ▸ Buttons") {
+                    SettingsSegmented(selection: Binding(
+                        get: { above },
+                        set: { on in withAnimation(.ikago) {
+                            state.browserPreferences.addressAbovePage = on ? true : nil
+                            if !on { state.chromeLayout.sidebarShowsAddress = true }
+                        } }),
+                        options: [(false, "In the Sidebar"), (true, "Above the Page")])
+                }
+            }
+            if tabs || above {
+                if !tabs { PageDivider() }
+                let current = tabs ? state.tabsAddressStyle : state.browserPreferences.pageBarStyle ?? .wide
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Style").font(.system(size: 13, weight: .medium))
+                    HStack(spacing: 14) {
+                        ForEach(TabsAddressStyle.allCases) { style in
+                            TabsAddressCard(style: style, selected: current == style, colors: state.palette) {
+                                withAnimation(.ikago) {
+                                    let saved: TabsAddressStyle? = style == .wide ? nil : style
+                                    if tabs { state.browserPreferences.tabsAddressStyle = saved } else { state.browserPreferences.pageBarStyle = saved }
+                                }
+                            }
                         }
                     }
+                    Text(current.summary).font(.system(size: 12)).foregroundStyle(.secondary)
                 }
-                Text(state.tabsAddressStyle.summary).font(.system(size: 12)).foregroundStyle(.secondary)
+                .padding(.vertical, 14)
             }
-            .padding(.vertical, 14)
-        }
         }
     }
 }
 
-/// Layout-specific dimensions; Chrome keeps its reference proportions.
-struct SpacingSection: View {
+/// Settings ▸ Layout ▸ Sidebar: how the sidebar shows, and the icon sidebar's hover effect.
+struct SidebarSettingsSection: View {
     @Bindable var state: BrowserState
 
     var body: some View {
-        PageSection(title: "Window and Sidebar") {
+        PageSection(title: "Sidebar") {
             Group {
-                PageRow(title: "Sidebar", subtitle: "Hidden slides in at the window's edge · ⌃⌘S switches, ⇧⌘S hides",
+                PageRow(title: "Style", subtitle: "Hidden slides in at the window's edge · ⌃⌘S switches, ⇧⌘S hides",
                         figure: AnyView(SidebarModeFigure(mode: state.sidebarMode, rail: state.usesTabsLayout, colors: state.palette))) {
                     SettingsSegmented(selection: Binding(
                         get: { state.sidebarMode },
@@ -83,6 +102,14 @@ struct SpacingSection: View {
                 }
             }
         }
+    }
+}
+
+/// Settings ▸ Layout ▸ Window: full screen.
+struct FullScreenSection: View {
+    let state: BrowserState
+
+    var body: some View {
         PageSection(title: "Full Screen") {
             PageRow(title: "Use the area beside the camera", subtitle: "Otherwise a black band sits below it",
                     figure: AnyView(NotchFigure(besideCamera: state.browserPreferences.fullScreenUnderNotch == true, colors: state.palette))) {

@@ -175,7 +175,8 @@ struct PageSection<Content: View>: View {
         case "Import", "Import Complete": "square.and.arrow.down"
         case "Default Browser": "globe"
         case "Engine by Site", "Browser Engine", "Chromium": "globe"
-        case "Customize", "Sidebar Essentials", "Pinned Essentials", "Bookmarks Bar": "slider.horizontal.3"
+        case "Customize", "Essentials", "Bookmarks Bar": "slider.horizontal.3"
+        case "Sidebar", "Address Bar": "sidebar.left"
         case "New Tab", "Tab Placement", "Opening Bookmarks", "Background Tabs": "plus.square.on.square"
         case "Tab Groups": "folder"
         default: nil

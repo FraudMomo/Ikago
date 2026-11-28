@@ -7,7 +7,7 @@ struct EssentialsSettingsSection: View {
         // Top Tabs has no full sidebar: its settings aren't shown there.
         let full = !state.usesTabsLayout
         Group {
-            PageSection(title: "Sidebar Essentials") {
+            PageSection(title: "Essentials") {
                 // One switch in every layout: off, the sidebar has no essentials and pinned tabs stay ordinary pinned tabs.
                 PageRow(title: "Show essentials",
                         subtitle: full ? "Pinned tabs as a grid at the top of the sidebar. Off, they stay pinned as rows in the list"

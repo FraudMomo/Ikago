@@ -21,8 +21,10 @@
   show through `ChromeModel`, so Liquid Glass samples the page behind them. The only exception is the icon rail's hover
   effects (`RailOverlay`), a click-through child window (see `tabs-and-sidebar.md`).
 - **Toolbar controls** come from `state.chromeLayout` (`ChromeLayout`, `ChromeItem`): the person places them in Settings
-  ▸ Customize, in six places (`ChromeZone`): the sidebar's top and bottom rows, the Top Tabs toolbar's left and right,
-  inside the address field in every layout (`AddressFieldControls`), and the icon rail's foot. A new control gets a
+  ▸ Customize, in ten places (`ChromeZone`): the sidebar's top row (beside the traffic lights and at its end) and
+  bottom row, the Top Tabs toolbar's left and right, inside the address field in every layout (`AddressFieldControls`),
+  left and right of the address above the page, and the icon rail's top and foot. Placing an item takes it out of the
+  other places in its family (`ChromeZone.family`). Never reuse a retired place's key for a new one. A new control gets a
   `ChromeItem` case. Places that were retired are read once into the nearest one (`ChromeLayout.Retired`). "Chrome" in
   names means Ikago's own UI.
 - **Shortcuts.** `MainMenu` holds every shortcut. `ShortcutRouter` sends ⌘/⌃ keys to the menu before the page (⌘C, V,

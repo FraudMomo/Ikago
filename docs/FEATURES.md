@@ -9,7 +9,7 @@
   its page while keeping the tab. Selecting it reloads the page; unsaved page contents
   and native navigation history are not retained by a manual unload.
 - **Pins:** right-click a pin → Show as Sidebar Row / Show as Pinned Tile.
-  Settings → Sidebar & Toolbar → Grid columns chooses 2–8 columns, as space permits.
+  Settings → Layout → Sidebar → Grid columns chooses 2–8 columns, as space permits.
   Unloaded tabs are dimmer, and default group icons show a favicon mosaic.
 - **Closing:** a child tab returns to the previously selected surviving tab.
 - **Private opening:** link, tab and bookmark menus can open a private window.

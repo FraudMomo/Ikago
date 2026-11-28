@@ -34,6 +34,8 @@ enum NewProfileChecks {
               && SettingsSearch.results(for: "translate x").contains { $0.category == .general }
               && SettingsSearch.results(for: "zzzz").isEmpty, "Settings search finds settings by title and keyword")
         check(Set(SettingsSearch.index.map(\.id)).count == SettingsSearch.index.count, "Settings search entries are unique")
+        let lost = SettingsSearch.index.filter { !$0.category.subpages.isEmpty && $0.category.subpage(containing: $0.section) == nil }
+        check(lost.isEmpty, "every Settings search entry opens a sub-page with its section \(lost.map(\.title))")
     }
 }
 #endif

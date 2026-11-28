@@ -1,13 +1,13 @@
 import SwiftUI
 
 enum SettingsCategory: String, CaseIterable, Identifiable {
-    case general, appearance, toolbar, tabs, search, performance, extensions, history, security, passwords, autofill, agents, imports, about
+    case general, appearance, layout, tabs, search, performance, extensions, history, security, passwords, autofill, agents, imports, about
     var id: String { rawValue }
     var title: String {
         switch self {
         case .general: "General"
         case .appearance: "Appearance"
-        case .toolbar: "Sidebar & Toolbar"
+        case .layout: "Layout"
         case .tabs: "Tabs & Links"
         case .search: "Search"
         case .performance: "Performance"
@@ -22,13 +22,13 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         }
     }
     static var navigationGroups: [[Self]] {
-        [[.general, .appearance, .toolbar, .tabs, .search, .performance], [.security, .passwords, .autofill, .extensions, .agents, .history], [.imports, .about]]
+        [[.general, .appearance, .layout, .tabs, .search, .performance], [.security, .passwords, .autofill, .extensions, .agents, .history], [.imports, .about]]
     }
     var symbol: String {
         switch self {
         case .general: "gearshape"
         case .appearance: "paintpalette"
-        case .toolbar: "sidebar.left"
+        case .layout: "sidebar.left"
         case .tabs: "square.on.square"
         case .search: "magnifyingglass"
         case .performance: "gauge.with.dots.needle.67percent"
@@ -181,6 +181,8 @@ struct SettingsPage: View {
         case .search:
             SearchSettingsSection(state: state)
         case .appearance:
+            AppearanceSection(state: state)
+        case .layout:
             PageSection(title: "Layout") {
                 HStack(spacing: 14) {
                     ForEach(LayoutChoice.allCases) { choice in
@@ -188,12 +190,11 @@ struct SettingsPage: View {
                     }
                 }.padding(.vertical, 16)
             }
-            TabsLayoutSection(state: state)
-            SpacingSection(state: state)
-            AppearanceSection(state: state)
-            GroupAppearanceSection(state: state)
-        case .toolbar:
+            AddressBarSection(state: state)
+            FullScreenSection(state: state)
+            SidebarSettingsSection(state: state)
             EssentialsSettingsSection(state: state)
+            GroupAppearanceSection(state: state)
             CustomizeSection(state: state)
         case .tabs:
             NewTabSection(state: state)
