@@ -883,6 +883,20 @@ enum TestDriver {
                 cg.location = CGPoint(x: screen.x, y: (NSScreen.screens.first?.frame.height ?? 0) - screen.y)
                 if let event = NSEvent(cgEvent: cg) { (view.hitTest(view.convert(center, from: nil)) ?? view).scrollWheel(with: event) }
             }
+        case "wheel":  // <events>[,<points each>]: scroll-wheel events sent straight to the page's view, as a trackpad
+            // sends them (the pointer never moves), one per frame
+            let parts = arg.split(separator: ",").compactMap { Int($0) }
+            if let view = c.activeController?.page?.contentView, let window = c.window {
+                let center = view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)
+                let screen = window.convertPoint(toScreen: center)
+                for _ in 0..<(parts.first ?? 60) {
+                    guard let cg = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1,
+                                           wheel1: Int32(-(parts.count > 1 ? parts[1] : 30)), wheel2: 0, wheel3: 0) else { break }
+                    cg.location = CGPoint(x: screen.x, y: (NSScreen.screens.first?.frame.height ?? 0) - screen.y)
+                    if let event = NSEvent(cgEvent: cg) { (view.hitTest(view.convert(center, from: nil)) ?? view).scrollWheel(with: event) }
+                    try? await Task.sleep(for: .milliseconds(16))
+                }
+            }
         case "exportdemo":  // <zip path>: exports this profile's bookmarks and history like Settings ▸ Export
             let zip = BrowserExport.archive(bookmarks: BrowserExport.bookmarksHTML(state.bookmarks, folders: state.bookmarkFolders),
                                             history: BrowserExport.historyJSON(state.history), passwords: nil)

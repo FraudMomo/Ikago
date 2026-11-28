@@ -39,12 +39,14 @@ enum RailHoverChecks {
         state.browserPreferences.railHover = .magnify
         try? await Task.sleep(for: .milliseconds(900))
         check(model.surface?.windowRect != nil, "the rail is followed")
-        // The new-tab tile, under the traffic lights; the first tab is just below it.
+        // The first tile under the traffic lights (an essential, or New Tab without any); the next is just below it.
         // (Below the sidebar button when it sits at the top: a 32 pt tile and the 8 pt gap.)
         let top = SidebarRail.lightsHeight + 8 + (SidebarRail.togglesAtTop(state) ? 40 : 0) + 16
         point(onRail: true, effect: .magnify, fromTop: top)
         try? await Task.sleep(for: .milliseconds(400))
-        check(model.phase == .open && model.strength == 1 && model.hovered?.key.kind == .newTab && model.rowOnScreen,
+        let pointerY = (model.surface?.windowRect?.maxY ?? 0) - top
+        check(model.phase == .open && model.strength == 1 && model.rowOnScreen
+              && model.hovered.map { abs($0.tile.midY - pointerY) <= 24 } == true,
               "on the rail, Magnify opens with a row for the tile under the pointer")
         let first = (model.hovered, model.neighbours)
         check(!first.1.isEmpty && first.1.allSatisfy { $0.key != first.0?.key }, "the tiles beside it are its neighbours")

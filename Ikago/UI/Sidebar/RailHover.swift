@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// The icon sidebar's hover effects (Settings ▸ Appearance ▸ Layout ▸ Window and Sidebar ▸ Icon sidebar on hover).
+/// The icon sidebar's hover effects (Settings ▸ Layout ▸ Sidebar ▸ Icon sidebar on hover).
 ///
 /// - Magnify: the icons near the pointer grow in place, like the Dock (`railMagnify`), and the tile under the pointer
 ///   becomes a tab row over the page with its name (`RailMagnifyLayer`).
@@ -140,17 +140,21 @@ private struct RailMagnify: ViewModifier {
 
     func body(content: Content) -> some View {
         if let model, let space, let surface = space.surface {
-            let key = RailItemKey(surface: surface.id, kind: kind)
+            // The copy in the overlay grows the icons of the rail it copies, which is the one the pointer is measured
+            // against; only that rail's icons register.
+            let followed = copy ? model.surface ?? surface : surface
+            let key = RailItemKey(surface: followed.id, kind: kind)
             let scale = RailHover.scale(model.role(of: key), strength: model.strength)
             content
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(space.name)) } action: { new in
                     frame = new
-                    if !hidden { model.register(key, owner: owner, space: space, frame: new, iconSize: iconSize) }
+                    if !copy, !hidden { model.register(key, owner: owner, space: space, frame: new, iconSize: iconSize) }
                 }
                 .onChange(of: hidden, initial: true) { _, now in
+                    guard !copy else { return }
                     if now { model.unregister(key, owner: owner) } else { model.register(key, owner: owner, space: space, frame: frame, iconSize: iconSize) }
                 }
-                .onDisappear { model.unregister(key, owner: owner) }
+                .onDisappear { if !copy { model.unregister(key, owner: owner) } }
                 .scaleEffect(scale)
                 .animation(RailHover.glide, value: scale)
                 // The rail's own icon steps aside while the copy's lies over it; not 0, or SwiftUI stops hit-testing.
