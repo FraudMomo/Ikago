@@ -5,6 +5,8 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 
 ## Unreleased
 
+## 0.8.1 — 2026-11-28
+
 - **More places for your buttons:** beside the traffic lights, at the top of the icons-only sidebar, and left or
   right of the address bar above the page.
 - **Faster fixes:** Ikago now checks for updates twice a day.
