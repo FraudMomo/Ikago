@@ -5,6 +5,20 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 
 ## Unreleased
 
+- **More places for your buttons:** beside the traffic lights, at the top of the icons-only sidebar, and left or
+  right of the address bar above the page.
+- **Faster fixes:** Ikago now checks for updates twice a day.
+- **A new icon:** Ikago has a fresh look in the Dock.
+- **New Ikago Home backgrounds:** pick Deep Sea or Dusk from Customize on Ikago Home.
+- **Simpler Settings:** the new Layout page has everything about where tabs, the sidebar, the address bar and
+  buttons go, and Appearance is just colors and materials.
+- **Squashed some bugs:** Chromium no longer crashes on sites that offer "Sign in with Google" while you're signed in
+  to Google, or when a site's sign-in box was still open. That sign-in box now stays on its window, and sites see
+  digital ID and Bluetooth, USB, serial and HID devices as unavailable, as in Safari, instead of waiting for a
+  prompt that never came. Magnify in the icon sidebar now works for groups and tabs, not just pinned tabs.
+- **Safer restarts:** if Ikago closes unexpectedly, your tabs come back without loading, so a page that caused it
+  can't close Ikago again. Open each one when you're ready.
+
 ## 0.8.0 — 2026-11-28
 
 - **Ikago Home:** a new start page with your bookmarks and favorite sites, and a background of your choice.
