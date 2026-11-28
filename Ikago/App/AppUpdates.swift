@@ -1,7 +1,7 @@
 import AppKit
 import Sparkle
 
-/// Updates for downloaded copies of Ikago, through Sparkle: a daily check of the signed feed on GitHub, a download
+/// Updates for downloaded copies of Ikago, through Sparkle: a check of the signed feed twice a day on GitHub, a download
 /// verified against the public key in Info.plist, then an install when Ikago restarts. Ikago shows them itself
 /// (`AppUpdateDriver`, the update card) instead of Sparkle's windows. Only builds made by `scripts/release.py` carry the
 /// feed; builds made on this Mac update through `ChromiumUpdates` instead.

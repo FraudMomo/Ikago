@@ -118,7 +118,7 @@ final class AppUpdateDriver: NSObject, SPUUserDriver {
     }
 
     func show(_ request: SPUUpdatePermissionRequest, reply: @escaping (SUUpdatePermissionResponse) -> Void) {
-        // Release builds turn daily checks on in Info.plist; system profiling stays off.
+        // Release builds turn checks twice a day on in Info.plist; system profiling stays off.
         reply(SUUpdatePermissionResponse(automaticUpdateChecks: true, sendSystemProfile: false))
     }
 
