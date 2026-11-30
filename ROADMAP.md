@@ -77,7 +77,7 @@ still draws every part of the interface.
 - Export to Apple Passwords with only the logins it doesn't have yet, so nothing is added twice
 - Tabs and Tab Groups from Safari on your iPhone, iPad and other Macs, and Handoff of the current page both ways
 
-## Phase 7: Everyday browsing 🚧
+## Phase 7: Everyday browsing ✅
 
 Features people expect from a daily browser.
 
@@ -87,9 +87,8 @@ Features people expect from a daily browser.
 - ✅ Address and payment card autofill
 - ✅ Web apps: open a site in its own window, with a launcher for the Dock
 - ✅ Save a page as a web archive or PDF
-- Syncing Spaces, bookmarks and settings between your own Macs through iCloud
 
-## Phase 8: Extension compatibility 🗓
+## Phase 8: Extension compatibility 🚧
 
 Broader support for unmodified extensions through shared browser capabilities, never
 per-extension patches.
@@ -104,7 +103,7 @@ per-extension patches.
   badges, context menus, side panels and commands
 - A permission sheet for Web Store installs on Chromium
 
-## Phase 9: Agent access 🗓
+## Phase 9: Agent access ✅
 
 Let AI agents browse with Ikago through a built-in Model Context Protocol server, safely and
 visibly.
@@ -112,24 +111,32 @@ visibly.
 - Off by default, local connections only, and protected by a token
 - Tools for tabs, navigation, reading page text and structure, clicking, typing, scrolling and screenshots
 - Script evaluation behind a separate permission
-- Driven tabs are always marked, with a Stop button and an activity log
-- An optional agent Space with its own website data, so personal sign-ins stay opt-in
+- Agents work in tabs of their own, in an Agent group, and ask before acting on each new site
+- Driven tabs are always marked, with Pause and Stop and an activity log in Settings
 
-## Phase 10: Distribution 🗓
+## Phase 10: Distribution 🚧
 
 - ✅ Developer ID signing, notarization and a DMG from one release command
 - ✅ App and Chromium updates through a signed update feed (Sparkle)
 - ✅ Bundled Chromium credits and third-party notices
 - ✅ The first public release
-- App Sandbox review, opt-in crash reporting and a privacy policy
-- Private vulnerability reporting and an independent security review
+- ✅ A privacy policy
+- ✅ Crash reports you choose to save and send yourself; nothing is sent automatically
+- ✅ Private vulnerability reporting
+- App Sandbox review and an independent security review
 - Accessibility, keyboard and visual regression passes across both layouts
+
+## Phase 11: Passkeys and Apple Passwords 🚧
+
+- Passkeys saved in Apple Passwords on both engines, once Apple grants Ikago its browser passkey entitlement
+- The iCloud Passwords extension, which needs the same entitlement
+- Chromium's own Touch ID passkeys
+- Importing passwords through Apple's Credential Exchange
 
 ## Later
 
-- Passkeys, which depend on Apple's browser passkey entitlement
-- iCloud passwords extension
-- Importing passwords through Apple's Credential Exchange
+- Syncing Spaces, bookmarks and settings between your own Macs through iCloud
+- Spell checking on Chromium pages
 
 ---
 
