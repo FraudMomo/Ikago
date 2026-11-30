@@ -33,6 +33,7 @@ struct SidebarRail: View {
             // The sidebar button sits where the full sidebar has it: at the top when its top row holds it.
             if toggleOnTop {
                 sidebarToggle(colors)
+                    .modifier(RailButtonGrow(active: grows))
                     .padding(.leading, Self.tileInset)
                     .opacity(magnified ? 0 : 1)
                     .modifier(RailButtonArea(key: "top", model: model, reports: !isCopy))
@@ -40,6 +41,7 @@ struct SidebarRail: View {
             // The controls placed at the top (Customize ▸ Icons-only sidebar, top), a column like the foot's.
             ForEach(topItems) { item in
                 railItem(item, colors: colors, place: "top")
+                    .modifier(RailButtonGrow(active: grows))
                     .opacity(magnified ? 0 : 1)
                     .frame(width: BrowserState.sidebarRailWidth)
                     .modifier(RailButtonArea(key: "top-\(item.rawValue)", model: model, reports: !isCopy))
@@ -65,7 +67,7 @@ struct SidebarRail: View {
             // The foot stays a column of icons, wider or not.
             Group {
                 if state.spaces.count > 1 { spaces(colors) }
-                ForEach(footItems) { item in railItem(item, colors: colors, place: "foot") }
+                ForEach(footItems) { item in railItem(item, colors: colors, place: "foot").modifier(RailButtonGrow(active: grows)) }
             }
             .opacity(magnified ? 0 : 1)
             .frame(width: BrowserState.sidebarRailWidth)
@@ -103,6 +105,9 @@ struct SidebarRail: View {
     /// Tiles sit this far in from the rail's leading edge: a 36 pt tile centred in its 64 pt column.
     static let tileInset: CGFloat = (BrowserState.sidebarRailWidth - 36) / 2
     private var width: CGFloat { BrowserState.sidebarRailWidth }
+
+    /// Magnify's rows let go over the rail's own buttons so clicks reach them; the buttons grow on hover themselves.
+    private var grows: Bool { effect == .magnify && !isCopy }
 
     /// The hover effect in use: none under Reduce Motion.
     private var effect: RailHoverEffect? {
@@ -214,7 +219,8 @@ struct SidebarRail: View {
             },
             space: surface.list,
             onScroll: { [surface] in model.listScrolled(surface.list) },
-            inset: Self.tileInset)
+            inset: Self.tileInset,
+            isCopy: magnified)
     }
 
     /// A group's tile: its icon in its colour (faded while its tabs sleep) and a count badge; a click (the list's) opens
@@ -382,6 +388,20 @@ private struct RailButtonStyle: ButtonStyle {
                 .fill(colors.text.opacity(quiet ? 0 : configuration.isPressed ? 0.12 : hovering ? 0.06 : 0)))
             .sidebarHover($hovering)
             .animation(.easeOut(duration: hovering ? 0.1 : 0.2), value: hovering)
+    }
+}
+
+/// A rail button under Magnify: Magnify's overlay lets the pointer through over the buttons (a click there is the
+/// button's), so instead of a copy growing in the overlay the button itself grows in place while the pointer is on it,
+/// on Magnify's own curve.
+private struct RailButtonGrow: ViewModifier {
+    let active: Bool
+    @State private var hovering = false
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(active && hovering ? 1.25 : 1)
+            .animation(RailHover.glide, value: hovering)
+            .onHover { hovering = $0 }
     }
 }
 

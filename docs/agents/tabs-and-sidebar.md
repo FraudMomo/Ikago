@@ -46,6 +46,10 @@
   unknown value as the default).
 - **Sidebar modes** (`sidebarMode`): Full, Icons (`SidebarRail`), Hidden (slides in at the window's edge) or Off. Top
   Tabs has no Full.
+- **Magnify reaches the list's tiles** through `SidebarOutlineController.railHover`, a property of its own: SwiftUI didn't
+  update the list for an environment change alone, and an environment kept and read back later (a row made when a group
+  opens) came back without it. Under Magnify the rail's own buttons grow in place on hover (`RailButtonGrow`): the
+  overlay lets the pointer through over them, so its copy can't grow them.
 - **Rail hover effects** (Magnify, Expand) are one state machine (`RailHoverModel.phase`) drawn in a click-through child
   window (`RailOverlay`). The window server sends pointer moves only where a child window draws, so pages under it don't
   see hovers. Expand opens from anywhere on the rail and its full sidebar slides in whole; Magnify lets clicks through

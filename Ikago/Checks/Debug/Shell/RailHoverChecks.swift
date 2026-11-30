@@ -16,6 +16,12 @@ enum RailHoverChecks {
         let state = browser.state, chrome = browser.chrome, model = chrome.rail
         let prefs = state.browserPreferences
         let saved = (prefs.railHover, prefs.sidebarCompact, state.sidebarVisible, prefs.sidebarTopTabs, prefs.sidebarEdgePeek)
+        // A Space of its own, so every tile is on screen whatever earlier checks left: the list only makes the rows it
+        // shows, and only those register.
+        let home = state.activeSpaceID
+        let space = state.createSpace(name: "Rail Checks", symbol: "circle", isolated: false)
+        state.switchSpace(space.id)
+        defer { state.switchSpace(home); state.deleteSpace(space.id) }
         LayoutSwitch.set(tabs: false, state: state)
         state.browserPreferences.sidebarCompact = true
         state.sidebarVisible = true
@@ -36,9 +42,16 @@ enum RailHoverChecks {
         let settled = Duration.milliseconds(900)
 
         // Magnify: open on the rail with a row for the tile under the pointer; idle once it leaves.
+        state.browserPreferences.railHover = nil
+        try? await Task.sleep(for: .milliseconds(600))
         state.browserPreferences.railHover = .magnify
         try? await Task.sleep(for: .milliseconds(900))
         check(model.surface?.windowRect != nil, "the rail is followed")
+        // Turned on while the rail is showing, Magnify reaches every icon, not only the essentials: the list's tiles,
+        // New Tab and the groups too.
+        let growable = model.registeredForCheck
+        check(made.allSatisfy { id in growable.contains(.tab(id)) } && growable.contains(.newTab),
+              "Magnify turned on in the rail grows the list's tabs and New Tab")
         // The first tile under the traffic lights (an essential, or New Tab without any); the next is just below it.
         // (Below the sidebar button when it sits at the top: a 32 pt tile and the 8 pt gap.)
         let top = SidebarRail.lightsHeight + 8 + (SidebarRail.togglesAtTop(state) ? 40 : 0) + 16
@@ -62,6 +75,31 @@ enum RailHoverChecks {
         try? await Task.sleep(for: settled)
         check(model.phase == .idle && model.strength == 0 && model.hovered == nil && model.neighbours.isEmpty && !model.overlayOnScreen,
               "off the rail, Magnify goes back to idle")
+        // An open group's tabs: each is growable, and the pointer walking down the rail meets every tile in turn, none skipped.
+        let group = state.createFolder(named: "Walk")
+        var grouped: [String] = []
+        for index in 0..<4 {
+            if let tab = state.newTab(url: "about:blank#walk\(index)", select: false, folderID: group.id) { grouped.append(tab.id) }
+        }
+        if !group.isOpen { state.toggleFolder(group.id) }
+        try? await Task.sleep(for: .milliseconds(900))
+        let tiles = model.growableTilesForCheck
+        let registered = model.registeredForCheck
+        check(grouped.allSatisfy { registered.contains(.tab($0)) } && registered.contains(.folder(group.id)),
+              "an open group's icon and its tabs are all growable")
+        var met: [RailItemKind] = []
+        if let rect = model.surface?.windowRect, let surface = model.surface {
+            for tile in tiles {
+                model.pretendPointer = .some(NSPoint(x: rect.midX, y: tile.tile.midY))
+                model.startForCheck(rail: surface, effect: .magnify)
+                try? await Task.sleep(for: .milliseconds(120))
+                if let kind = model.hovered?.key.kind { met.append(kind) }
+            }
+        }
+        check(met == tiles.map(\.kind), "walking down the rail, Magnify meets every tile in turn")
+        point(onRail: false, effect: .magnify)
+        for id in grouped { state.closeTab(id) }
+        try? await Task.sleep(for: settled)
         // A drag that starts on the carousel's tiles: Magnify steps aside at once, but its copy of the rail (whose list is
         // the drag's source) stays mounted until the drag is over, then goes.
         point(onRail: true, effect: .magnify, fromTop: top + 50)

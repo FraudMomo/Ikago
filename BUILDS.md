@@ -9,6 +9,9 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
   layout: moving the address brings back the buttons you set for that place. New installs start with Back, Forward and
   Reload beside the address wherever it is.
 - Fixed the sidebar losing its side margins at narrow widths.
+- Magnify in the icon sidebar now works right after you turn it on, and on every icon of a group you open, without
+  skipping any, and a group's colour no longer brightens when Magnify opens. The icon sidebar's buttons grow under the
+  pointer too.
 - Settings ▸ Passwords now shows the blue dot on the Saved tab too, where the passwords waiting for Apple Passwords
   are. The menu beside Export All has Ignore This Time, which hides the dots until you save a new or changed password.
 

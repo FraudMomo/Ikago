@@ -21,6 +21,9 @@ struct SidebarOutlineList: View {
     /// The icon sidebar's tiles in place of the rows (`SidebarRail`).
     var rail: OutlineRailCells? = nil
     @Environment(\.self) private var environment
+    /// Magnify's model while it is on (`SidebarRail`). Handed to the list as a property of its own: an environment change
+    /// alone didn't make SwiftUI update the list, so Magnify turned on while the rail showed never reached its tiles.
+    @Environment(\.railHover) private var railHover
 
     var body: some View {
         // Reading the structure here is what makes the list follow it; each row observes its own tab or group. The
@@ -32,7 +35,7 @@ struct SidebarOutlineList: View {
                                  // The rows live in other hosts: a change of mode reaches them only when they're given it.
                                  scheme: environment.colorScheme)
         OutlineRepresentable(outline: outline, style: style, state: state, chrome: chrome, colors: colors,
-                             commands: commands, onSelection: onSelection, environment: environment, rail: rail,
+                             commands: commands, onSelection: onSelection, railHover: railHover, rail: rail,
                              essentialsHeight: essentials)
             .recordLayout(rail == nil ? "sidebar-tab-list" : "rail-tab-list")
     }
@@ -72,6 +75,9 @@ struct OutlineRailCells {
     let onScroll: @MainActor () -> Void
     /// Where the tile column starts.
     let inset: CGFloat
+    /// Magnify's copy over the rail: it draws no group cards, the rail's own show through it (drawn twice they doubled
+    /// in strength the moment Magnify opened).
+    var isCopy = false
 }
 
 /// What changes how every row is drawn.
@@ -90,7 +96,7 @@ private struct OutlineRepresentable: FillingViewRepresentable {
     let colors: Palette
     weak var commands: BrowserCommands?
     let onSelection: (() -> Void)?
-    let environment: EnvironmentValues
+    let railHover: RailHoverModel?
     let rail: OutlineRailCells?
     let essentialsHeight: CGFloat
 
@@ -132,8 +138,9 @@ private struct OutlineRepresentable: FillingViewRepresentable {
         controller.onSelection = onSelection
         // The icon sidebar's tiles take part in Magnify through their environment: each row's view holds the one it was
         // made with, so when the effect comes or goes the rows are made again, or tiles made before stayed out of it.
-        if controller.environment.railHover !== environment.railHover { controller.needsRebuild = true }
-        controller.environment = environment
+        if controller.railHover !== railHover { controller.needsRebuild = true }
+        controller.railHover = railHover
+        controller.environment = context.environment
         controller.essentialsHeight = essentialsHeight
         if let rail { controller.rail = rail }
         controller.show(outline, style: style)
@@ -167,6 +174,9 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
     weak var commands: BrowserCommands?
     var onSelection: (() -> Void)?
     var environment = EnvironmentValues()
+    /// Magnify's model while it is on, given to the icon sidebar's tiles. Kept apart from `environment`: read back from a
+    /// stored environment outside an update it came back empty, and a row made later (a group opening) missed Magnify.
+    var railHover: RailHoverModel?
     /// The rows' views must be made again (their environment changed), at the next `show`.
     var needsRebuild = false
     let outlineView = SidebarOutlineTable()
@@ -489,7 +499,7 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
         guard let rowView else { return }
         var top = node
         while let parent = top.parent { top = parent }
-        guard style.cards, let groupID = top.row.groupID, let folder = state.folders.first(where: { $0.id == groupID }) else {
+        guard style.cards, rail?.isCopy != true, let groupID = top.row.groupID, let folder = state.folders.first(where: { $0.id == groupID }) else {
             rowView.card = nil
             return
         }
@@ -538,7 +548,7 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
             }()
             if picture { return AnyView(tile.environment(\.self, environment)) }
             // A cell reused for another row is a new view: the tile it held leaves the hover effects' list.
-            return AnyView(tile.railSpace(space).environment(\.self, environment).id(node.id))
+            return AnyView(tile.railSpace(space).environment(\.self, environment).environment(\.railHover, railHover).id(node.id))
         }
         let view: AnyView
         switch node.row.kind {

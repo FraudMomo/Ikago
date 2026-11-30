@@ -182,6 +182,16 @@ final class RailHoverModel {
     }
 
     #if DEBUG
+    /// What Magnify can grow now on the followed rail, top first, with its tile (window coordinates), for checks.
+    var growableTilesForCheck: [(kind: RailItemKind, tile: CGRect)] {
+        guard let rect = surface?.windowRect else { return [] }
+        return visibleItems(rail: rect).map { ($0.key.kind, $0.tile) }
+    }
+    /// Every item registered on the followed rail, on screen or scrolled out of the list, for checks.
+    var registeredForCheck: Set<RailItemKind> {
+        Set(items.keys.filter { $0.surface == surface?.id }.map(\.kind))
+    }
+
     /// Starts the machine as a rail's tracking view would, for checks.
     func startForCheck(rail: RailSurface, effect: RailHoverEffect) {
         if self.effect != effect || surface !== rail { reset(); self.effect = effect; surface = rail }
