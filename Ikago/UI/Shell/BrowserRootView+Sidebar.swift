@@ -3,11 +3,13 @@ import SwiftUI
 extension BrowserRootView {
     var sidebarLayout: some View {
         HStack(spacing: 0) {
-            if docksSidebar || sidebarMountedForPlacement {
+            if docksSidebar {
                 sidebarDock
+                sidebarResize
             }
-            if docksSidebar { sidebarResize }
             pageColumn.padding(.leading, docksSidebar ? 0 : inset)
+                // Reduce Motion: the sidebar cross-fades, and the page takes its place at once instead of sliding with it.
+                .transaction(value: docksSidebar) { if reduceMotion { $0.animation = nil } }
         }
         // Every margin of the window moves it, the side ones too when the sidebar is hidden (bars and the page are on top).
         .background(WindowDragArea())
@@ -65,7 +67,7 @@ extension BrowserRootView {
                 }
                 .padding(.top, inset > 1 ? 0 : inset)
                 .padding(.trailing, trailing)
-                .transition(.opacity)
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: -8)))
             }
             contentCard
         }
@@ -79,16 +81,21 @@ extension BrowserRootView {
     }
 
     @ViewBuilder private var sidebarResize: some View {
-        if state.showsSidebarRail { Color.clear.frame(width: state.sidebarGap) }
+        if state.sidebarIsRail { Color.clear.frame(width: state.sidebarGap) }
         else { SidebarResizeHandle(state: state, width: state.sidebarGap) }
     }
 
+    /// The docked sidebar is one panel that slides in from the window's leading edge and out the same way, with the page
+    /// moving along its edge. Its contents never resize with it: the panel keeps its width and travels. The traffic lights in
+    /// its top row travel with it (`TrafficLightsMotion`, on the same spring). With Reduce Motion it cross-fades.
     private var sidebarDock: some View {
         Group {
-            if state.showsSidebarRail { SidebarRail(state: state, chrome: chrome, commands: commands).transition(.opacity) }
+            // Changing form, the leaving contents ease out toward the window's edge and the new ones come in from it, while
+            // the panel's width follows.
+            if state.sidebarIsRail { SidebarRail(state: state, chrome: chrome, commands: commands).transition(formTransition(10)) }
             else {
                 IsolatedHost(chrome: chrome) { SidebarView(state: state, chrome: chrome, palette: palette, commands: commands) }
-                    .frame(width: state.sidebarWidth).transition(.opacity)
+                    .frame(width: state.sidebarWidth).transition(formTransition(28))
             }
         }
         .frame(width: sidebarShownWidth, alignment: .leading)
@@ -100,8 +107,15 @@ extension BrowserRootView {
         // one surface, the window's, and only the page is a card. With glass on it keeps its glass panel.
         .modifier(SidebarDockSurface(state: state, radius: radius))
         .padding([.leading, .top, .bottom], inset)
-        .frame(width: docksSidebar ? sidebarShownWidth + inset : 0, alignment: .trailing)
-        .clipped().allowsHitTesting(docksSidebar)
+        .frame(width: sidebarShownWidth + inset)
+        .transition(reduceMotion ? .opacity : .move(edge: .leading))
+    }
+}
+
+extension BrowserRootView {
+    /// The sidebar's contents as it changes form: a fade with a short travel toward the window's leading edge.
+    func formTransition(_ travel: CGFloat) -> AnyTransition {
+        reduceMotion ? .opacity : .opacity.combined(with: .offset(x: -travel))
     }
 }
 

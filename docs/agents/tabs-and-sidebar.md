@@ -46,6 +46,24 @@
   unknown value as the default).
 - **Sidebar modes** (`sidebarMode`): Full, Icons (`SidebarRail`), Hidden (slides in at the window's edge) or Off. Top
   Tabs has no Full.
+- **Sidebar slide and the traffic lights.** The docked sidebar (`sidebarDock`) is in the tree only while docked, and
+  comes and goes with `.move(edge: .leading)` on `SidebarSlide.animation`, a spring that lasts as long as the lights'
+  (`SidebarSlide.duration`). The panel keeps its width and travels as one piece while the page follows its edge. The
+  rail/full choice is `sidebarIsRail` (not `showsSidebarRail`, which also needs the sidebar visible): reading the latter
+  made a leaving dock take the other form's width, and its own `.animation(value:)` replaced the slide's curve. Never
+  mount the dock for a while after it leaves; the transition keeps it. The lights follow in `positionTrafficLights(glide:)`
+  (`applyChrome` only): `TrafficLightsMotion` puts them at their final place at once and adds a `CASpringAnimation`
+  (the same critically damped spring as SwiftUI's `spring(duration:bounce: 0)`) with `isAdditive` on the layer's
+  translation, plus a fade, so they travel with the panel in step (measured within a few points through the whole
+  motion: `sidebartimeline` prints `sidebarlights`). It works on the system's buttons and on Ikago's own host
+  (full screen, the rail's column); a leaving rail's own lights stay until the glide ends. Changing form (rail ↔ full sidebar) glides
+  Ikago's own lights between the rail's column and the full sidebar's row on `SidebarSlide.animation` (`TrafficLightsMotion.form`,
+  `placeRail(fromRow:)`, `glideToRow`), and the system's take over in the row when it ends; a new host is laid out once
+  in the row first, or it draws its end at once. It restarts from where
+  the lights are drawn, so a quick toggle never jumps. A peeking sidebar's lights use the same glide on the peek's own
+  spring. Top Tabs, web app windows, and entering or leaving full screen don't glide (the lights stay or the window
+  itself changes). Reduce Motion: no slide, a short cross-fade of the panel and the lights, and the page takes its
+  place at once. Icons ↔ Full swaps the lights between Ikago's and the system's without a glide.
 - **Magnify reaches the list's tiles** through `SidebarOutlineController.railHover`, a property of its own: SwiftUI didn't
   update the list for an environment change alone, and an environment kept and read back later (a row made when a group
   opens) came back without it. Under Magnify the rail's own buttons grow in place on hover (`RailButtonGrow`): the

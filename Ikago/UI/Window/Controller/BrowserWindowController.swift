@@ -32,6 +32,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
     private var systemAppearance: SystemAppearance?
     /// Ikago's own traffic lights while the window is full screen.
     lazy var fullScreenControls = FullScreenWindowControls(window: window!)
+    /// How the traffic lights follow the sidebar in and out (`positionTrafficLights`).
+    let lightsMotion = TrafficLightsMotion()
     /// Ikago's full screen: the windowed frame and autosave name to go back to, and the band above the bars.
     var fullScreenRestore: (frame: NSRect, autosave: String)?
     let fullScreenBand = NSView()
@@ -190,14 +192,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
             window.fullScreenTopBand = fullScreenBandHeight(on: window.screen)
             layoutFullScreenBand()
         }
-        positionTrafficLights()
-        let showLights = showsTrafficLights
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.2
-            for kind: NSWindow.ButtonType in [.closeButton, .miniaturizeButton, .zoomButton] {
-                window.standardWindowButton(kind)?.animator().alphaValue = showLights ? 1 : 0
-            }
-        }
+        positionTrafficLights(glide: true)
     }
     // MARK: Overlays
     private func configureOverlays() {

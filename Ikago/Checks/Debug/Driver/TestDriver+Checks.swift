@@ -121,8 +121,12 @@ extension TestDriver {
         case "extensionaccesschecks": await ExtensionAccessChecks.run(c, base: arg)
         case "tabplacementchecks": await TabPlacementChecks.run()
         case "spacemovechecks": SpaceMoveChecks.run()
-        case "animationprobe": await AnimationProbe.run(c)
+        case "animationprobe": await AnimationProbe.run(c, only: arg)  // [<phase>]: one phase only
         case "sidebarmotionchecks": await SidebarMotionChecks.run(c, base: arg)
+        case "sidebartimeline": await SidebarMotionProbe.timeline(c, only: arg)  // [hide|to-icons|assistant]
+        case "addressprobe": await SidebarMotionProbe.addressSwitch(c, toggles: Int(arg.split(separator: ",").first ?? "") ?? 4, animated: !arg.contains("noanim"))  // <toggles>[,noanim]
+        case "sidebarrapid": await SidebarMotionProbe.rapid(c)
+        case "sidebarshots": await SidebarMotionProbe.shots(c, arg: arg)  // <folder>[,<ms>…]: window images mid-motion
         case "chromiumremovalchecks": await ChromiumRemovalChecks.run()
         case "findchecks": await FindChecks.run(c, base: arg)
         case "tabscrollprobe": await TabRowScrollChecks.scrollProbe(c)

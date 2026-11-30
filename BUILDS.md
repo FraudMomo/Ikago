@@ -5,6 +5,11 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 
 ## Unreleased
 
+- The sidebar now slides in from the window's edge and slides out the same way, as one panel, and the traffic lights
+  travel with it instead of jumping and fading. With Reduce Motion on, it cross-fades.
+- Switching between the icon sidebar and the full sidebar, the traffic lights glide between the column and the row, as
+  they do when the icon sidebar expands on hover. Showing, hiding and switching the sidebar all move on the same curve,
+  and its contents, buttons and the address ease in and out instead of popping.
 - The address in the sidebar and the address in a bar above the page (or with Top Tabs) each keep their own button
   layout: moving the address brings back the buttons you set for that place. New installs start with Back, Forward and
   Reload beside the address wherever it is.

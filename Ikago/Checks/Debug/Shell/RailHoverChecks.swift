@@ -172,6 +172,18 @@ enum RailHoverChecks {
             check(model.expanded && model.passingThrough == false, "over the rail's sidebar button Expand opens and takes the pointer")
             point(onRail: false, effect: .expand)
             try? await Task.sleep(for: settled)
+            // The button keeps the full sidebar. With Expand closed but its effect still set, ending the effect places the
+            // lights on its own before the sidebar does; they still glide from the rail's column into the row before the
+            // system's take over, instead of popping there.
+            browser.showFullSidebar()
+            try? await Task.sleep(for: .milliseconds(60))
+            let system = browser.window?.standardWindowButton(.closeButton)
+            check(browser.fullScreenControls.isShown && system?.alphaValue == 0, "Show Full Sidebar from the rail: its lights glide into the row")
+            try? await Task.sleep(for: .milliseconds(600))
+            check(!browser.fullScreenControls.isShown && system?.alphaValue == 1 && system?.isHidden == false,
+                  "and the system's lights take over there")
+            state.browserPreferences.sidebarCompact = true
+            try? await Task.sleep(for: .milliseconds(600))
         }
 
         // The rail's own buttons (the sidebar button at the top, Tab Groups at the foot) take real clicks under Magnify:

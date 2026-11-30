@@ -86,7 +86,9 @@ extension BrowserState {
     /// Pins show in one place: the rail has them whenever the tab row doesn't.
     var pinsInRail: Bool { showsPinnedGrid && !(usesTabsLayout && pinsInTabRow) }
 
-    var showsSidebarRail: Bool { sidebarVisible && (browserPreferences.sidebarCompact == true || usesTabsLayout) }
+    /// The sidebar is the icon rail when it shows (Icons, or Top Tabs): its form, whether it is on screen or not.
+    var sidebarIsRail: Bool { browserPreferences.sidebarCompact == true || usesTabsLayout }
+    var showsSidebarRail: Bool { sidebarVisible && sidebarIsRail }
     /// The rail's width: room for the traffic lights side by side, and a 36 pt tile.
     static let sidebarRailWidth: CGFloat = 64
 

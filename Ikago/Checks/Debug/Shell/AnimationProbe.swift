@@ -3,11 +3,12 @@ import AppKit
 import SwiftUI
 
 /// Measures what Ikago's animations and transitions cost: CPU time of Ikago, WindowServer (which composites every frame)
-/// and WebKit's page processes over phases of each kind of motion, and over idle before and after (anything still
+/// WebKit's page processes and Chromium's helpers over phases of each kind of motion, and over idle before and after (anything still
 /// moving at rest shows there). CPU times come from `ps`, which needs no special rights. Prints one line per phase.
 @MainActor
 enum AnimationProbe {
-    static func run(_ browser: BrowserWindowController) async {
+    /// `only` names the one phase to measure (the others are skipped), for quick before-and-after runs.
+    static func run(_ browser: BrowserWindowController, only: String = "") async {
         let state = browser.state
         func pause(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
         // A small, realistic window: two Spaces, a few tabs, two groups.
@@ -21,13 +22,14 @@ enum AnimationProbe {
         PageFrameCounter.watch(browser.activeController?.page?.contentView)
 
         func phase(_ name: String, repeat count: Int = 1, every gap: Double = 0, _ step: @MainActor () -> Void = {}) async {
+            if !only.isEmpty && name != only { return }
             let before = cpuTimes(), start = Date(), resizes = ContentContainerView.resizes
             let frames = PageFrameCounter.count
             for _ in 0..<count { step(); if gap > 0 { await pause(gap) } }
             if count == 1 && gap == 0 { await pause(8) }
             let after = cpuTimes(), wall = Date().timeIntervalSince(start)
             func percent(_ key: String) -> Int { Int(((after[key] ?? 0) - (before[key] ?? 0)) / wall * 100) }
-            print("IKTEST animation \(name) pageResizes=\(ContentContainerView.resizes - resizes) pageFrames=\(PageFrameCounter.count - frames) seconds=\(String(format: "%.1f", wall)) ikago=\(percent("ikago"))% windowserver=\(percent("windowserver"))% webcontent=\(percent("webcontent"))%")
+            print("IKTEST animation \(name) pageResizes=\(ContentContainerView.resizes - resizes) pageFrames=\(PageFrameCounter.count - frames) seconds=\(String(format: "%.1f", wall)) ikago=\(percent("ikago"))% windowserver=\(percent("windowserver"))% webcontent=\(percent("webcontent"))% chromium=\(percent("chromium"))%")
             fflush(stdout)
         }
 
@@ -56,7 +58,7 @@ enum AnimationProbe {
         print("IKTEST animationprobe done")
     }
 
-    /// Seconds of CPU so far: this app, WindowServer, and every WebKit page process together.
+    /// Seconds of CPU so far: this app, WindowServer, every WebKit page process, and every Chromium helper.
     private static func cpuTimes() -> [String: Double] {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/ps")
@@ -75,6 +77,7 @@ enum AnimationProbe {
             if pid == me { result["ikago", default: 0] += seconds }
             else if command.hasSuffix("/WindowServer") { result["windowserver", default: 0] += seconds }
             else if command.contains("com.apple.WebKit.WebContent") { result["webcontent", default: 0] += seconds }
+            else if command.contains("Ikago Helper") { result["chromium", default: 0] += seconds }
         }
         return result
     }

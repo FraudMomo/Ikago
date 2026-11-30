@@ -35,7 +35,9 @@ final class FullScreenWindowControls {
     /// with the frosted window that is the window's material, and the whole shell covered the buttons.
     func show(above shell: NSView?) {
         guard let window, let content = window.contentView else { return }
+        // New lights start unseen: whether and how they appear is `TrafficLightsMotion`'s.
         let host = self.host ?? LightsHost(rootView: FullScreenControlsView(model: model, window: window), model: model)
+        if self.host == nil { host.alphaValue = 0 }
         host.sizingOptions = []
         host.safeAreaRegions = []
         let anchor = shell?.superview === content ? shell : content.subviews.last { !($0 is LightsHost) }
@@ -54,8 +56,10 @@ final class FullScreenWindowControls {
     /// Same place as the windowed buttons: `firstX`/`centerFromTop` when a layout positions them, otherwise
     /// where AppKit had them.
     /// `firstX` is the first button's left edge, `centerFromTop` its centre; `vertical` stacks them downwards.
-    func place(firstX: CGFloat?, centerFromTop: CGFloat?, band: CGFloat, vertical: Bool = false, visible: Bool) {
-        guard let host, let content = host.superview else { return }
+    /// Whether they show is the caller's (`TrafficLightsMotion`). Returns how far the host moved: its old place less its new.
+    @discardableResult
+    func place(firstX: CGFloat?, centerFromTop: CGFloat?, band: CGFloat, vertical: Bool = false) -> CGPoint {
+        guard let host, let content = host.superview else { return .zero }
         let size = measured?.size ?? 14, spacing = measured?.spacing ?? 23
         let x = firstX ?? measured?.firstX ?? 19
         let center = band + (centerFromTop ?? measured?.centerFromTop ?? 26)
@@ -66,19 +70,15 @@ final class FullScreenWindowControls {
         let firstCenterOffset = vertical ? height - size / 2 : height / 2
         let y = content.isFlipped ? content.bounds.minY + center - size / 2 : content.bounds.maxY - center - firstCenterOffset
         let frame = NSRect(x: x, y: y, width: width, height: height).integral
-        if host.frame != frame { host.frame = frame }
         host.autoresizingMask = content.isFlipped ? [.maxXMargin, .maxYMargin] : [.maxXMargin, .minYMargin]
-        // In with the revealed bar (a short fade after it starts moving), out at once with it.
-        if visible, host.isHidden || host.alphaValue < 1 {
-            host.isHidden = false
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.22
-                host.animator().alphaValue = 1
-            }
-        } else if !visible {
-            host.alphaValue = 0
-            host.isHidden = true
-        }
+        return move(host, to: frame)
+    }
+
+    /// The host's new frame, and how far it moved (nothing for a host that had no place yet).
+    private func move(_ host: NSView, to frame: NSRect) -> CGPoint {
+        let before = host.frame
+        if before != frame { host.frame = frame }
+        return before.isEmpty ? .zero : CGPoint(x: before.minX - frame.minX, y: before.minY - frame.minY)
     }
 }
 
@@ -86,9 +86,12 @@ extension FullScreenWindowControls {
     /// The icon rail's lights: a column in the rail, or, while Expand's full sidebar is out over it, a row in its top
     /// row. The host covers both places and each light glides between them on Expand's own curves, so the lights travel
     /// with the panel instead of jumping. `column`/`row` are the first light's left edge and centre from the top.
+    /// `fromRow`: the full sidebar just became the rail, so the lights start in its row, where the system's were, and
+    /// glide into the column with the sidebar (`SidebarSlide.animation`).
+    @discardableResult
     func placeRail(column: (x: CGFloat, centerFromTop: CGFloat), row: (x: CGFloat, centerFromTop: CGFloat), band: CGFloat,
-                   expanded: Bool) {
-        guard let host, let content = host.superview else { return }
+                   expanded: Bool, fromRow: Bool = false) -> CGPoint {
+        guard let host, let content = host.superview else { return .zero }
         let size = measuredSize, spacing = measuredSpacing
         let long = size + spacing * 2
         // Both layouts in content coordinates from the top: the column's and the row's top-left corners.
@@ -98,8 +101,8 @@ extension FullScreenWindowControls {
         let maxX = max(columnTop.x + size, rowTop.x + long), maxY = max(columnTop.y + long, rowTop.y + size)
         let y = content.isFlipped ? content.bounds.minY + minY : content.bounds.maxY - maxY
         let frame = NSRect(x: minX, y: y, width: maxX - minX, height: maxY - minY).integral
-        if host.frame != frame { host.frame = frame }
         host.autoresizingMask = content.isFlipped ? [.maxXMargin, .maxYMargin] : [.maxXMargin, .minYMargin]
+        let shift = move(host, to: frame)
         let travel = FullScreenControlsModel.Travel(column: CGPoint(x: columnTop.x - frame.minX, y: columnTop.y - minY),
                                                     row: CGPoint(x: rowTop.x - frame.minX, y: rowTop.y - minY))
         let first = model.travel == nil || model.size != size || model.spacing != spacing
@@ -108,10 +111,28 @@ extension FullScreenWindowControls {
             var transaction = Transaction(); transaction.disablesAnimations = true
             withTransaction(transaction) { model.travel = travel; if first { model.progress = expanded ? 1 : 0 } }
         }
+        if fromRow {
+            var transaction = Transaction(); transaction.disablesAnimations = true
+            withTransaction(transaction) { model.progress = 1 }
+            // The host is new here: drawn once in the row, so the glide starts there instead of at its end.
+            host.layoutSubtreeIfNeeded()
+        }
         let target: CGFloat = expanded ? 1 : 0
-        if model.progress != target { withAnimation(expanded ? RailHover.reveal : RailHover.conceal) { model.progress = target } }
+        if model.progress != target {
+            withAnimation(fromRow ? SidebarSlide.animation : expanded ? RailHover.reveal : RailHover.conceal) { model.progress = target }
+        }
         model.target = target
-        if host.isHidden || host.alphaValue < 1 { host.isHidden = false; host.alphaValue = 1 }
+        return shift
+    }
+
+    /// The rail just became the full sidebar: its lights glide from the column into the full sidebar's row with it
+    /// (`SidebarSlide.animation`), where the system's take over (`done`).
+    func glideToRow(done: @escaping @MainActor () -> Void) {
+        guard host != nil, model.travel != nil, model.progress != 1 else { return done() }
+        model.target = 1
+        withAnimation(SidebarSlide.animation, completionCriteria: .removed) { model.progress = 1 } completion: {
+            MainActor.assumeIsolated { done() }
+        }
     }
 
     /// The three lights where they are headed (window coordinates), for the Expand panel's holes and click-through.

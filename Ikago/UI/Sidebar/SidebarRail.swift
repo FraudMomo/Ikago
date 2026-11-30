@@ -133,6 +133,7 @@ struct SidebarRail: View {
             sidebarToggle(colors)
         } else {
             ChromeItemView(item: item, state: state, colors: colors, commands: commands, size: 32)
+                .transition(.opacity.combined(with: .scale(scale: 0.8)))
                 .recordLayout("rail-\(place)-\(item.rawValue)", enabled: !magnified)
         }
     }

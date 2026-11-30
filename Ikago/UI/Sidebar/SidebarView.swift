@@ -14,16 +14,20 @@ struct SidebarView: View {
             topRow(colors)
             // Not while the address bar sits above the page (`showsPageAddressBar`).
             if state.chromeLayout.sidebarShowsAddress && !state.showsPageAddressBar {
-                if chrome.isEditingAddress(of: state.activeTabID) {
-                    InlineAddressField(model: palette, fontSize: 13, alignment: .left, commands: commands)
-                        .padding(.horizontal, 12)
-                        .frame(height: 36)
-                        .background(RoundedRectangle(cornerRadius: Radius.row, style: .continuous).fill(colors.selected))
-                        .addressInteractionRegion()
-                        .overlay(alignment: .bottom) { PageLoadProgress(tab: state.activeTab, colors: colors).padding(.horizontal, 10) }
-                } else {
-                    AddressField(state: state, colors: colors, commands: commands)
+                Group {
+                    if chrome.isEditingAddress(of: state.activeTabID) {
+                        InlineAddressField(model: palette, fontSize: 13, alignment: .left, commands: commands)
+                            .padding(.horizontal, 12)
+                            .frame(height: 36)
+                            .background(RoundedRectangle(cornerRadius: Radius.row, style: .continuous).fill(colors.selected))
+                            .addressInteractionRegion()
+                            .overlay(alignment: .bottom) { PageLoadProgress(tab: state.activeTab, colors: colors).padding(.horizontal, 10) }
+                    } else {
+                        AddressField(state: state, colors: colors, commands: commands)
+                    }
                 }
+                // The address moving to or from the bar above the page.
+                .transition(.opacity.combined(with: .offset(y: -8)))
             }
             SpaceSwipeContent(swipe: chrome.spaceSwipe, width: CGFloat(state.sidebarWidth)) {
                 // One list: pins above the essentials, the essentials' row (the grid), groups, tabs. With nothing
@@ -55,6 +59,7 @@ struct SidebarView: View {
         }
         .ignoresSafeArea(.container, edges: .top)  // the top row shares the traffic-light row
         .animation(.ikago, value: state.chromeLayout)
+        .animation(.ikago, value: state.showsPageAddressBar)
         .animation(.ikago, value: state.showsBookmarksBar)
     }
 
@@ -127,6 +132,7 @@ struct SidebarView: View {
                 HStack(spacing: dots ? 4 : 2) {
                     ForEach(items) { item in
                         ChromeItemView(item: item, state: state, colors: colors, commands: commands, size: size, spacesAsDots: dots)
+                            .transition(.opacity.combined(with: .scale(scale: 0.8)))
                     }
                     if !more.isEmpty {
                         ChromeOverflowMenu(items: more, state: state, colors: colors, commands: commands, size: size)
