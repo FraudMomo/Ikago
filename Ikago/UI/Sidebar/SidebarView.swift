@@ -68,25 +68,44 @@ struct SidebarView: View {
         if (DownloadCenter.shared.showsToolbarButton || chrome.showDownloads) && !layout.contains(.downloads) {
             all.append(.downloads)
         }
-        // The gap between the two groups takes about one control's room.
-        let count = leading.count + all.count + (leading.isEmpty ? 0 : 1)
-        let fitsFull = count <= Self.topRowCapacity(state: state)
-        let compactFit = Self.topRowCapacity(state: state, step: Self.compactStep)
-        let size: CGFloat = fitsFull ? 28 : Self.compactSize
-        let split = fitsFull || count <= compactFit ? (shown: all, more: [])
-            : Self.overflow(all, slots: compactFit - 1 - leading.count)
-        return HStack(spacing: 8) {
+        let fit = Self.topRowFit(leading: leading.count, trailing: all, state: state)
+        let split = fit.slots.map { Self.overflow(all, slots: $0) } ?? (shown: all, more: [])
+        return HStack(spacing: Self.rowSpacing) {
             if !leading.isEmpty {
-                controls(leading, colors, size: size).padding(.leading, Self.lightsReserve(state: state))
+                controls(leading, colors, size: fit.size).padding(.leading, Self.lightsReserve(state: state))
             }
             Spacer(minLength: 0)
-            controls(split.shown, colors, size: size, more: split.more)
+            controls(split.shown, colors, size: fit.size, more: split.more)
         }
         .frame(height: BrowserState.sidebarRowHeight)
+        .recordLayout("sidebar-top-row")
+        // Never wider than the sidebar, whatever is placed: a row wider than its room widened the whole column, and the
+        // sidebar's margins were cut off on both sides.
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .trailing)
     }
 
     private static let compactSize: CGFloat = 24
-    private static let compactStep: CGFloat = 26
+    private static let rowSpacing: CGFloat = 8
+
+    /// A glass group's width (`GlassControlGroup`: 4 pt each side, controls 2 pt apart).
+    private static func groupWidth(_ count: Int, size: CGFloat) -> CGFloat {
+        count == 0 ? 0 : 8 + CGFloat(count) * size + CGFloat(count - 1) * 2
+    }
+
+    /// The control size for the top row, and how many of the end's controls stay out of the More menu (nil: all), from
+    /// the row's real widths: the lights' room, both groups and the gaps between them, within the sidebar's padding.
+    static func topRowFit(leading: Int, trailing: [ChromeItem], state: BrowserState) -> (size: CGFloat, slots: Int?) {
+        let room = CGFloat(state.sidebarWidth) - 20
+        func fits(_ count: Int, _ size: CGFloat) -> Bool {
+            let start = lightsReserve(state: state) + (leading > 0 ? groupWidth(leading, size: size) + rowSpacing : 0)
+            return start + rowSpacing + groupWidth(count, size: size) <= room
+        }
+        if fits(trailing.count, 28) { return (28, nil) }
+        if fits(trailing.count, compactSize) { return (compactSize, nil) }
+        // The More button takes a place of its own.
+        let slots = (0..<trailing.count).last { fits($0 + 1, compactSize) } ?? 0
+        return (compactSize, slots)
+    }
 
     /// Keeps popover-anchoring controls and as many others as fit, in their order; the rest go to the More menu.
     static func overflow(_ items: [ChromeItem], slots: Int) -> (shown: [ChromeItem], more: [ChromeItem]) {
@@ -117,14 +136,6 @@ struct SidebarView: View {
         }
     }
 
-    /// How many controls (28 pt plus spacing by default) fit between the traffic lights and the sidebar's trailing edge.
-    static func topRowCapacity(state: BrowserState, step: CGFloat = 30) -> Int {
-        let content = CGFloat(state.sidebarWidth) - 20  // the sidebar's horizontal padding
-        let inset = CGFloat(state.frameInset)
-        // The lights end 79 pt into the window (19 pt + three 14 pt buttons 9 pt apart); keep 8 pt clear of them.
-        let reserved = max(0, 79 + 8 - inset - 10)
-        return max(1, Int((content - reserved - 8 + 2) / step))
-    }
 }
 
 /// The address field: the current site, with a hairline progress bar while loading.

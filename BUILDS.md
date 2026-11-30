@@ -8,6 +8,7 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 - The address in the sidebar and the address in a bar above the page (or with Top Tabs) each keep their own button
   layout: moving the address brings back the buttons you set for that place. New installs start with Back, Forward and
   Reload beside the address wherever it is.
+- Fixed the sidebar losing its side margins at narrow widths.
 - Settings ▸ Passwords now shows the blue dot on the Saved tab too, where the passwords waiting for Apple Passwords
   are. The menu beside Export All has Ignore This Time, which hides the dots until you save a new or changed password.
 

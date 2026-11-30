@@ -61,8 +61,18 @@ enum LayoutChecks {
         check(lightsCentered(controller, on: state.sidebarRowCenter), "traffic lights keep their centre without the tab row")
         state.chromeLayout.sidebarTop = ChromeItem.allCases
         try? await Task.sleep(for: .milliseconds(600))
-        let capacity = SidebarView.topRowCapacity(state: state)
-        check(capacity < ChromeItem.allCases.count && capacity >= 1, "a crowded sidebar top row moves controls to a second row")
+        let fit = SidebarView.topRowFit(leading: state.chromeLayout.sidebarTopLeading.count, trailing: ChromeItem.allCases, state: state)
+        check(fit.slots.map { $0 < ChromeItem.allCases.count } == true, "a crowded sidebar top row moves controls into More")
+        // At the narrowest sidebar, the standard layouts' top row stays inside the sidebar's padding.
+        let width = state.sidebarWidth
+        for layout in [ChromeLayout.addressInSidebar, .addressInBar] {
+            state.chromeLayout = layout
+            state.sidebarWidth = 200
+            try? await Task.sleep(for: .milliseconds(500))
+            check(frames["sidebar-top-row"].map { $0.width <= 180.5 } == true,
+                  "the sidebar's top row fits a 200 pt sidebar (\(frames["sidebar-top-row"]?.width ?? 0) pt)")
+        }
+        state.sidebarWidth = width
         for category in SettingsCategory.allCases {
             state.settingsCategory = category
             try? await Task.sleep(for: .milliseconds(150))
