@@ -104,7 +104,7 @@ private extension BrowserEngine {
     var traits: [(title: String, good: Bool)] {
         switch self {
         case .webkit:
-            [("Apple Passwords and passkeys", true), ("Protected video such as Netflix", true), ("Updates with macOS", true)]
+            [("Apple Passwords", true), ("Protected video such as Netflix", true), ("Updates with macOS", true)]
         case .chromium:
             [("Widest site compatibility", true), ("Docked DevTools", true), ("Automatic security updates", true)]
         }

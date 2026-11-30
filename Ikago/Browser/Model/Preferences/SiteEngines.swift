@@ -98,7 +98,7 @@ struct SiteEngineList: Identifiable, Sendable {
                        reason: "Google builds its apps for Chrome first.",
                        sites: ["google.com", "youtube.com", "gmail.com", "googleusercontent.com", "gstatic.com"]),
         SiteEngineList(id: "shopping", title: "Shopping & Banking", symbol: "creditcard", suggested: .webkit,
-                       reason: "Apple Passwords and passkeys fill here.",
+                       reason: "Apple Passwords fill here.",
                        sites: ["amazon.com", "ebay.com", "etsy.com", "paypal.com", "apple.com", "shopify.com", "stripe.com", "klarna.com"]),
     ]
 }
