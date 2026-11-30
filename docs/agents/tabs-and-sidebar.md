@@ -65,8 +65,19 @@
 - **Split view** is `splits: [[String]]` (groups of 2 to 4 tabs). Helpers are in `BrowserState+Layout`;
   `WebTabContainerView` arranges panes in nested `NSSplitView`s; drops onto the page use an AppKit `SplitDropTarget`.
 - **Window dragging.** A `WindowDragArea` sits behind the sidebar, tab row and page card, so empty chrome moves the
-  window. In the Sidebar layout the page's top 20 pt do too, after a brief press and hold, and a double-click there
-  zooms (`PageWindowGrab`, fixed).
+  window. With the address in the sidebar the page's top does too: a thin line (`PageWindowGrab.band`, 15 pt)
+  measured from the window's top edge, so the page's own part is the band less the margin
+  above it (`PageWindowGrab.edge`), after a brief press and hold, and a double-click there zooms (`PageWindowGrab`,
+  fixed). With the address bar above the page the page moves nothing: only the bar does, down to its field's lower
+  edge (the strip under the field moves nothing). The titlebar (66 pt, from the empty unified toolbar) lies over the
+  whole window's top, and there the window server drags the window by itself wherever AppKit counts nothing as taken:
+  a view counts over its frame only when it refuses (`mouseDownCanMoveWindow`), can take focus and overrides
+  `mouseDown:`. WebKit's page view does; Chromium's views don't, so `IKCEFPage` keeps an `IKCEFTitlebarGuard` behind
+  Chromium's view that does, and never draws, takes a click or takes focus. An empty `NSControl` or a plain refusing
+  view does nothing there. `TitlebarDragRegion` asks AppKit for the region (SPI), for Performance Stats and the checks.
+  The address field at rest is not a button but a `WindowDragArea` with `onClick`: a press that moves drags the window
+  (so the whole address bar above the page moves it, field included), one that doesn't opens the address; while
+  editing the field is a text field and keeps its selection.
 - **Closing** the active tab goes to its opener, then its split partner, then right, then left. ⌘⇧T reopens the last
   closed tab or window in its place.
 

@@ -582,6 +582,15 @@ enum TestDriver {
             if parts.count > 1 { for (n, window) in windows.enumerated() { PeekShot.save(window: window.windowNumber, to: "\(parts[1])-\(n).png") } }
             print("IKTEST railpoint phase=\(model.phase) windows=\(windows.count)")
             print("IKTEST railpoint hovered=\(model.hovered.map { "\($0.key.kind) \(Int($0.tile.midY))" } ?? "none") neighbours=\(model.neighbours.map { "\($0.key.kind) \(Int($0.tile.midY))" })")
+        case "dragregion":  // <x>,<y from the window's top>…: whether macOS itself moves the window at each point (`TitlebarDragRegion`)
+            if let window = c.window {
+                let region = TitlebarDragRegion(window: window)
+                let points = arg.split(separator: ";").flatMap { $0.split(separator: " ") }.map { $0.split(separator: ",").compactMap { Double($0) } }
+                print("IKTEST dragregion " + points.filter { $0.count == 2 }.map { p in
+                    let drags = region?.drags(at: NSPoint(x: p[0], y: window.frame.height - p[1]))
+                    return "\(Int(p[0])),\(Int(p[1]))=\(drags.map { $0 ? "drags" : "-" } ?? "unknown")"
+                }.joined(separator: " "))
+            }
         case "railhit":  // what receives a click on each of the rail's drawn traffic lights
             if let host = c.fullScreenControls.hostView, let window = c.window, let frame = window.contentView?.superview {
                 // The lights where they are now (window coordinates); the host can be larger than them in the rail.

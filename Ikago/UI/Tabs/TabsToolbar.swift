@@ -30,7 +30,9 @@ struct TabsToolbar: View {
         }
         .padding(.horizontal, 8)
         .frame(height: state.tabsToolbarHeight)
-        .background(WindowDragArea())
+        // Above the page the bar moves the window down to the field's lower edge and no further: the strip under the
+        // field reads as the page's, so it moves nothing.
+        .background { WindowDragArea().padding(.bottom, addressOnly ? (state.tabsToolbarHeight - state.tabsFieldHeight) / 2 : 0) }
         .environment(\.colorScheme, colors.isDark ? .dark : .light)
         .animation(.ikagoQuick, value: trailing)
         .recordLayout("tabs-toolbar")
@@ -75,23 +77,25 @@ private struct TabsAddressField: View {
                     .padding(.horizontal, 12)
                     .transition(.opacity)
             } else {
-                Button { commands?.showCommandPalette(newTab: false) } label: {
-                    HStack(spacing: 6) {
-                        PrivateBadge(state: state, colors: colors)
-                        if let tab { SecurityBadge(tab: tab, colors: colors) }
-                        restingLabel(tab, colors: colors)
-                    }
-                    .font(.system(size: 13))
-                    // From the field's start, clear of the controls inside it at the end.
-                    .padding(.leading, style == .title ? 8 : 12)
-                    .padding(.trailing, controlsRoom)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
+                // Not a Button: a press on the field's empty space that moves drags the window, one that doesn't
+                // starts the address.
+                HStack(spacing: 6) {
+                    PrivateBadge(state: state, colors: colors)
+                    if let tab { SecurityBadge(tab: tab, colors: colors) }
+                    restingLabel(tab, colors: colors)
                 }
-                .buttonStyle(.plain)
+                .font(.system(size: 13))
+                // From the field's start, clear of the controls inside it at the end.
+                .padding(.leading, style == .title ? 8 : 12)
+                .padding(.trailing, controlsRoom)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .overlay { WindowDragArea { commands?.showCommandPalette(newTab: false) } }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { commands?.showCommandPalette(newTab: false) }
                 .transition(.opacity)
-                // Beside the address button, not inside it: as part of its label or overlay the address button took
-                // the click (and started editing) instead of these.
+                // Beside the address, not inside it: as part of its label or overlay the address took the click (and
+                // started editing) instead of these.
                 HStack(spacing: 0) {
                     Spacer(minLength: 0)
                     AddressFieldControls(state: state, colors: colors, commands: commands, hovering: hovering)

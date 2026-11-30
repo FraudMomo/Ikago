@@ -30,6 +30,9 @@
   keep a layout: moving the address swaps `chromeLayout` with `otherChromeLayout` (`switchChromeLayout`, from
   `browserPreferences`' didSet), the standard one for that place the first time (`ChromeLayout.addressInSidebar`,
   `.addressInBar`, also what new profiles start with). Restore sets both after the preferences, so it never swaps.
+- **Performance Stats** (View menu) also tints what moves the window at its top: empty chrome blue, the page's edge
+  orange, and purple where macOS itself would drag under the titlebar, as AppKit reports it (`DragAreasOverlay`,
+  `TitlebarDragRegion`, a grid checked twice a second).
 - **Shortcuts.** `MainMenu` holds every shortcut. `ShortcutRouter` sends ⌘/⌃ keys to the menu before the page (⌘C, V,
   X, A and Z stay with the page). Shortcuts are user-changeable (`KeyBindings`).
   The Bookmarks menu skips its dynamic rows when AppKit asks for shortcut keys without images. For a full menu

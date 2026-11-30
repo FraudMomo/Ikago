@@ -8,6 +8,10 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 - The address in the sidebar and the address in a bar above the page (or with Top Tabs) each keep their own button
   layout: moving the address brings back the buttons you set for that place. New installs start with Back, Forward and
   Reload beside the address wherever it is.
+- Performance Stats also shows what moves the window at its top: empty space in blue, the page's edge in orange.
+- Moving the window from the top is more precise. With the address in the sidebar, a thin line along the top of the
+  page moves it, on Chromium pages too, which moved it from as far down as the sidebar's top row. With the address bar
+  above the page, only the bar moves it.
 - Fixed the sidebar losing its side margins at narrow widths.
 - Magnify in the icon sidebar now works right after you turn it on, and on every icon of a group you open, without
   skipping any, and a group's colour no longer brightens when Magnify opens. The icon sidebar's buttons grow under the

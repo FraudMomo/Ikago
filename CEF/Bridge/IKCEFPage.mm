@@ -28,7 +28,26 @@ NSMutableSet<IKCEFPage *> *IKCEFUnsettledPages() {
 }
 }
 
-@implementation IKCEFPage
+// Keeps a Chromium page from moving the window under the titlebar, as a WebKit page never does. There the window server
+// drags the window from everywhere AppKit doesn't count as taken, and a view that refuses (`mouseDownCanMoveWindow`)
+// counts over its frame only when it can take focus and handles its own presses, as WebKit's page view does. Chromium's
+// views don't, so the titlebar's whole height moved the window over a Chromium page. This one does, behind Chromium's
+// view and the same size, and never draws, takes a click or takes focus. The page's own edge moves the window instead
+// (`PageWindowGrab`).
+@interface IKCEFTitlebarGuard : NSView
+@end
+@implementation IKCEFTitlebarGuard
+- (BOOL)mouseDownCanMoveWindow { return NO; }
+- (BOOL)acceptsFirstResponder { return YES; }
+- (BOOL)canBecomeKeyView { return NO; }
+- (void)mouseDown:(NSEvent *)event {}
+- (NSView *)hitTest:(NSPoint)point { return nil; }
+- (BOOL)isAccessibilityElement { return NO; }
+@end
+
+@implementation IKCEFPage {
+  IKCEFTitlebarGuard *_titlebarGuard;
+}
 @synthesize topInset = _topInset;
 - (void)setTopInset:(CGFloat)inset {
   _topInset = MAX(0, inset);
@@ -39,6 +58,7 @@ NSMutableSet<IKCEFPage *> *IKCEFUnsettledPages() {
   if (!self.ready) return;
   NSView *child = (__bridge NSView *)_browser->GetHost()->GetWindowHandle();
   child.frame = NSMakeRect(0, 0, self.bounds.size.width, MAX(0, self.bounds.size.height - _topInset));
+  _titlebarGuard.frame = child.frame;
 }
 - (instancetype)initContainer {
   if ((self = [super initWithFrame:NSMakeRect(0, 0, 800, 600)])) {
@@ -47,6 +67,9 @@ NSMutableSet<IKCEFPage *> *IKCEFUnsettledPages() {
     _mediaRequests = [NSMutableArray array];
     _permissionPrompts = [NSMutableArray array];
     self.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    // First, so Chromium's view lies over it.
+    _titlebarGuard = [[IKCEFTitlebarGuard alloc] initWithFrame:self.bounds];
+    [self addSubview:_titlebarGuard];
   }
   return self;
 }

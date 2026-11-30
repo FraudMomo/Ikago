@@ -121,8 +121,10 @@ extension BrowserWindowController {
     }
 
     private func setPerformanceStats(_ show: Bool) {
-        if !show { performanceOverlay?.removeFromSuperview(); return }
+        let drag = window?.contentView?.subviews.lazy.compactMap { $0 as? DragAreasOverlay }.first
+        if !show { performanceOverlay?.removeFromSuperview(); drag?.removeFromSuperview(); return }
         guard performanceOverlay == nil, let content = window?.contentView else { return }
+        content.addSubview(DragAreasOverlay(grab: pageWindowGrab), positioned: .above, relativeTo: nil)
         content.addSubview(PerformanceOverlay(), positioned: .above, relativeTo: nil)
     }
 }
