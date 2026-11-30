@@ -20,6 +20,10 @@
   password is sealed to a Secure Enclave key that needs Touch ID per fill. `PasswordKeyScript` and `FormFillScript`
   run in isolated worlds and get values as call arguments. Saving and strong passwords are `PasswordSaving` and
   `PasswordGenerator`. Cards are sealed to the vault's key too.
+  Logins saved here and not yet in Apple Passwords are `unexported`; `awaitingExport` is those not set aside by Ignore
+  This Time (`Login.exportIgnored`, sealed in the vault file, never in defaults). The blue dots (Passwords, and its Saved
+  tab through `SettingsBadges`) and the weekly reminder read `awaitingExport`. A changed password is a new login, so it
+  asks again; Export All and Choose still use `unexported`.
 - **Extensions.** Web Store packages are verified by `CRXVerifier` before unpacking. `ExtensionAccess` decides
   per-site access on both engines, and `ExtensionSync` keeps Web Store extensions in step between them. Safari
   extensions are found (`SafariExtensionScanner`), never added by themselves.

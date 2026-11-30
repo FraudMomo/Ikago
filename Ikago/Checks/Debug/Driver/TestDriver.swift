@@ -444,6 +444,12 @@ enum TestDriver {
             send(.leftMouseDown); send(.leftMouseUp)
             try? await Task.sleep(for: .milliseconds(500))
             print("IKTEST siteinfoclick shown=\(c.chrome.showSiteInfo) palette=\(c.chrome.showPalette) editing=\(c.chrome.inlineAddress)")
+        case "unexportedlogins":  // <n>[,ignore]: n logins saved in Ikago and not in Apple Passwords (test passwords); ignore sets them aside
+            let seed = arg.split(separator: ",").map(String.init)
+            _ = try? PasswordVault.shared.add((0..<(Int(seed.first ?? "") ?? 3)).map {
+                .init(url: "https://site\($0 + 1).test", title: nil, username: "user\($0 + 1)", password: "test password \($0 + 1)", savedHere: true)
+            })
+            if seed.contains("ignore") { try? PasswordVault.shared.ignoreUnexported() }
         case "settingsshot":  // <category>[/<section page>][@<w>[x<h>]]|<png>: Settings drawn offscreen at a window's size
             let parts = arg.split(separator: "|", maxSplits: 1).map(String.init)
             guard parts.count == 2 else { break }

@@ -158,7 +158,7 @@ struct SettingsPage: View {
         let current = pages.first { $0.title == state.settingsSubpage[category] } ?? pages.first
         if pages.count > 1, let current {
             SettingsSubnav(pages: pages, selection: Binding(get: { current.title }, set: { state.settingsSubpage[category] = $0 }),
-                           colors: state.palette)
+                           colors: state.palette, badge: { SettingsBadges.shows(category, page: $0.title) })
                 .padding(.bottom, 6)
         }
         VStack(alignment: .leading, spacing: 22) { categoryContent }
@@ -275,14 +275,19 @@ private struct SettingsNavigationRow: View {
     }
 }
 
-/// Blue dots beside Settings categories that have something waiting: an update not installed yet (About), passwords
-/// saved only in Ikago and not yet in Apple Passwords (Passwords).
+/// Blue dots beside Settings categories and sub-pages that have something waiting: an update not installed yet (About ▸
+/// Overview), passwords saved only in Ikago and not yet in Apple Passwords (Passwords ▸ Saved). A category shows a dot
+/// when one of its sub-pages does, so the dot leads to the page that has it.
 @MainActor
 enum SettingsBadges {
     static func shows(_ category: SettingsCategory) -> Bool {
-        switch category {
-        case .about: AppUpdates.isAvailable && AppUpdates.shared.prompt.available != nil
-        case .passwords: !PasswordVault.shared.unexported.isEmpty
+        category.subpages.contains { shows(category, page: $0.title) }
+    }
+
+    static func shows(_ category: SettingsCategory, page: String) -> Bool {
+        switch (category, page) {
+        case (.about, "Overview"): AppUpdates.isAvailable && AppUpdates.shared.prompt.available != nil
+        case (.passwords, "Saved"): !PasswordVault.shared.awaitingExport.isEmpty
         default: false
         }
     }

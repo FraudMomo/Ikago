@@ -5,6 +5,9 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 
 ## Unreleased
 
+- Settings ▸ Passwords now shows the blue dot on the Saved tab too, where the passwords waiting for Apple Passwords
+  are. The menu beside Export All has Ignore This Time, which hides the dots until you save a new or changed password.
+
 ## 0.8.2 — 2026-11-28
 
 - Fixed a crash when pressing a keyboard shortcut with bookmark folders saved.

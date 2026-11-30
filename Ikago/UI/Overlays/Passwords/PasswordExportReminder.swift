@@ -2,7 +2,8 @@ import SwiftUI
 
 /// Once a week, while some passwords are saved only in Ikago, a card suggests exporting them to Apple Passwords (so
 /// they reach iCloud Keychain and other devices). Not Now waits another week; Don't Remind Me turns it off, which
-/// Settings ▸ Passwords can undo.
+/// Settings ▸ Passwords can undo. Passwords set aside with Ignore This Time (`PasswordVault.ignoreUnexported`) aren't
+/// counted, and ignoring them is also a Not Now.
 @MainActor
 @Observable
 final class PasswordExportReminder {
@@ -34,7 +35,7 @@ final class PasswordExportReminder {
         guard enabled, !showing else { return }
         let last = defaults.object(forKey: "passwordExportReminderShown") as? Date ?? .distantPast
         guard now.timeIntervalSince(last) >= Self.interval else { return }
-        let pending = PasswordVault.shared.unexported.count
+        let pending = PasswordVault.shared.awaitingExport.count
         guard pending > 0 else { return }
         count = pending
         withAnimation(.ikago) { showing = true }

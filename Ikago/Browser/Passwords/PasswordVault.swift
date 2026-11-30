@@ -31,6 +31,9 @@ final class PasswordVault {
         var savedHere: Bool?
         /// When it was last exported for Apple Passwords; a changed password clears it.
         var exported: Double?
+        /// The person chose Ignore This Time while it waited for export: it no longer raises the dots or the reminder.
+        /// A changed password is a new login (`add`), so it asks again.
+        var exportIgnored: Bool?
     }
 
     struct Failure: LocalizedError {
@@ -370,12 +373,29 @@ extension PasswordVault {
     /// Logins saved in Ikago that Apple Passwords hasn't been given yet.
     var unexported: [Login] { loadIfNeeded(); return logins.filter { $0.savedHere == true && $0.exported == nil } }
 
+    /// The ones among `unexported` that nothing is asking about yet: they raise the dots in Settings and the weekly
+    /// reminder. Ignore This Time sets the rest aside until a login is new or changed.
+    var awaitingExport: [Login] { unexported.filter { $0.exportIgnored != true } }
+
     func markExported(_ ids: Set<UUID>) throws {
         try requireReadable()
         let now = Date().timeIntervalSince1970
         try save(logins.map { login in
             var login = login
-            if ids.contains(login.id) { login.exported = now }
+            if ids.contains(login.id) { login.exported = now; login.exportIgnored = nil }
+            return login
+        })
+    }
+
+    /// Ignore This Time: the logins waiting now stop raising the dots and the reminder. They stay in `unexported`, so
+    /// Export All and Choose still have them.
+    func ignoreUnexported() throws {
+        try requireReadable()
+        let waiting = Set(awaitingExport.map(\.id))
+        guard !waiting.isEmpty else { return }
+        try save(logins.map { login in
+            var login = login
+            if waiting.contains(login.id) { login.exportIgnored = true }
             return login
         })
     }

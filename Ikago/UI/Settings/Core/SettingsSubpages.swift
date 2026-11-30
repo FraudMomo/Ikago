@@ -59,6 +59,8 @@ struct SettingsSubnav: View {
     let pages: [SettingsSubpage]
     @Binding var selection: String
     let colors: Palette
+    /// Pages with something waiting get the category's blue dot (`SettingsBadges`).
+    var badge: (SettingsSubpage) -> Bool = { _ in false }
     @Namespace private var namespace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -69,8 +71,11 @@ struct SettingsSubnav: View {
                 Button {
                     withAnimation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0.15)) { selection = page.title }
                 } label: {
-                    Text(page.title).font(.system(size: 12.5, weight: selected ? .semibold : .medium))
-                        .foregroundStyle(selected ? colors.text : colors.secondary)
+                    HStack(spacing: 6) {
+                        Text(page.title).font(.system(size: 12.5, weight: selected ? .semibold : .medium))
+                            .foregroundStyle(selected ? colors.text : colors.secondary)
+                        if badge(page) { Circle().fill(Color.settingsAccent).frame(width: 7, height: 7).accessibilityLabel("Needs attention") }
+                    }
                         .padding(.horizontal, 14).frame(height: 28)
                         .background {
                             if selected {

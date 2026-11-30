@@ -5,6 +5,8 @@ import SwiftUI
 /// no API for adding passwords, so this writes the Passwords app's own import format to a file the person imports
 /// (File ▸ Import Passwords…), then erases it. Export All takes the logins saved here and never exported (or changed
 /// since), so nothing is handed over twice; Choose… picks any of them, including imported or already exported ones.
+/// Ignore This Time (in the row's menu) sets the waiting ones aside so the blue dots go until a new or changed login
+/// is saved; they stay listed for Export All and Choose.
 struct PasswordExportSection: View {
     @State private var file: URL?
     @State private var pending: Set<UUID> = []
@@ -12,7 +14,7 @@ struct PasswordExportSection: View {
     private var vault: PasswordVault { .shared }
 
     var body: some View {
-        let count = vault.unexported.count
+        let count = vault.unexported.count, waiting = vault.awaitingExport.count
         PageSection(title: "Export to Apple Passwords",
                     footer: "Passwords saved in Ikago aren’t in Apple Passwords until you export them. Each export has only the new and changed ones.") {
             if let file {
@@ -29,12 +31,24 @@ struct PasswordExportSection: View {
                 .padding(.vertical, 12)
             } else {
                 PageRow(title: count == 0 ? "Nothing new to export" : "\(count) password\(count == 1 ? "" : "s") only in Ikago",
-                        subtitle: status ?? (count == 0 ? "Everything saved in Ikago is already in Apple Passwords" : "Saved in Ikago and not yet in Apple Passwords")) {
+                        subtitle: status ?? (count == 0 ? "Everything saved in Ikago is already in Apple Passwords"
+                                     : waiting == 0 ? "Ignored for now. A new password brings the dot back."
+                                     : "Saved in Ikago and not yet in Apple Passwords")) {
                     HStack(spacing: 8) {
-                        if count > 0 { Circle().fill(Color.settingsAccent).frame(width: 8, height: 8).accessibilityHidden(true) }
+                        // The dot is the one on the Saved tab and the category: Ignore This Time clears all three.
+                        if waiting > 0 { Circle().fill(Color.settingsAccent).frame(width: 7, height: 7).accessibilityHidden(true) }
                         Button("Choose…") { choosing = true }.disabled(vault.logins.isEmpty)
                         Button("Export All…") { Task { await export(vault.unexported) } }
                             .buttonStyle(SettingsButtonStyle(prominent: true)).disabled(count == 0)
+                        if waiting > 0 {
+                            Menu {
+                                Button("Ignore This Time") { ignoreThisTime() }
+                            } label: {
+                                Image(systemName: "ellipsis").font(.system(size: 12, weight: .semibold)).frame(width: 22, height: 24)
+                            }
+                            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                            .help("More")
+                        }
                     }
                 }
                 PageDivider()
@@ -79,6 +93,17 @@ struct PasswordExportSection: View {
             openPasswordsApp()
         } catch {
             status = (error as? LocalizedError)?.errorDescription.map { "Not exported: \($0)" } ?? status
+        }
+    }
+
+    /// Sets the waiting passwords aside: no dots until a new or changed one comes, and the weekly reminder waits too.
+    private func ignoreThisTime() {
+        do {
+            try vault.ignoreUnexported()
+            PasswordExportReminder.shared.notNow()
+            status = nil
+        } catch {
+            status = (error as? LocalizedError)?.errorDescription.map { "Not ignored: \($0)" } ?? status
         }
     }
 

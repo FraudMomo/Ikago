@@ -138,6 +138,7 @@ extension TestDriver {
         case "pagetoolshots": await PageToolChecks.shots(c, base: arg.components(separatedBy: "|")[0], dir: arg.components(separatedBy: "|").last ?? "/tmp")
         case "pagetoolchecks": await PageToolChecks.run(c, base: arg)
         case "passwordsavechecks": await PasswordSaveChecks.run(c, base: arg)
+        case "passwordexportchecks": await PasswordExportAttentionChecks.run()
         case "passwordstrongchecks": await PasswordStrongChecks.run(c, base: arg)
         case "autofillchecks": await AutofillChecks.run(c, base: arg)
         case "agentchecks": await AgentChecks.run(c, base: arg)
