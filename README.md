@@ -66,7 +66,7 @@ open build/Ikago.app
 
 The first build downloads and verifies the pinned CEF SDK. Run `scripts/install.sh` to build and install into `/Applications`.
 
-[Contributing](CONTRIBUTING.md) · [Architecture](AGENTS.md) · [Security](SECURITY.md)
+[Contributing](CONTRIBUTING.md) · [Architecture](AGENTS.md) · [Security](SECURITY.md) · [Privacy](PRIVACY.md)
 
 ## License
 
