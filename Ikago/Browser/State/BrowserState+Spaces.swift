@@ -152,7 +152,7 @@ extension BrowserState {
         browserPreferences.chromiumVideoTranslation = false
         browserPreferences.resourcePolicy = .balanced
         newTabMode = .home
-        chromeLayout.sidebarTop = [.sidebarToggle, .back, .forward]
-        chromeLayout.sidebarBottom = [.spaces, .newSpace, .settings]
+        chromeLayout = addressInBar ? .addressInBar : .addressInSidebar
+        otherChromeLayout = nil
     }
 }

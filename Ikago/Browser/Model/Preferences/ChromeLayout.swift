@@ -134,6 +134,35 @@ struct ChromeLayout: Codable, Equatable {
     /// Controls the Top Tabs toolbar keeps left of the address when taken from an older sidebar layout.
     static let navigation: [ChromeItem] = [.sidebarToggle, .back, .forward, .reload]
 
+    /// The standard layout with the address in the sidebar: the sidebar button beside the traffic lights, Back, Forward
+    /// and Reload at the row's end, Site & Extensions in the address field, the Spaces and Settings at the foot; the
+    /// icons-only sidebar has the sidebar button on top and New Tab at its foot.
+    static var addressInSidebar: ChromeLayout {
+        var layout = ChromeLayout()
+        layout.sidebarTopLeading = [.sidebarToggle]
+        layout.sidebarTop = [.back, .forward, .reload]
+        layout.sidebarBottom = [.spaces, .settings]
+        layout.address = [.siteInfo]
+        layout.railTop = [.sidebarToggle]
+        layout.rail = [.newTab]
+        return layout
+    }
+
+    /// The standard layout with the address in a bar of its own (above the page, or Top Tabs): New Tab beside the
+    /// traffic lights and the sidebar button at the row's end; Back, Forward and Reload left of the address and Site &
+    /// Extensions right of it.
+    static var addressInBar: ChromeLayout {
+        var layout = addressInSidebar
+        layout.sidebarTopLeading = [.newTab]
+        layout.sidebarTop = [.sidebarToggle]
+        layout.address = []
+        layout.abovePageLeading = [.back, .forward, .reload]
+        layout.abovePageTrailing = [.siteInfo]
+        layout.toolbarLeading = [.back, .forward, .reload]
+        layout.toolbarTrailing = [.siteInfo]
+        return layout
+    }
+
     init() {}
 
     /// Places older layouts had, each read once into the place nearest it: a row's left, centre and right into the row,

@@ -50,7 +50,7 @@ extension BrowserState {
     /// Reads everything the windows share (for observation), and copies it to the other windows when it changes.
     func readShared() {
         _ = (history, bookmarks, bookmarkFolders, browserPreferences, colorMode, sidebarWidth, useGlass,
-             searchShowsHistory, addressStyle, developerTools, chromeLayout, newTabMode, focusAddressBarOnNewTab, homepage,
+             searchShowsHistory, addressStyle, developerTools, chromeLayout, otherChromeLayout, newTabMode, focusAddressBarOnNewTab, homepage,
              newTabExtensionID, searchEngine, spaces)
     }
 
@@ -66,7 +66,7 @@ extension BrowserState {
         }
         take(\.history); take(\.bookmarks); take(\.bookmarkFolders); take(\.browserPreferences); take(\.colorMode)
         take(\.sidebarWidth); take(\.useGlass); take(\.searchShowsHistory)
-        take(\.addressStyle); take(\.developerTools); take(\.chromeLayout); take(\.newTabMode); take(\.focusAddressBarOnNewTab)
+        take(\.addressStyle); take(\.developerTools); take(\.chromeLayout); take(\.otherChromeLayout); take(\.newTabMode); take(\.focusAddressBarOnNewTab)
         take(\.homepage); take(\.newTabExtensionID); take(\.searchEngine); take(\.spaces)
         // A Space deleted in another window: its tabs here move to the first Space instead of vanishing.
         let known = Set(spaces.map(\.id))

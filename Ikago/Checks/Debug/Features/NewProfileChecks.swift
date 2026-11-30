@@ -21,8 +21,18 @@ enum NewProfileChecks {
         check(prefs.resourcePolicy == .balanced, "new profiles start on Balanced: unused tabs sleep after 2 hours, warnings reclaim")
         check(state.searchEngine == .google && state.addressStyle == .floating && !state.showsBookmarksBar && state.showsPinnedGrid,
               "new profiles search with Google from the floating bar")
-        check(state.chromeLayout.sidebarTop == [.sidebarToggle, .back, .forward]
-              && state.chromeLayout.sidebarBottom == [.spaces, .newSpace, .settings], "new profiles get the clean sidebar controls")
+        check(state.chromeLayout == .addressInSidebar, "new profiles get the standard layout for the address in the sidebar")
+        state.browserPreferences.addressAbovePage = true
+        check(state.chromeLayout == .addressInBar && state.otherChromeLayout == .addressInSidebar,
+              "moving the address above the page brings its own standard layout")
+        state.chromeLayout.place(.history, in: .abovePageTrailing)
+        state.browserPreferences.addressAbovePage = nil
+        check(state.chromeLayout == .addressInSidebar, "moving it back brings the sidebar's layout back")
+        state.browserPreferences.sidebarTopTabs = true
+        check(state.chromeLayout.contains(.history, in: .abovePageTrailing) && state.chromeLayout.toolbarLeading == [.back, .forward, .reload],
+              "Top Tabs uses the bar's layout, with the change made there")
+        state.browserPreferences.sidebarTopTabs = nil
+        check(state.chromeLayout == .addressInSidebar, "and leaving Top Tabs brings the sidebar's back")
         state.saveNow()
         let restored = BrowserState(store: store)
         check(restored.groupLabelStyle == .colorPill && restored.browserPreferences.preferredEngine == .chromium,

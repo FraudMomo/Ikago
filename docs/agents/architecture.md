@@ -26,7 +26,10 @@
   left and right of the address above the page, and the icon rail's top and foot. Placing an item takes it out of the
   other places in its family (`ChromeZone.family`). Never reuse a retired place's key for a new one. A new control gets a
   `ChromeItem` case. Places that were retired are read once into the nearest one (`ChromeLayout.Retired`). "Chrome" in
-  names means Ikago's own UI.
+  names means Ikago's own UI. The address in the sidebar and the address in a bar (above the page, or Top Tabs) each
+  keep a layout: moving the address swaps `chromeLayout` with `otherChromeLayout` (`switchChromeLayout`, from
+  `browserPreferences`' didSet), the standard one for that place the first time (`ChromeLayout.addressInSidebar`,
+  `.addressInBar`, also what new profiles start with). Restore sets both after the preferences, so it never swaps.
 - **Shortcuts.** `MainMenu` holds every shortcut. `ShortcutRouter` sends ⌘/⌃ keys to the menu before the page (⌘C, V,
   X, A and Z stay with the page). Shortcuts are user-changeable (`KeyBindings`).
   The Bookmarks menu skips its dynamic rows when AppKit asks for shortcut keys without images. For a full menu

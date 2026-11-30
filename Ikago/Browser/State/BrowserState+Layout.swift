@@ -43,6 +43,21 @@ extension BrowserState {
     }
     /// Sidebar layout with the address bar above the page (`addressAbovePage`): the bar is the top of the page's card,
     /// whatever the sidebar shows (full, icons or hidden), and the sidebar keeps no address field.
+    /// The address has a bar of its own, above the page or in Top Tabs, rather than a place in the sidebar. Each place
+    /// keeps its own button layout.
+    var addressInBar: Bool { Self.addressInBar(browserPreferences) }
+    static func addressInBar(_ preferences: BrowserPreferences) -> Bool {
+        preferences.sidebarTopTabs == true || preferences.addressAbovePage == true
+    }
+
+    /// The address moved between the sidebar and a bar: the layout the person set for the new place comes back (its
+    /// standard one the first time), and the one in use is kept for when the address returns.
+    func switchChromeLayout() {
+        let leaving = chromeLayout
+        chromeLayout = otherChromeLayout ?? (addressInBar ? .addressInBar : .addressInSidebar)
+        otherChromeLayout = leaving
+    }
+
     var showsPageAddressBar: Bool { !usesTabsLayout && !isImmersive && webApp == nil && browserPreferences.addressAbovePage == true }
     /// A bar is the top of the page's card (Top Tabs' address bar, or the Sidebar layout's above the page): the page's
     /// top corners are square under it.

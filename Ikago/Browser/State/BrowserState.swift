@@ -22,6 +22,7 @@ final class BrowserState {
     var browserPreferences = BrowserPreferences() {
         didSet {
             if browserPreferences.pageIntelligence == true && oldValue.pageIntelligence != true { preparePageAssistantToolbar() }
+            if Self.addressInBar(oldValue) != addressInBar { switchChromeLayout() }
             scheduleSave()
         }
     }
@@ -44,6 +45,9 @@ final class BrowserState {
     var developerTools = true { didSet { scheduleSave() } }
     /// Which controls the sidebar shows, in order (Settings ▸ Customize).
     var chromeLayout = ChromeLayout() { didSet { scheduleSave() } }
+    /// The button layout for the address's other place, kept while it isn't in use (`switchChromeLayout`). Nil until the
+    /// address first moves.
+    var otherChromeLayout: ChromeLayout? { didSet { scheduleSave() } }
     var newTabMode: NewTabMode = .commandBar { didSet { scheduleSave() } }
     var focusAddressBarOnNewTab = false { didSet { scheduleSave() } }
     var homepage = "" { didSet { scheduleSave() } }

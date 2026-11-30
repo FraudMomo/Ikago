@@ -51,6 +51,7 @@ extension BrowserState {
         session.ui = UISettings(glass: useGlass, inset: frameInset, history: searchShowsHistory, devTools: developerTools,
                                 gap: sidebarGap, address: addressStyle.rawValue)
         session.chrome = chromeLayout
+        session.chromeOther = otherChromeLayout
         session.newTab = NewTabSettings(mode: newTabMode.rawValue, homepage: homepage, extensionID: newTabExtensionID, focusAddressBar: focusAddressBarOnNewTab)
         session.search = searchEngine.rawValue
         session.sidebar = sidebarVisible
@@ -127,6 +128,7 @@ extension BrowserState {
         searchShowsHistory = s.ui?.history ?? true
         developerTools = s.ui?.devTools ?? true
         chromeLayout = s.chrome ?? ChromeLayout()
+        otherChromeLayout = s.chromeOther
         if browserPreferences.pageIntelligence == true && s.browser?.assistantToolbarInitialized != true {
             preparePageAssistantToolbar()
         }

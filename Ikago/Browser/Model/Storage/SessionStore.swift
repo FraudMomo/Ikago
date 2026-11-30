@@ -26,6 +26,8 @@ struct Session: Codable, Equatable {
     var newTab: NewTabSettings? = nil
     var ui: UISettings? = nil
     var chrome: ChromeLayout? = nil
+    /// The button layout for the address's other place (`BrowserState.otherChromeLayout`).
+    var chromeOther: ChromeLayout? = nil
     var browser: BrowserPreferences? = nil
     var bookmarks: [Bookmark]? = nil
     var bookmarkFolders: [BookmarkFolder]? = nil
