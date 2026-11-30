@@ -5,6 +5,8 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 
 ## Unreleased
 
+## 0.9.0 — 2026-11-30
+
 - Opening the sidebar is smoother: the page now moves along with the sidebar's edge and settles when the motion ends,
   instead of jumping a moment after it.
 - The sidebar now slides in from the window's edge and slides out the same way, as one panel, and the traffic lights
