@@ -46,6 +46,21 @@
   unknown value as the default).
 - **Sidebar modes** (`sidebarMode`): Full, Icons (`SidebarRail`), Hidden (slides in at the window's edge) or Off. Top
   Tabs has no Full.
+- **The page while the chrome around it animates** (sidebar Full/Icons/Hidden, the page assistant, the address bar
+  moving above the page): `ContentHost` resizes the page once, never per frame (a Chromium page's layers drift: after
+  each animated move of the address bar its content layer was taller than its view by a growing amount and the page's
+  top was cut; WebKit's page process spent 37–50% CPU). `BrowserRootView.pageSideChrome` and `pageVerticalChrome` are the
+  width and height of everything around the page, from the final layout, and must match the real layout exactly (a bar
+  that comes or goes above the page changes `pageVerticalChrome`): the host knows where it is going from the change of
+  those numbers. A `.transaction(value:)`
+  on the host starts the hold with the transaction that animates the change and asks SwiftUI when that animation is
+  removed. During the hold the page keeps its place at the host's leading and top edges (it moves with the sidebar's
+  edge, and the assistant covers its trailing part) and the host clips it to the card's rounded shape. A page that
+  will grow takes its final size at once; one that will shrink keeps its size and takes the final one when the host
+  arrives at it, in the layout after the animation's end. Don't release the hold at the completion itself: SwiftUI reports it
+  one layout before the host's last width, and the page would be resized twice. `sidebartimeline`, `sidebarshots`
+  and `sidebarrapid` (driver) show the motion; `sidebarmotionchecks` (also: no Chromium layer taller than its page after many address bar moves) and
+  `animationprobe:sidebar-states` verify it; `addressprobe:<n>` prints the page's views and layers after each move.
 - **Sidebar slide and the traffic lights.** The docked sidebar (`sidebarDock`) is in the tree only while docked, and
   comes and goes with `.move(edge: .leading)` on `SidebarSlide.animation`, a spring that lasts as long as the lights'
   (`SidebarSlide.duration`). The panel keeps its width and travels as one piece while the page follows its edge. The

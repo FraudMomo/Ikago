@@ -37,6 +37,7 @@
   owns (the link preview's) must close in `closeAllPages()`, or ⌘Q hangs.
 - **Never take a Chromium page out of the window, and never resize it frame by frame.** Its layers drift and it draws
   shifted or blank. Move views straight between parents, size once, never `removeArrangedSubview`.
+  The sidebar's, the page assistant's and the address bar's animations keep to this through `ContentHost` (`tabs-and-sidebar.md`).
 - **Privacy keys.** Chromium calls protected macOS services on its own (Bluetooth on Google sign-in, local network,
   speech). A missing `NS…UsageDescription` makes macOS kill the app. Keep `Info.plist`'s keys a superset of Chrome's;
   `check_crash_risks.py` (run by packaging) checks them.

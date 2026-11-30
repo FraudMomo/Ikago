@@ -3,69 +3,112 @@ import SwiftUI
 
 /// Hosts the shared content view (every tab's page) in the SwiftUI shell.
 ///
-/// When the sidebar animates (Full, Icons, Hidden, or the page assistant opening), SwiftUI resizes this host on every
-/// frame. Passing that on made each page lay itself out about 60 times a second (measured: the page process at 37–50%
-/// CPU for the whole animation), and a Chromium page must never be resized frame by frame anyway: its layers drift. So
-/// while the chrome beside the page animates, the page keeps one size and stays still on screen, and the host clips it:
-/// a page that will grow takes its final size at once and the shrinking sidebar uncovers it; a page that will shrink
-/// keeps its size, is covered, and takes its final size once the motion ends. One resize either way.
-struct ContentHost: FillingViewRepresentable {
+/// When the chrome around the page animates (the sidebar in Full, Icons or Hidden, the page assistant opening, the
+/// address bar moving above the page), SwiftUI resizes this host on every frame. Passing that on made each page lay
+/// itself out about 60 times a second (measured: the page process at 37–50% CPU for the whole animation), and a
+/// Chromium page must never be resized frame by frame anyway: its layers drift (measured: after each animated move of
+/// the address bar, Chromium's content layer was taller than its view by a growing amount, 13, 22, 35, 44 pt, and the
+/// page's top was cut by that much). So while the host animates, the page keeps one size and the host clips it. It
+/// keeps its place at the host's leading and top edges, as live layout would put it, so it moves with the host's edge
+/// and nothing jumps. A page that will grow takes its final size at once and the edge uncovers the rest; a page that
+/// will shrink keeps its size and the edge covers the rest, and takes its final size, in place, as the animation ends.
+/// One resize either way, per direction.
+struct ContentHost: View {
     let view: NSView
     let state: BrowserState
-    /// Width the chrome takes beside the page (sidebar, gaps, the page assistant), from the final layout.
-    var sideChrome: CGFloat = 0
+    /// Everything around the page, from the final layout: the width of the sidebar, the window's margins and the page
+    /// assistant, and the height of the bars above the page and the margins. A change of it is the size the host is
+    /// about to gain or lose.
+    var chrome: CGSize = .zero
+    @State private var link = HostLink()
 
-    final class Coordinator { var sideChrome: CGFloat? }
-    func makeCoordinator() -> Coordinator { Coordinator() }
+    final class HostLink { weak var container: ContentContainerView? }
 
-    func makeNSView(context: Context) -> ContentContainerView {
-        let container = ContentContainerView()
-        context.coordinator.sideChrome = sideChrome
-        attach(to: container)
-        return container
+    var body: some View {
+        HostView(view: view, chrome: chrome, link: link)
+            // Runs as the change begins, with the transaction that will animate it, and so can ask to hear when that ends.
+            .transaction(value: chrome) { transaction in
+                guard let container = link.container else { return }
+                let animated = transaction.animation != nil && !transaction.disablesAnimations
+                let hold = container.change(chrome: chrome, animated: animated,
+                                            radius: state.pageCornerRadius, squareTop: state.pageHasTopBar)
+                if let hold {
+                    transaction.addAnimationCompletion(criteria: .removed) { MainActor.assumeIsolated { container.animationEnded(hold) } }
+                }
+            }
     }
 
-    /// There is one host, so it always holds the page; reattach in case anything else borrowed the view.
-    func updateNSView(_ container: ContentContainerView, context: Context) {
-        let previous = context.coordinator.sideChrome
-        context.coordinator.sideChrome = sideChrome
-        if let previous, previous != sideChrome, container.bounds.width > 0,
-           context.transaction.animation != nil, !context.transaction.disablesAnimations {
-            // This update starts an animation from the current size to one `sideChrome - previous` narrower.
-            container.holdPage(finalWidth: container.bounds.width - (sideChrome - previous),
-                               radius: state.pageCornerRadius, squareTop: state.pageHasTopBar)
-        }
-        attach(to: container)
-    }
+    private struct HostView: FillingViewRepresentable {
+        let view: NSView
+        let chrome: CGSize
+        let link: HostLink
 
-    private func attach(to container: ContentContainerView) {
-        // A representable must own its wrapper. Returning the shared content view directly
-        // lets an outgoing SwiftUI layout keep resizing it after a floating/docked switch.
-        if view.superview !== container {
-            view.removeFromSuperview()
-            container.addSubview(view)
+        func makeNSView(context: Context) -> ContentContainerView {
+            let container = ContentContainerView()
+            container.chrome = chrome
+            link.container = container
+            attach(to: container)
+            return container
         }
-        container.content = view
-        container.place()
+
+        /// There is one host, so it always holds the page; reattach in case anything else borrowed the view.
+        func updateNSView(_ container: ContentContainerView, context: Context) { attach(to: container) }
+
+        private func attach(to container: ContentContainerView) {
+            // A representable must own its wrapper. Returning the shared content view directly
+            // lets an outgoing SwiftUI layout keep resizing it after a floating/docked switch.
+            if view.superview !== container {
+                view.removeFromSuperview()
+                container.addSubview(view)
+            }
+            container.content = view
+            container.place()
+        }
     }
 }
 
-/// The page's host view: fills the page to its bounds, except while the chrome beside it animates (`holdPage`).
+/// The page's host view: fills the page to its bounds, except while the chrome around it animates (`holdPage`).
 final class ContentContainerView: NSView {
     weak var content: NSView?
-    /// The page's width while the host animates; nil when it simply fills the host.
-    private var heldWidth: CGFloat?
-    private var settle: DispatchWorkItem?
-    /// How long the size must stay still before the motion counts as finished.
-    private static let settleDelay: TimeInterval = 0.12
+    /// The page's size while the host animates; nil when it simply fills the host.
+    private var heldSize: CGSize?
+    /// The size the host is animating to; nil at rest.
+    private var destination: CGSize?
+    /// Which hold is the latest: an animation's end releases its own hold only.
+    private var holds = 0
+    /// The latest hold's animation has completed (the host may not have its final width yet).
+    private var animationEnded = false
     #if DEBUG
     /// Times the page was given a new size (`AnimationProbe`); autoresizing ones while not held aren't counted.
     static var resizes = 0
     #endif
 
-    func holdPage(finalWidth: CGFloat, radius: CGFloat, squareTop: Bool) {
-        // Never narrower than now (a page about to shrink keeps its size until the end), never wider than needed.
-        heldWidth = max(finalWidth, bounds.width).rounded()
+    /// The chrome around the page as of the last change.
+    var chrome: CGSize = .zero
+
+    /// The chrome around the page changed to `chrome`. If the host animates to its new size, the page is held and the
+    /// hold's number is returned: its animation's end releases it (`animationEnded`).
+    func change(chrome new: CGSize, animated: Bool, radius: CGFloat, squareTop: Bool) -> Int? {
+        let sizeChange = CGSize(width: chrome.width - new.width, height: chrome.height - new.height)
+        chrome = new
+        // A hold whose animation ended without the host reaching its size (the window was resized meanwhile) is stale.
+        if animationEnded { releasePage() }
+        guard animated, bounds.width > 0, bounds.height > 0 else {
+            releasePage()
+            return nil
+        }
+        return holdPage(sizeChange: sizeChange, radius: radius, squareTop: squareTop)
+    }
+
+    /// Keeps the page at one size while the host changes size by `sizeChange`; returns the hold's number.
+    private func holdPage(sizeChange: CGSize, radius: CGFloat, squareTop: Bool) -> Int {
+        // Where the host is going, also when this change interrupts another one on its way.
+        let from = destination ?? bounds.size
+        let target = CGSize(width: from.width + sizeChange.width, height: from.height + sizeChange.height)
+        destination = target
+        // Never smaller than it is (a page about to shrink keeps its size until the end), never larger than needed.
+        let held = heldSize ?? bounds.size
+        heldSize = CGSize(width: max(target.width, held.width).rounded(), height: max(target.height, held.height).rounded())
         // Clip to the page card's own shape, so the edge the sidebar crosses stays rounded.
         wantsLayer = true
         layer?.masksToBounds = true
@@ -73,12 +116,45 @@ final class ContentContainerView: NSView {
         layer?.cornerCurve = .continuous
         layer?.maskedCorners = squareTop ? [.layerMinXMinYCorner, .layerMaxXMinYCorner] : [.layerMinXMinYCorner, .layerMaxXMinYCorner, .layerMinXMaxYCorner, .layerMaxXMaxYCorner]
         place()
-        scheduleSettle()
+        holds += 1
+        animationEnded = false
+        return holds
+    }
+
+    /// The animation of hold number `hold` has completed. SwiftUI says so shortly before it lays the host out at its final
+    /// size, and the page takes that size in the layout that brings it: releasing sooner would resize it again.
+    func animationEnded(_ hold: Int) {
+        guard hold == holds else { return }
+        animationEnded = true
+        releaseIfArrived()
+    }
+
+    private func releaseIfArrived() {
+        guard animationEnded, let destination, abs(bounds.width - destination.width) < 0.01,
+              abs(bounds.height - destination.height) < 0.01 else { return }
+        releasePage()
+    }
+
+    /// The page fills the host again, at the host's width.
+    func releasePage() {
+        guard heldSize != nil else { return }
+        heldSize = nil
+        destination = nil
+        animationEnded = false
+        layer?.masksToBounds = false
+        layer?.cornerRadius = 0
+        place()
     }
 
     override func resizeSubviews(withOldSize oldSize: NSSize) {
         place()
-        if heldWidth != nil { scheduleSettle() }
+        releaseIfArrived()
+    }
+
+    /// The window being resized by hand sets the host's size, not an animation.
+    override func viewWillStartLiveResize() {
+        super.viewWillStartLiveResize()
+        releasePage()
     }
 
     override func layout() {
@@ -88,7 +164,7 @@ final class ContentContainerView: NSView {
 
     func place() {
         guard let content else { return }
-        guard let heldWidth else {
+        guard let heldSize else {
             content.autoresizingMask = [.width, .height]
             if content.frame != bounds {
                 #if DEBUG
@@ -99,25 +175,13 @@ final class ContentContainerView: NSView {
             return
         }
         content.autoresizingMask = []
-        let frame = NSRect(x: bounds.width - heldWidth, y: 0, width: heldWidth, height: bounds.height)
+        // From the host's top edge (the view's origin is at the bottom), where live layout would put it.
+        let frame = NSRect(x: 0, y: bounds.height - heldSize.height, width: heldSize.width, height: heldSize.height)
         if content.frame != frame {
             #if DEBUG
             if content.frame.size != frame.size { Self.resizes += 1 }
             #endif
             content.frame = frame
         }
-    }
-
-    private func scheduleSettle() {
-        settle?.cancel()
-        let work = DispatchWorkItem { [weak self] in
-            guard let self else { return }
-            self.heldWidth = nil
-            self.layer?.masksToBounds = false
-            self.layer?.cornerRadius = 0
-            self.place()
-        }
-        settle = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.settleDelay, execute: work)
     }
 }

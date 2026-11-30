@@ -5,6 +5,8 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 
 ## Unreleased
 
+- Opening the sidebar is smoother: the page now moves along with the sidebar's edge and settles when the motion ends,
+  instead of jumping a moment after it.
 - The sidebar now slides in from the window's edge and slides out the same way, as one panel, and the traffic lights
   travel with it instead of jumping and fading. With Reduce Motion on, it cross-fades.
 - Switching between the icon sidebar and the full sidebar, the traffic lights glide between the column and the row, as
@@ -23,6 +25,8 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
   pointer too.
 - Settings ▸ Passwords now shows the blue dot on the Saved tab too, where the passwords waiting for Apple Passwords
   are. The menu beside Export All has Ignore This Time, which hides the dots until you save a new or changed password.
+- Fixed Chromium pages losing a little more of their top each time the address bar moved between the sidebar and above
+  the page.
 
 ## 0.8.2 — 2026-11-28
 

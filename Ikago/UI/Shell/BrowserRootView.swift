@@ -224,13 +224,33 @@ struct BrowserRootView: View {
     /// Corners follow the border: flush panels are square.
     var radius: CGFloat { inset == 0 ? 0 : Radius.card }
 
+    private var pageAssistantWidth: CGFloat {
+        chrome.showPageAssistant && state.browserPreferences.pageIntelligence == true ? PageAssistantView.width : 0
+    }
+
+    /// Everything across the window beside the page: the sidebar, the margins and the page assistant.
+    private var pageSideChrome: CGFloat {
+        pageLeadingOffset + (docksSidebar ? 0 : inset) + inset + pageAssistantWidth
+    }
+
+    /// Everything above and below the page: the Top Tabs rows or the address bar above the page, and the margins.
+    private var pageVerticalChrome: CGFloat {
+        var chrome = (state.pageHasTopBar ? 0 : inset) + inset
+        if state.showsSidebarTopTabs {
+            chrome += SidebarTopTabs.height(state)
+            if !state.showsPaneBars { chrome += state.tabsToolbarHeight }
+            if state.showsBookmarksBar { chrome += TopBookmarksBar.height }
+        }
+        if state.showsPageAddressBar { chrome += state.tabsToolbarHeight + (inset > 1 ? 0 : inset) }
+        return chrome
+    }
+
     var contentCard: some View {
-        ContentHost(view: content, state: state,
-                    sideChrome: pageLeadingOffset + ((chrome.showPageAssistant && state.browserPreferences.pageIntelligence == true) ? PageAssistantView.width : 0))
+        ContentHost(view: content, state: state, chrome: CGSize(width: pageSideChrome, height: pageVerticalChrome))
             .anchorPreference(key: DownloadsAnchorKey.self, value: .bounds) { DownloadAnchors(page: $0) }
             .recordLayout("content")
             .overlay { SplitDropOverlay(state: state, chrome: chrome) }
-            .padding(.trailing, (chrome.showPageAssistant && state.browserPreferences.pageIntelligence == true) ? PageAssistantView.width : 0)
+            .padding(.trailing, pageAssistantWidth)
             // Under the Sidebar layout's tab row, or the address bar above the page, the page meets the bar directly.
             .padding(.top, state.pageHasTopBar ? 0 : inset)
             .padding([.trailing, .bottom], inset)

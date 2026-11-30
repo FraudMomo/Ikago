@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 
 /// Exercises real hidden SwiftUI/AppKit windows and embedded pages without taking focus.
 @MainActor
@@ -39,6 +40,25 @@ enum CEFShellChecks {
             original.contentView.window === shell.window && original.contentView.bounds.width > 0
         }
         try CEFPageGrabChecks.run(shell)
+        // The address bar moving above the page and back, animated as in Settings: the page takes each height once, so
+        // Chromium's layers never outgrow it (resized frame by frame they grew a little more with every move).
+        state.browserPreferences.sidebarTopTabs = nil
+        try await settle(shell)
+        func tallestLayer(_ layer: CALayer?) -> CGFloat {
+            guard let layer else { return 0 }
+            return max(layer.bounds.height, (layer.sublayers ?? []).map { tallestLayer($0) }.max() ?? 0)
+        }
+        for round in 1...4 {
+            for above in [true, false] {
+                withAnimation(.ikago) { state.browserPreferences.addressAbovePage = above ? true : nil }
+                try await Task.sleep(for: .milliseconds(700))
+                let view = original.contentView, tallest = tallestLayer(view.layer)
+                guard tallest <= view.bounds.height + 0.5 else {
+                    throw CEFError.script("Moving the address bar \(above ? "above the page" : "back") (round \(round)) left a layer \(tallest) pt tall in a \(view.bounds.height) pt page.")
+                }
+            }
+        }
+        print("CEF_ADDRESS_MOVE_OK layers-fit-after-8-animated-moves")
         let second = state.newTab(url: url, select: false)!
         let third = state.newTab(url: url, select: false)!
         state.select(first.id)
