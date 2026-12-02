@@ -5,6 +5,25 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 
 ## Unreleased
 
+- Connect Claude, Claude Code and Codex in one click from Settings ▸ Agents. The Claude app can now use Ikago too.
+- Agents read pages faster and fill in whole forms in one step. They work in their own "Agents" group, and a small card
+  above the Spaces shows what they're doing.
+- Drag Spaces and the buttons at the bottom of the sidebar to arrange them, and right-click a Space to create, edit
+  or manage your Spaces.
+- Each Space can open its pages in its own engine.
+- Groups and Spaces share a new icon and color picker, with any emoji or a color of your own.
+- Hide or show all groups from the space under Essentials, or fold them all at once.
+- Hold ⌘ to see tab numbers; ⌘1–⌘9 switches to that tab.
+- Ikago Home is cleaner, and its search field is now the address bar.
+- Full screen is now the Mac's own, with its own Space and swiping between Desktops.
+- A calmer look throughout: solid cards and prompts, shorter right-click menus with icons, and a card that shows
+  what's new after an update.
+- Exporting to Apple Passwords erases the file on its own once it's imported.
+- Fixed: Minimize in the icon sidebar did nothing.
+- Fixed: a page could stay cut off after resizing the window while the sidebar was moving.
+- Fixed: cards in light mode had a faint dark edge.
+- Fixed: the "up to date" note could hide an update that appeared right after it.
+
 ## 0.9.0 — 2026-11-30
 
 - Opening the sidebar is smoother: the page now moves along with the sidebar's edge and settles when the motion ends,
