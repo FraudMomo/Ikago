@@ -52,7 +52,7 @@ enum TopRowEntry: Identifiable {
 
 extension TabFolder {
     /// The group's color for chips and underlines; nil for a group without one.
-    var chipColor: Color? { tagValue?.color }
+    var chipColor: Color? { color }
 
     /// A chip's width: its name, or its icon alone.
     var chipWidth: CGFloat {
@@ -80,8 +80,8 @@ struct TopBarGroupChip: View {
     private var tint: Color { folder.chipColor ?? colors.text.opacity(0.14) }
     /// Text on the chip: dark on the light colors, white on the rest, the window's text on a plain chip.
     private var ink: Color {
-        guard let tag = folder.tagValue else { return colors.text }
-        return [.yellow, .orange].contains(tag) ? .black.opacity(0.82) : .white
+        guard folder.color != nil else { return colors.text }
+        return folder.colorIsLight ? .black.opacity(0.82) : .white
     }
 
     var body: some View {

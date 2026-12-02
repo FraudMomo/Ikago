@@ -75,10 +75,10 @@ struct TabDragPreview: View {
         }
         .padding(.horizontal, 12).frame(width: 190, height: 32, alignment: .leading)
         // Plain fills: drag previews are rendered offscreen, where Liquid Glass can't draw.
-        .background(shape.fill(card).overlay(shape.strokeBorder(Color.black.opacity(0.08), lineWidth: 0.5)))
+        .background(shape.fill(card))
         .background {
             ForEach(Array((1..<min(count, 3)).reversed()), id: \.self) { depth in
-                shape.fill(card.opacity(0.85)).overlay(shape.strokeBorder(Color.black.opacity(0.08), lineWidth: 0.5))
+                shape.fill(card.opacity(0.85))
                     .offset(x: CGFloat(depth) * 4, y: CGFloat(depth) * 4)
             }
         }

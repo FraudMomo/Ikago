@@ -22,6 +22,8 @@ struct BrowserPreferences: Codable, Equatable {
     var siteEngineLists: [String: String]? = nil
 
     var showPinnedGrid: Bool? = nil
+    /// The empty Essentials' "Drag tabs here" box was closed: no box until a tab is pinned there or it's shown again.
+    var hidesEmptyEssentialsHint: Bool? = nil
     /// Essentials columns, three or four. Unset: three.
     var pinnedGridColumns: Int? = nil
     var reuseBookmarkTabs: Bool? = nil
@@ -51,8 +53,6 @@ struct BrowserPreferences: Codable, Equatable {
     var peekNewTabLinks: Bool? = nil
     /// Each site's camera and microphone choice (`SitePermissions`), by host. Unset: ask.
     var sitePermissions: [String: SitePermissions]? = nil
-    /// Full screen uses the whole display, around the camera housing, instead of starting below it. Unset: off.
-    var fullScreenUnderNotch: Bool? = nil
     /// Top Tabs: how the address bar sits under the tabs (`TabsAddressStyle`). Unset: Full Width.
     var tabsAddressStyle: TabsAddressStyle? = nil
     /// Sidebar layout: the address bar sits above the page, the top of its card, instead of in the sidebar (Settings ▸

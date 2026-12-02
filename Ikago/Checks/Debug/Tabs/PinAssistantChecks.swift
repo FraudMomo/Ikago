@@ -54,9 +54,12 @@ enum PinAssistantChecks {
         state.togglePin(pin.id)
         check(!pin.pinned, "the same pin action unpins the row")
         state.moveTabToListEnd(peer.id); await settle()
-        let listBefore = LayoutChecks.frames["sidebar-tab-list"], gridBefore = LayoutChecks.frames["sidebar-pin-grid"]
+        // Measured in this window's own list (layout records are shared by every sidebar drawn, in any window).
+        let list = SidebarOutlineController.shown(in: browser.window)?.outlineView
+        func essentials() -> NSRect? { list.flatMap { $0.numberOfRows > 0 ? $0.rect(ofRow: 0) : nil } }
+        let listBefore = list?.enclosingScrollView?.frame, gridBefore = essentials()
         browser.chrome.beginTabDrag(pin.id); await settle()
-        check(LayoutChecks.frames["sidebar-tab-list"] == listBefore && LayoutChecks.frames["sidebar-pin-grid"] == gridBefore,
+        check(list != nil && list?.enclosingScrollView?.frame == listBefore && essentials() == gridBefore,
               "starting a drag with an empty grid does not shift the list")
         browser.chrome.endTabDrag(); await settle()
 
@@ -108,7 +111,7 @@ enum PinAssistantChecks {
         let folder = state.createFolder(named: "Creative projects")
         browser.customizeFolder(folder.id); await settle()
         if let frame = LayoutChecks.frames["group-appearance-editor"] {
-            check(abs(frame.width - 352) < 1 && frame.height < 560, "group editor stays compact with no oversized menu")
+            check(abs(frame.width - 400) < 1 && frame.height < 560, "group editor is the Space card's width, with no oversized menu")
         } else { check(false, "group editor has a rendered frame") }
         _ = click("group-editor-icon-star.fill"); await settle()
         _ = click("group-editor-color-blue"); await settle()

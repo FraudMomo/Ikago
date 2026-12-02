@@ -50,7 +50,7 @@ struct FolderIcon: View {
             } else {
                 Image(systemName: folder.symbolIcon)
                     .font(.system(size: size, weight: .medium))
-                    .foregroundStyle(folder.tagValue?.color ?? colors.secondary)
+                    .foregroundStyle(folder.color ?? colors.secondary)
                     .recordLayout("folder-icon-symbol-\(folder.id)")
             }
         }
@@ -67,19 +67,11 @@ extension TabFolder {
     }
 
     var symbolIcon: String {
-        guard let icon, NSImage(systemSymbolName: icon, accessibilityDescription: nil) != nil else { return "folder.fill" }
+        guard let icon, NSImage(systemSymbolName: icon, accessibilityDescription: nil) != nil else {
+            return role == .agents ? "sparkles" : "folder.fill"
+        }
         return icon
     }
-
-    /// Symbols offered in the group's Icon menu.
-    static let iconChoices: [(name: String, symbol: String)] = [
-        ("Folder", "folder.fill"), ("Star", "star.fill"), ("Heart", "heart.fill"), ("Bookmark", "bookmark.fill"),
-        ("Work", "briefcase.fill"), ("Home", "house.fill"), ("Book", "book.fill"), ("School", "graduationcap.fill"),
-        ("Code", "chevron.left.forwardslash.chevron.right"), ("Design", "paintbrush.pointed.fill"), ("Chart", "chart.bar.fill"),
-        ("Shopping", "cart.fill"), ("Travel", "airplane"), ("Music", "music.note"), ("Video", "play.rectangle.fill"),
-        ("Games", "gamecontroller.fill"), ("News", "newspaper.fill"), ("Chat", "bubble.left.fill"), ("Idea", "lightbulb.fill"),
-        ("Nature", "leaf.fill"), ("Fire", "flame.fill"), ("Bolt", "bolt.fill"), ("Sparkles", "sparkles"), ("Globe", "globe"),
-    ]
 }
 
 extension TabFolder {
@@ -87,57 +79,6 @@ extension TabFolder {
         "\(isOpen ? "Expanded" : "Collapsed"), \(count) \(count == 1 ? "tab" : "tabs")"
     }
 
-}
-
-/// Right-click menu for a group's sidebar header.
-struct FolderContextMenu: View {
-    let folder: TabFolder
-    let state: BrowserState
-    weak var commands: BrowserCommands?
-
-    var body: some View {
-        Button("Rename Group…") { commands?.renameFolder(folder.id) }
-        Button("Icon and Color…") { commands?.customizeFolder(folder.id) }
-        if folder.isClosed == true {
-            Button("Show Group") { withAnimation(.ikago) { state.reopenFolder(folder.id) } }
-        } else {
-            Button("Hide Group") { withAnimation(.ikago) { commands?.hideGroup(folder.id) } }
-        }
-        if state.tabs(in: folder).contains(where: { !$0.isHibernating }) {
-            Button("Unload Group") { commands?.unloadGroup(folder.id) }
-        }
-        Button("New Group Inside") {
-            let child = withAnimation(.ikago) { state.createFolder(named: "New Group", parentID: folder.id) }
-            commands?.renameFolder(child.id)
-        }
-        let targets = state.folderMoveTargets(for: folder.id)
-        if !targets.isEmpty {
-            Menu("Move Into") {
-                ForEach(targets) { target in
-                    Button(target.name) { withAnimation(.ikago) { state.moveFolder(folder.id, into: target.id) } }
-                }
-            }
-        }
-        if folder.parentID != nil {
-            Button("Move Out of Group") {
-                // Right after the group it leaves, one level up.
-                if let parent = folder.parentID { withAnimation(.ikago) { state.placeFolder(folder.id, relativeTo: parent, after: true) } }
-            }
-        }
-        if state.spaces.count > 1 {
-            Menu("Move to Space") {
-                ForEach(state.spaces.filter { $0.id != folder.spaceID }) { space in
-                    Button { withAnimation(.ikago) { state.moveFolder(folder.id, toSpace: space.id) } } label: {
-                        Label(space.name, systemImage: space.symbol)
-                    }
-                }
-            }
-        }
-        Divider()
-        // Hide keeps the group and its tabs for later; Ungroup keeps the tabs; Delete closes them with the group.
-        Button("Ungroup") { withAnimation(.ikago) { state.deleteFolder(folder.id) } }
-        Button("Delete Group…") { commands?.deleteGroup(folder.id) }
-    }
 }
 
 // MARK: - Folder tag color
@@ -155,19 +96,24 @@ extension FolderTag {
         case .gray: .gray
         }
     }
-
-    /// A colored dot for menus (menus draw template images monochrome).
-    var dot: NSImage {
-        let image = NSImage(size: NSSize(width: 12, height: 12), flipped: false) { rect in
-            NSColor(self.color).setFill()
-            NSBezierPath(ovalIn: rect.insetBy(dx: 1, dy: 1)).fill()
-            return true
-        }
-        image.isTemplate = false
-        return image
-    }
 }
 
 extension TabFolder {
     var tagValue: FolderTag? { tag.flatMap(FolderTag.init(rawValue:)) }
+
+    /// A color of the person's own ("#RRGGBB" in `tag`). Outside data: anything else is no color.
+    var customColor: Color? {
+        guard let tag, tag.hasPrefix("#"), tag.count == 7, let value = UInt32(tag.dropFirst(), radix: 16) else { return nil }
+        return Color(hex: value)
+    }
+
+    /// The group's color, a preset's or its own; nil for a plain group.
+    var color: Color? { tagValue?.color ?? customColor }
+
+    /// Whether text on the group's color reads better dark (yellow, orange and other light colors).
+    var colorIsLight: Bool {
+        if let tagValue { return [.yellow, .orange].contains(tagValue) }
+        guard let customColor, let rgb = NSColor(customColor).usingColorSpace(.sRGB) else { return false }
+        return 0.2126 * rgb.redComponent + 0.7152 * rgb.greenComponent + 0.0722 * rgb.blueComponent > 0.6
+    }
 }

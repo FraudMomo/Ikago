@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The Sidebar layout's middle state: a slim rail of icons beside the page. The traffic lights stand in a
-/// column at the top (Ikago draws them there, `FullScreenWindowControls`), then in the full sidebar's order the essentials
+/// column at the top (Ikago draws them there, `RailWindowControls`), then in the full sidebar's order the essentials
 /// (pinned tabs) as tiles, groups as one tile each (their icon in their colour; a click opens them in place), a line, a
 /// new-tab button and the loose tabs, and at the bottom the Spaces and the
 /// placed controls (the sidebar button by default, which moves on to the next sidebar state). Titles show on hover; the active tab's highlight slides between tiles.
@@ -17,6 +17,7 @@ struct SidebarRail: View {
     /// This rail for the hover effects (`RailHover`): where its tiles measure themselves (the rail, and its list's own
     /// host), kept apart from any other rail on screen.
     @State private var surface = RailSurface()
+    @State private var spaceDrag: SpaceDrag?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Room for the three traffic lights in a column.
@@ -29,7 +30,8 @@ struct SidebarRail: View {
         // exactly where the rail has it and only the names grow out.
         VStack(alignment: .leading, spacing: 8) {
             // Under the Top Tabs row the lights stay in that row, beside the tabs.
-            Color.clear.frame(height: state.showsSidebarTopTabs ? 4 : Self.lightsHeight)
+            // In full screen the lights are in macOS's titlebar, so the rail's controls move up into their place.
+            Color.clear.frame(height: state.showsSidebarTopTabs || state.isFullScreen ? 4 : Self.lightsHeight)
             // The sidebar button sits where the full sidebar has it: at the top when its top row holds it.
             if toggleOnTop {
                 sidebarToggle(colors)
@@ -158,8 +160,8 @@ struct SidebarRail: View {
         }
         .recordLayout("rail-sidebar-toggle", enabled: !magnified)
         .contextMenu {
-            if !tabs { Button("Show Full Sidebar") { commands?.showFullSidebar() } }
-            Button("Hide Sidebar") { withAnimation(.ikago) { state.sidebarVisible = false } }
+            if !tabs { MenuButton("Show Full Sidebar", "sidebar.left") { commands?.showFullSidebar() } }
+            MenuButton("Hide Sidebar", MenuSymbol.hide) { withAnimation(.ikago) { state.sidebarVisible = false } }
         }
     }
 
@@ -276,6 +278,8 @@ struct SidebarRail: View {
                                       color: colors.selected)
             }
             .contentShape(RoundedRectangle(cornerRadius: Radius.row, style: .continuous))
+            .tabNumber(tab.id, state: state, chrome: chrome, colors: colors, alignment: .topTrailing,
+                       padding: EdgeInsets(top: -3, leading: 0, bottom: 0, trailing: -3))
         if listed {
             face
                 .modifier(RailTileHover(colors: colors, quiet: magnified))
@@ -305,17 +309,18 @@ struct SidebarRail: View {
 
     private func spaces(_ colors: Palette) -> some View {
         VStack(spacing: 2) {
-            ForEach(state.spaces) { space in
+            ForEach(Array(state.spaces.enumerated()), id: \.element.id) { index, space in
                 let active = space.id == state.activeSpaceID
                 Button { withAnimation(.ikago) { state.switchSpace(space.id) } } label: {
-                    Image(systemName: space.symbol)
-                        .font(.system(size: 12, weight: active ? .semibold : .regular))
+                    SpaceIcon(icon: space.symbol, size: 12, weight: active ? .semibold : .regular)
                         .foregroundStyle(active ? colors.text : colors.tertiary)
                         .frame(width: 30, height: 26)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .help(space.name)
+                .contextMenu { SpaceContextMenu(space: space, state: state, commands: commands) }
+                .spaceReorder(space.id, index: index, count: state.spaces.count, axis: .vertical, step: 28, drag: $spaceDrag, state: state)
             }
         }
     }

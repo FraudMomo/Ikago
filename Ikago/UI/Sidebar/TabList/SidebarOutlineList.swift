@@ -142,6 +142,11 @@ private struct OutlineRepresentable: FillingViewRepresentable {
         controller.railHover = railHover
         controller.environment = context.environment
         controller.essentialsHeight = essentialsHeight
+        // The scroller runs along the tabs, from under the essentials' grid, not beside the grid that stays put.
+        let top = rail == nil ? essentialsHeight : 0
+        if scrollView.scrollerInsets.top != top {
+            scrollView.scrollerInsets = NSEdgeInsets(top: top, left: 0, bottom: 0, right: rail == nil ? 1 : 0)
+        }
         if let rail { controller.rail = rail }
         controller.show(outline, style: style)
     }
@@ -231,7 +236,7 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
                                              NSPasteboard.PasteboardType(UTType.ikagoGroup.identifier)])
         outlineView.dataSource = self
         outlineView.delegate = self
-        outlineView.onClick = { [weak self] row in self?.clicked(row) }
+        outlineView.onClick = { [weak self] row, y in self?.clicked(row, y: y) }
         outlineView.onDragMoved = { [weak self] info in self?.updateDrop(info) ?? [] }
         outlineView.onDrop = { [weak self] info in self?.takeDrop(info) ?? false }
         outlineView.onDragFinished = { [weak self] in self?.dropFinished() }
@@ -465,7 +470,7 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
         if let rail { return rail.height(node.row) }
         switch node.row.kind {
         case .tabs: return 34
-        case .divider: return 45
+        case .divider: return OutlineNewTabRow.height
         case .essentials: return essentialsHeight
         case .group: return node.depth > 0 ? 30 : style.pills ? 32 : 34
         }
@@ -505,7 +510,7 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
         }
         let last = lastShown(in: top)
         let piece: OutlineRowView.CardPiece = node === top ? (last === top ? .whole : .top) : node === last ? .bottom : .middle
-        let fill = folder.tagValue.map { NSColor($0.color).withAlphaComponent(style.isDark ? 0.16 : 0.11) }
+        let fill = folder.color.map { NSColor($0).withAlphaComponent(style.isDark ? 0.16 : 0.11) }
             ?? NSColor(colors.text).withAlphaComponent(style.isDark ? 0.06 : 0.04)
         rowView.card = (piece, fill)
         // The icon sidebar's tint sits behind its tile column only; the full sidebar's inside its margins.
@@ -559,7 +564,7 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
         case .group(let id):
             view = AnyView(OutlineGroupHeader(id: id, state: state, chrome: chrome, colors: colors, commands: commands))
         case .divider:
-            view = AnyView(OutlineNewTabRow(colors: colors) { [weak self] in self?.commands?.newTab() })
+            view = AnyView(OutlineNewTabRow(state: state, colors: colors) { [weak self] in self?.commands?.newTab() })
         case .essentials:
             view = AnyView(SidebarEssentials(state: state, chrome: chrome, commands: commands, onSelection: onSelection))
         }
@@ -568,7 +573,7 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
 
     // MARK: Clicks
 
-    private func clicked(_ row: Int) {
+    private func clicked(_ row: Int, y: CGFloat) {
         guard row >= 0, let node = outlineView.item(atRow: row) as? OutlineNode else { return }
         switch node.row.kind {
         case .tabs(let ids):
@@ -580,7 +585,12 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
         case .group(let id):
             withAnimation(.groupDisclosure) { state.toggleFolder(id) }
         case .divider:
-            commands?.newTab()
+            // The line above New Tab: while the groups are hidden it says so, and a click there shows them.
+            if y < OutlineNewTabRow.lineBand {
+                if state.hidesSpaceGroups { withAnimation(.ikago) { state.setSpaceGroupsHidden(false) } }
+            } else {
+                commands?.newTab()
+            }
         case .essentials: break
         }
     }

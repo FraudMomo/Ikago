@@ -111,7 +111,7 @@ private struct RailExpandBackdrop: View {
             }
         }
         .clipShape(shape)
-        .overlay(shape.strokeBorder(colors.separator.opacity(raised ? 1 : 0), lineWidth: 0.5))
+        .softEdge(shape, colors)
         .background(CardShadow(shape: shape, color: .black.opacity(raised ? (colors.isDark ? 0.4 : 0.16) : 0), radius: 14, x: 2))
     }
 }

@@ -46,8 +46,7 @@ extension View {
     func tabSelectionTint(_ selected: Bool, colors: Palette, radius: CGFloat = Radius.row) -> some View {
         background {
             let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-            shape.fill(colors.accent.opacity(0.16))
-                .overlay(shape.strokeBorder(colors.accent.opacity(0.45), lineWidth: 1))
+            shape.fill(colors.accent.opacity(0.18))
                 .opacity(selected ? 1 : 0)
                 .scaleEffect(selected ? 1 : 0.97)
                 .animation(.ikagoQuick, value: selected)

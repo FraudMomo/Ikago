@@ -45,8 +45,8 @@ enum ChromiumGroupImportChecks {
             let grouped = state.spaceFolders.filter { $0.id != unrelated.id }
             check(grouped.count == 4 && summary.contains("4 groups"), "only groups with imported live tabs become folders")
             let purpleFolder = grouped.first { $0.tag == "purple" }, orangeFolder = grouped.first { $0.tag == "orange" }
-            check(purpleFolder?.name == "Research 🧭" && purpleFolder?.isOpen == false && orangeFolder?.isOpen == true,
-                  "folders retain names, colors and collapsed state")
+            check(purpleFolder?.name == "Research 🧭" && purpleFolder?.isOpen == false && orangeFolder?.isOpen == false,
+                  "folders retain names and colors, and arrive folded")
             check(purpleFolder.map { state.tabs(in: $0).count } == 2 && orangeFolder.map { state.tabs(in: $0).count } == 2,
                   "tab membership is retained even when two groups contain the same URL")
             check(state.tab(original.id)?.folderID == nil && state.folders.contains(unrelated), "existing tabs and same-named folders stay untouched")

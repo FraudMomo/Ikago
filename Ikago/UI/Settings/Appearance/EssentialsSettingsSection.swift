@@ -19,6 +19,13 @@ struct EssentialsSettingsSection: View {
                 }
                 if state.showsPinnedGrid && full {
                     PageDivider()
+                    PageRow(title: "Show “Drag tabs here” when empty", subtitle: "The box at the top of the sidebar while Essentials is empty") {
+                        Toggle("Show the empty Essentials box", isOn: Binding(
+                            get: { state.browserPreferences.hidesEmptyEssentialsHint != true },
+                            set: { on in withAnimation(.ikago) { state.browserPreferences.hidesEmptyEssentialsHint = on ? nil : true } }))
+                            .labelsHidden().toggleStyle(.switch)
+                    }
+                    PageDivider()
                     PageRow(title: "Grid columns", subtitle: "Pinned tabs in rows of three or four") {
                         SettingsSegmented(selection: Binding(
                             get: { state.essentialsColumns },

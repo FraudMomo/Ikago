@@ -91,8 +91,9 @@ struct SplitGroupRow: View {
         .sidebarHover($hovering)
         .animation(.ikagoQuick, value: hovering)
         .contextMenu {
-            Button("Separate Tabs") { withAnimation(.ikago) { state.unsplitGroup(containing: tabs[0].id) } }
-            Button("Rotate Split") { withAnimation(.ikago) { state.toggleSplitOrientation() } }
+            MenuButton("Rotate Split", MenuSymbol.rotateSplit) { withAnimation(.ikago) { state.toggleSplitOrientation() } }
+            Divider()
+            MenuButton("Separate Tabs", MenuSymbol.closeSplit) { withAnimation(.ikago) { state.unsplitGroup(containing: tabs[0].id) } }
         }
     }
 }

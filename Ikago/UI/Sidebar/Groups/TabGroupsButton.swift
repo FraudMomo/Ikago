@@ -46,19 +46,19 @@ struct TabGroupsMenu: View {
             Section("Hidden Groups") {
                 ForEach(hidden) { folder in
                     let count = state.tabs(inSubtree: folder).count
-                    Button("\(folder.name.isEmpty ? "Group" : folder.name) (\(count) \(count == 1 ? "tab" : "tabs"))") {
+                    MenuButton("\(folder.name.isEmpty ? "Group" : folder.name) (\(count) \(count == 1 ? "tab" : "tabs"))", MenuSymbol.show) {
                         withAnimation(.ikagoQuick) { state.reopenFolder(folder.id) }
                     }
                 }
                 if hidden.count > 1 {
-                    Button("Show All") { withAnimation(.ikagoQuick) { for folder in hidden { state.reopenFolder(folder.id, selecting: false) } } }
+                    MenuButton("Show All", MenuSymbol.show) { withAnimation(.ikagoQuick) { for folder in hidden { state.reopenFolder(folder.id, selecting: false) } } }
                 }
             }
         }
         if !shown.isEmpty {
             Section("Groups") {
                 ForEach(shown) { folder in
-                    Button(folder.name.isEmpty ? "Group" : folder.name) {
+                    MenuButton(folder.name.isEmpty ? "Group" : folder.name, MenuSymbol.group) {
                         guard let first = state.tabs(inSubtree: folder).first else { return }
                         withAnimation(.ikago) { state.select(first.id) }
                     }

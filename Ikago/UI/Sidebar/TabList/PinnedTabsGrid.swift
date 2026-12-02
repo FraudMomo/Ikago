@@ -40,6 +40,8 @@ struct PinnedTabsGrid: View {
                     }
                     // Glass tiles with Liquid Glass on, like every other control in the sidebar.
                     .glassControl(RoundedRectangle(cornerRadius: Radius.card, style: .continuous), colors, reacts: false)
+                    .tabNumber(tab.id, state: state, chrome: chrome, colors: colors, alignment: .topTrailing,
+                               padding: EdgeInsets(top: 3, leading: 0, bottom: 0, trailing: 3))
                     .onHover { inside in
                         guard !scrolling, chrome.coversTabs == false || !inside else { return }
                         if inside { hoveredID = tab.id }
@@ -59,114 +61,5 @@ struct PinnedTabsGrid: View {
             }
         .animation(reduceMotion ? nil : .ikagoQuick, value: state.sidebarGridPinnedTabs.map(\.id))
         .onDisappear { hoveredID = nil }
-    }
-}
-
-/// Shared right-click menu for tab rows and pinned tiles.
-struct TabContextMenu: View {
-    let tab: TabItem
-    let state: BrowserState
-    weak var commands: BrowserCommands?
-
-    var body: some View {
-        let selection = commands?.tabSelection(including: tab.id) ?? [tab.id]
-        if selection.count > 1 { SelectedTabsMenu(ids: selection, state: state, commands: commands) } else { single }
-    }
-
-    @ViewBuilder private var single: some View {
-        pinItems
-        Button(tab.isMuted ? "Unmute Tab" : "Mute Tab") { commands?.toggleMute(tab.id) }
-        if let group = state.splitGroup(of: tab.id) {
-            Button("Remove from Split") { withAnimation(.ikago) { state.separate(tab.id) } }
-            Button("Separate All Tabs") { withAnimation(.ikago) { state.unsplitGroup(containing: group[0]) } }
-        } else if tab.id != state.activeTabID {
-            Button("Open in Split View") { withAnimation(.ikago) { commands?.splitWith(tab.id) } }
-        }
-        Button("Copy Address") {
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(tab.url, forType: .string)
-        }
-        Button("Duplicate Tab") { state.newTab(url: tab.url, after: tab.id) }
-        if !state.isPrivate {
-            Button("Move to New Window") { commands?.moveToNewWindow(tab.id) }.disabled(state.tabs.count < 2)
-        }
-        if AddressResolver.isWebURL(tab.url) {
-            Button("Open in Private Window") { commands?.openInPrivateWindow(tab.url) }
-        }
-        if !tab.pinned {
-            Menu("Move to Group") {
-                ForEach(state.orderedSpaceFolders.filter { $0.id != tab.folderID }) { folder in
-                    Button(folder.name) { state.moveToFolder(tab.id, folderID: folder.id) }
-                }
-                Button("New Group…") { commands?.newFolder(with: tab.id) }
-            }
-            if tab.folderID != nil {
-                Button("Remove from Group") { state.moveToFolder(tab.id, folderID: nil) }
-            }
-        }
-        if state.spaces.count > 1 {
-            Menu("Move to Space") {
-                ForEach(state.spaces.filter { $0.id != tab.spaceID }) { space in
-                    Button { withAnimation(.ikago) { state.moveTab(tab.id, toSpace: space.id) } } label: {
-                        Label(space.name, systemImage: space.symbol)
-                    }
-                }
-            }
-        }
-        Divider()
-        if !tab.isUnloaded {
-            Button("Unload Tab") { commands?.unloadTab(tab.id) }
-        }
-        Button(tab.pinned ? "Unload Pinned Tab — Keep Pin" : "Close Tab") { commands?.closeTab(tab.id) }
-    }
-}
-
-extension TabContextMenu {
-    /// With essentials in the sidebar a tab can be pinned two ways, a row in the list or a tile in the grid, so the menu
-    /// offers both and moves between them; otherwise there is one kind of pin. Split tabs pin as rows only.
-    @ViewBuilder var pinItems: some View {
-        let offersEssentials = state.presentsSidebarPinGrid && !state.usesTabsLayout && state.splitGroup(of: tab.id) == nil
-        if !offersEssentials {
-            Button(tab.pinned ? "Unpin Tab" : "Pin Tab") { withAnimation(.ikagoQuick) { state.togglePin(tab.id) } }
-        } else if !tab.pinned {
-            Button("Pin Tab") { withAnimation(.ikagoQuick) { state.togglePin(tab.id) } }
-            Button("Add to Essentials") { withAnimation(.ikagoQuick) { state.movePin(tab.id, intoGrid: true) } }
-        } else if tab.pinAsRow {
-            Button("Add to Essentials") { withAnimation(.ikagoQuick) { state.movePin(tab.id, intoGrid: true) } }
-            Button("Unpin Tab") { withAnimation(.ikagoQuick) { state.togglePin(tab.id) } }
-        } else {
-            Button("Move to Pinned Tabs") { withAnimation(.ikagoQuick) { state.movePin(tab.id, intoGrid: false) } }
-            Button("Remove from Essentials") { withAnimation(.ikagoQuick) { state.togglePin(tab.id) } }
-        }
-    }
-}
-
-/// The menu for several selected tabs (`TabClick`): everything acts on all of them.
-private struct SelectedTabsMenu: View {
-    let ids: [String]
-    let state: BrowserState
-    weak var commands: BrowserCommands?
-
-    var body: some View {
-        Button("Move \(ids.count) Tabs to New Window") { commands?.moveTabsToNewWindow(ids) }
-            .disabled(state.isPrivate || ids.count >= state.tabs.count)
-        Button("New Group with \(ids.count) Tabs…") { commands?.newFolder(withTabs: ids) }
-        Menu("Move \(ids.count) Tabs to Group") {
-            ForEach(state.orderedSpaceFolders) { folder in
-                Button(folder.name) { withAnimation(.ikago) { commands?.moveTabs(ids, toFolder: folder.id) } }
-            }
-            Button("Remove from Group") { withAnimation(.ikago) { commands?.moveTabs(ids, toFolder: nil) } }
-        }
-        if state.spaces.count > 1 {
-            Menu("Move \(ids.count) Tabs to Space") {
-                ForEach(state.spaces.filter { $0.id != state.activeSpaceID }) { space in
-                    Button { withAnimation(.ikago) { state.moveTabs(ids, toSpace: space.id) } } label: {
-                        Label(space.name, systemImage: space.symbol)
-                    }
-                }
-            }
-        }
-        Divider()
-        Button("Close \(ids.count) Tabs") { withAnimation(.ikago) { commands?.closeTabs(ids) } }
     }
 }

@@ -85,6 +85,36 @@ enum SidebarInteractionChecks {
         let tabY = SidebarTopTabs.height(state) - SidebarTopTabs.tabHeight / 2
         check(stride(from: 4, to: root.bounds.width - 4, by: 12).contains { !(hit($0, tabY) is WindowDragArea.DragView) },
               "the tabs themselves are not window drags")
+        // The line above New Tab: while the groups are hidden a click on it shows them; only the row under it opens a tab.
+        state.browserPreferences.sidebarTopTabs = false
+        state.sidebarVisible = true
+        let folder = state.createFolder(named: "Hidden", with: state.newTab(url: "about:blank#hidden-group", select: false)?.id)
+        state.setSpaceGroupsHidden(true)
+        try? await Task.sleep(for: .milliseconds(900))
+        if let list = SidebarOutlineController.shown(in: window)?.outlineView,
+           let divider = (0..<list.numberOfRows).first(where: { (list.item(atRow: $0) as? OutlineNode)?.row.kind == .divider }) {
+            let tabs = state.tabs.count
+            list.onClick?(divider, OutlineNewTabRow.lineBand / 2)
+            check(!state.hidesSpaceGroups && state.tabs.count == tabs, "a click on the hidden groups' line shows them and opens no tab")
+            state.setSpaceGroupsHidden(false)
+            browser.dismissCommandPalette()
+            list.onClick?(divider, OutlineNewTabRow.lineBand + 10)
+            check(browser.isEditingAddress || state.tabs.count == tabs + 1, "a click on the New Tab row under it opens a new tab")
+            browser.dismissCommandPalette()
+        } else {
+            check(false, "the sidebar lists the New Tab row")
+        }
+        state.deleteFolder(folder.id)
+        // The floating command bar covers the tabs; as Ikago Home's search field it doesn't, so the tab can be closed.
+        browser.showCommandBar()
+        check(browser.chrome.coversTabs, "the floating command bar covers the tabs")
+        browser.dismissCommandPalette()
+        let mode = state.newTabMode
+        state.newTabMode = .home
+        browser.newTab()
+        check(browser.chrome.showPalette && !browser.chrome.coversTabs, "a new Home tab's search field leaves the tabs' hover and ×")
+        browser.dismissCommandPalette()
+        state.newTabMode = mode
         print("IKTEST sidebarinteractionchecks \(failures == 0 ? "PASS" : "FAIL") failures=\(failures)")
     }
 }

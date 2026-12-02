@@ -7,7 +7,7 @@ extension BrowserState {
     /// a rail of icons or hidden (never the full sidebar).
     var usesTabsLayout: Bool { browserPreferences.sidebarTopTabs == true }
     /// The tab row and address bar are on screen (full screen gives the page the whole display).
-    var showsSidebarTopTabs: Bool { usesTabsLayout && !isImmersive }
+    var showsSidebarTopTabs: Bool { usesTabsLayout }
     /// The address bar under the tab row, part of the page's card: fixed.
     var tabsToolbarHeight: CGFloat { 34 }
     /// The address field and control groups inside it.
@@ -58,7 +58,7 @@ extension BrowserState {
         otherChromeLayout = leaving
     }
 
-    var showsPageAddressBar: Bool { !usesTabsLayout && !isImmersive && webApp == nil && browserPreferences.addressAbovePage == true }
+    var showsPageAddressBar: Bool { !usesTabsLayout && webApp == nil && browserPreferences.addressAbovePage == true }
     /// A bar is the top of the page's card (Top Tabs' address bar, or the Sidebar layout's above the page): the page's
     /// top corners are square under it.
     var pageHasTopBar: Bool { showsSidebarTopTabs || showsPageAddressBar }
@@ -89,10 +89,13 @@ extension BrowserState {
     /// The sidebar is the icon rail when it shows (Icons, or Top Tabs): its form, whether it is on screen or not.
     var sidebarIsRail: Bool { browserPreferences.sidebarCompact == true || usesTabsLayout }
     var showsSidebarRail: Bool { sidebarVisible && sidebarIsRail }
+    /// The full sidebar is docked, so its footer holds the agent and update cards; otherwise they float at the window's top
+    /// right (the icon rail, a hidden sidebar and Top Tabs have no room for them).
+    var showsSidebarFooter: Bool { webApp == nil && sidebarVisible && !sidebarIsRail }
     /// The rail's width: room for the traffic lights side by side, and a 36 pt tile.
     static let sidebarRailWidth: CGFloat = 64
 
-    var pageCornerRadius: CGFloat { frameInset == 0 || isImmersive ? 0 : Radius.card }
+    var pageCornerRadius: CGFloat { frameInset == 0 || isFullScreen ? 0 : Radius.card }
 }
 
 extension BrowserState {

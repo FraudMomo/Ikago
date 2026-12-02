@@ -7,6 +7,11 @@ struct SidebarView: View {
     let chrome: ChromeModel
     let palette: CommandPaletteModel
     weak var commands: BrowserCommands?
+    /// The bottom row's controls being dragged to a new place, and where each is (`chromeItemReorder`).
+    @State private var itemDrag: ChromeItemDrag?
+    @State private var itemWidths: ChromeItemWidths = [:]
+    /// Where the reorderable row starts on screen.
+    @State private var rowStart: CGFloat = 0
 
     var body: some View {
         let colors = state.palette
@@ -40,12 +45,12 @@ struct SidebarView: View {
             }
 
             if state.showsBookmarksBar && !state.showsSidebarTopTabs { SidebarBookmarksDrawer(state: state, chrome: chrome, commands: commands) }
-            SidebarMediaPlayer(state: state, commands: commands)
+            SidebarFooter(state: state, chrome: chrome, colors: colors, commands: commands)
             // The bottom row, centred, as placed in Settings ▸ Layout ▸ Buttons.
             let bottom = state.visibleChromeItems(state.chromeLayout.sidebarBottom)
                 + (state.addsTabGroupsButton(in: .sidebarBottom) ? [.tabGroups] : [])
             if !bottom.isEmpty {
-                controls(bottom, colors, height: 36, dots: true)
+                controls(bottom, colors, height: 36, dots: true, reorder: .sidebarBottom)
                     .frame(maxWidth: .infinity).frame(height: 36)
             }
         }
@@ -120,24 +125,37 @@ struct SidebarView: View {
         return (items.filter { $0.anchorsPopover || kept.contains($0) }, items.filter { !$0.anchorsPopover && !kept.contains($0) })
     }
 
-    /// Room the traffic lights take at the start of the sidebar's top row.
+    /// Room the traffic lights take at the start of the sidebar's top row. None in full screen, where they are in the
+    /// titlebar macOS slides down from the top: the controls beside them move to the row's start.
     static func lightsReserve(state: BrowserState) -> CGFloat {
-        max(0, 79 + 8 - CGFloat(state.frameInset) - 10)
+        state.isFullScreen ? 0 : max(0, 79 + 8 - CGFloat(state.frameInset) - 10)
     }
 
+    /// A group of controls. With `reorder`, each control but the Space dots (which reorder the Spaces themselves) can be
+    /// dragged to a new place in the row, saved to that zone of the layout.
     @ViewBuilder private func controls(_ items: [ChromeItem], _ colors: Palette, height: CGFloat = 34, dots: Bool = false,
-                                       size: CGFloat = 28, more: [ChromeItem] = []) -> some View {
+                                       size: CGFloat = 28, more: [ChromeItem] = [], reorder: ChromeZone? = nil) -> some View {
         if !items.isEmpty || !more.isEmpty {
+            let spacing: CGFloat = dots ? 4 : 2
             GlassControlGroup(colors: colors, height: height) {
-                HStack(spacing: dots ? 4 : 2) {
+                HStack(spacing: spacing) {
                     ForEach(items) { item in
-                        ChromeItemView(item: item, state: state, colors: colors, commands: commands, size: size, spacesAsDots: dots)
+                        let view = ChromeItemView(item: item, state: state, colors: colors, commands: commands, size: size, spacesAsDots: dots)
                             .transition(.opacity.combined(with: .scale(scale: 0.8)))
+                        if let reorder {
+                            view.chromeItemReorder(item, items: items, zone: reorder, spacing: spacing, rowStart: rowStart, fixed: dots && item == .spaces,
+                                                   widths: $itemWidths, drag: $itemDrag, state: state)
+                        } else {
+                            view
+                        }
                     }
                     if !more.isEmpty {
                         ChromeOverflowMenu(items: more, state: state, colors: colors, commands: commands, size: size)
                     }
                 }
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: { if reorder != nil { rowStart = $0 } }
+                .environment(\.spaceDotsFolded, dots && itemDrag != nil)
+                .animation(.ikagoQuick, value: itemDrag != nil)
             }
         }
     }

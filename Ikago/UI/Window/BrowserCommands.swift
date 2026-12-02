@@ -26,6 +26,8 @@ protocol BrowserCommands: AnyObject {
     func unloadGroup(_ id: String)
     /// Hides a group: saved, its pages asleep, out of the tab row until shown again.
     func hideGroup(_ id: String)
+    /// Brings back the agent card the person closed (the sidebar's footer card, or the chip at the top right).
+    func showAgentStatus()
     /// Deletes a group with the groups inside it and closes their tabs, after asking when it holds more than one tab.
     func deleteGroup(_ id: String)
     func toggleMute(_ id: String)
@@ -72,8 +74,11 @@ protocol BrowserCommands: AnyObject {
     /// The tab extension actions apply to (the active one).
     var activeExtensionTab: TabController? { get }
     func newSpace()
-    func renameSpace(_ id: UUID)
+    /// Shows the Edit Space sheet.
+    func editSpace(_ id: UUID)
     func deleteSpace(_ id: UUID)
+    /// Shows Manage Spaces: every Space, to reorder, edit or delete.
+    func manageSpaces()
     func setSpaceShared(_ id: UUID, shared: Bool)
     func newFolder(with tabID: String?)
     func customizeFolder(_ id: String)

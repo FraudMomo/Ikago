@@ -16,6 +16,27 @@ final class OutlineScrollView: NSScrollView {
         set { super.scrollerStyle = .overlay }
     }
 
+    /// AppKit puts a scroll pocket under a floating group row (the essentials' row): a blur edged with a hard line, which
+    /// drew a line under the grid. Rows passing under the essentials are hidden instead (`maskUnderEssentials`), so the
+    /// pocket isn't wanted. AppKit has no switch for it: what it adds beside the clip view and the scrollers is hidden,
+    /// except the container that holds the floating row itself, which covers the whole list.
+    override func didAddSubview(_ subview: NSView) {
+        super.didAddSubview(subview)
+        hideScrollPocket()
+    }
+
+    override func layout() {
+        super.layout()
+        hideScrollPocket()
+    }
+
+    private func hideScrollPocket() {
+        for view in subviews where view !== contentView && view !== verticalScroller && view !== horizontalScroller {
+            let pocket = view.frame.size != bounds.size && !view.subviews.contains { $0 is NSTableRowView }
+            if view.isHidden != pocket { view.isHidden = pocket }
+        }
+    }
+
     private var outline: NSOutlineView? { documentView as? NSOutlineView }
     /// The essentials' row as it shows now (outline coordinates): only drops there are the outline's. Elsewhere (the
     /// margins beside the rows) the scroll view takes nothing, as before.
@@ -69,8 +90,8 @@ final class OutlineClipView: NSClipView {
 
 /// The outline itself: rows never take the keyboard's focus ring, and a drag starts from a row's body.
 final class SidebarOutlineTable: NSOutlineView {
-    /// A press that ended as a click (not a drag) on this row.
-    var onClick: ((Int) -> Void)?
+    /// A press that ended as a click (not a drag) on a row: the row, and how far down it the click was.
+    var onClick: ((_ row: Int, _ y: CGFloat) -> Void)?
     var dragStarted = false
     /// A drag moved over the list: where it lands now (`SidebarOutlineController.updateDrop`).
     var onDragMoved: ((any NSDraggingInfo) -> NSDragOperation)?
@@ -95,11 +116,12 @@ final class SidebarOutlineTable: NSOutlineView {
 
     override func mouseDown(with event: NSEvent) {
         dragStarted = false
-        let row = self.row(at: convert(event.locationInWindow, from: nil))
+        let point = convert(event.locationInWindow, from: nil)
+        let row = self.row(at: point)
         super.mouseDown(with: event)
         guard !dragStarted, row >= 0, let up = NSApp.currentEvent, up.type == .leftMouseUp,
               self.row(at: convert(up.locationInWindow, from: nil)) == row else { return }
-        onClick?(row)
+        onClick?(row, point.y - rect(ofRow: row).minY)
     }
 
     /// A drop AppKit refused although the list allows it: AppKit's own check reads its last `validateDrop`, which it
@@ -187,6 +209,9 @@ final class OutlineRowView: NSTableRowView {
     }
 
     override func drawSelection(in dirtyRect: NSRect) {}
+    /// AppKit draws a line under a group-style row (the essentials' row, which floats): the gap under the grid holds the
+    /// groups' bar instead, so no line.
+    override func drawSeparator(in dirtyRect: NSRect) {}
 }
 
 /// A reusable cell hosting a row's SwiftUI view. It lets the outline have clicks and drags on the row's body, and the
@@ -255,6 +280,7 @@ struct OutlineTabRow: View {
         if let tab = state.tab(id) {
             TabRowView(tab: tab, isActive: tab.id == state.activeTabID, isInSplit: false, colors: colors, commands: commands)
                 .tabSelectionTint(chrome.selectedTabIDs.contains(tab.id), colors: colors)
+                .tabNumber(tab.id, state: state, chrome: chrome, colors: colors, padding: EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 8))
                 .contextMenu { TabContextMenu(tab: tab, state: state, commands: commands) }
                 .onMiddleClick { withAnimation(.ikago) { commands?.closeTab(tab.id) } }
                 .travellingWithDrag(tab.id, chrome: chrome)
@@ -296,15 +322,21 @@ struct OutlineGroupHeader: View {
             let pill = state.groupLabelStyle == .colorPill && !nested
             let containsActive = members.contains { $0.id == state.activeTabID }
             let sleeping = TabItem.allAsleep(members, activeID: state.activeTabID)
-            let tint = folder.tagValue?.color ?? colors.tertiary
+            let tint = folder.color ?? colors.tertiary
+            let agents = folder.role == .agents
             HStack(spacing: 9) {
-                FolderIcon(folder: folder, colors: colors, size: 13).frame(width: 16, height: 16)
-                    .recordLayout("folder-icon-symbol-\(folder.id)")
+                if agents {
+                    AgentsGroupGlyph(members: members, colors: colors).recordLayout("folder-icon-symbol-\(folder.id)")
+                } else {
+                    FolderIcon(folder: folder, colors: colors, size: 13).frame(width: 16, height: 16)
+                        .recordLayout("folder-icon-symbol-\(folder.id)")
+                }
                 HStack(spacing: 5) {
                     Text(folder.name).lineLimit(1).font(.system(size: 13, weight: .semibold)).foregroundStyle(colors.text)
                     if !pill { chevron(open: folder.isOpen).padding(.top, 1) }
                 }
                 Spacer(minLength: 4)
+                if agents { AgentsGroupAccessory(members: members, open: folder.isOpen, colors: colors) }
                 if pill { chevron(open: folder.isOpen).frame(width: 12) }
             }
             .padding(.horizontal, 10)
@@ -343,28 +375,83 @@ struct OutlineGroupHeader: View {
     }
 }
 
-/// The line between the block and the tabs, and New Tab under it.
+/// The line between the block and the tabs, and New Tab under it: a row with a faint fill at rest, so it reads as a
+/// button. It is a row like the tabs (their height, the list's 2 pt under it), with 8 pt either side of the line.
+/// While the Space's groups are hidden, the line says so in its middle ("3 groups hidden") for a moment after hiding,
+/// then while the pointer is over it; a click there shows the groups.
 struct OutlineNewTabRow: View {
+    let state: BrowserState
     let colors: Palette
     let action: () -> Void
     @State private var hovering = false
+    @State private var lineHovering = false
+    /// The groups were hidden a moment ago: the line says so before the note fades.
+    @State private var justHidden = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// 8 pt either side of the line, then the row at a tab row's height.
+    static let height: CGFloat = 8 + 1 + 8 + 34
+    /// The line's band at the top: a click there shows hidden groups; only the row under it opens a new tab.
+    static let lineBand: CGFloat = 8 + 1 + 8
 
     var body: some View {
         VStack(spacing: 0) {
-            Rectangle().fill(colors.separator).frame(height: 1).padding(.horizontal, 10).padding(.vertical, 6)
+            line.frame(height: Self.lineBand).padding(.horizontal, 10)
             HStack(spacing: 8) {
                 Image(systemName: "plus").font(.system(size: 12, weight: .semibold)).frame(width: 16)
                 Text("New Tab")
                 Spacer()
             }
             .font(.system(size: 13))
-            .foregroundStyle(colors.secondary)
+            .foregroundStyle(hovering ? colors.text : colors.secondary)
             .padding(.horizontal, 10)
-            .frame(height: 32)
-            .background(RoundedRectangle(cornerRadius: Radius.row, style: .continuous).fill(hovering ? colors.hover : .clear))
+            .frame(height: 34)
+            .background {
+                let shape = RoundedRectangle(cornerRadius: Radius.row, style: .continuous)
+                // Fainter than a hovered tab at rest, so it reads as a button and not as a tab.
+                shape.fill(colors.hover.opacity(hovering ? 1 : 0.45))
+            }
             .sidebarHover($hovering)
             .animation(.ikagoQuick, value: hovering)
             .help("New Tab (⌘T)")
+        }
+    }
+
+    private var hiddenGroups: Int { state.hidesSpaceGroups ? state.listedFolders.count : 0 }
+
+    @ViewBuilder private var line: some View {
+        let count = hiddenGroups
+        let rule = Rectangle().fill(colors.separator).frame(height: 1)
+        if count == 0 {
+            rule
+        } else {
+            let label = count == 1 ? "1 group hidden" : "\(count) groups hidden"
+            let shown = lineHovering || justHidden
+            // The list takes the click (`SidebarOutlineController.clicked`): views in its rows see no presses.
+            HStack(spacing: shown ? 8 : 0) {
+                rule
+                if shown {
+                    Text(label).font(.system(size: 10.5, weight: .semibold)).fixedSize()
+                        .foregroundStyle(lineHovering ? colors.secondary : colors.tertiary)
+                        .transition(.opacity)
+                }
+                rule
+            }
+            .frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .sidebarHover($lineHovering)
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { withAnimation(reduceMotion ? nil : .ikago) { state.setSpaceGroupsHidden(false) } }
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: shown)
+            .help("Show Groups")
+            .accessibilityLabel(label)
+            .accessibilityHint("Shows the groups")
+            .task(id: count) {
+                justHidden = true
+                try? await Task.sleep(for: .seconds(1.2))
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.4)) { justHidden = false }
+            }
         }
     }
 }

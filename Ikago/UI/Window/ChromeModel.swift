@@ -9,7 +9,11 @@ final class ChromeModel {
     var textPrompt: IntegratedTextPrompt?
     var editFolderID: String?
     var showNewSpace = false
+    /// The Space whose sheet (`SpaceSheet`, Edit Space) is open.
+    var editSpaceID: UUID?
     var spaceSubmitRequest = 0
+    /// Manage Spaces (`ManageSpacesCard`). It steps aside while a Space's own sheet is open over it, and comes back after.
+    var showManageSpaces = false
     var showNotes = false
     /// Clear Browsing Data (`ClearDataSheet`), over the window.
     var showClearData = false
@@ -35,6 +39,15 @@ final class ChromeModel {
     var peekExpanding = false
     var peekTarget = CGRect.zero
     var showPageAssistant = false
+    /// The sidebar's footer cards opened in place: the agents and their tabs, the update's notes. One at a time.
+    var showsAgentList = false { didSet { if showsAgentList { showsUpdateDetails = false } } }
+    var showsUpdateDetails = false { didSet { if showsUpdateDetails { showsAgentList = false } } }
+    /// The agent card was closed with these agents and approvals: it stays away until something new comes.
+    var dismissedAgents: Set<String>?
+    /// What's New in Ikago (`WhatsNewSheet`), over the window.
+    var showWhatsNew = false
+    /// ⌘ is held: tabs show the number ⌘1–⌘9 chooses them by (`TabNumbers`).
+    var showsTabNumbers = false
     /// Saved logins under the focused sign-in field (`PasswordSuggestionsPresenter`).
     var passwordSuggestions: PasswordSuggestions?
     /// Saved addresses or cards under a form field (`AutofillSuggestionsView`), and the offer to save one.
@@ -47,6 +60,8 @@ final class ChromeModel {
     /// Extensions asking to read the page's website, on the first visit (`ExtensionAccessCard`).
     var extensionAccessOffer: ExtensionAccessOffer?
     var showPalette = false
+    /// The command bar is Ikago Home's search field (`HomePage`), not floating over the window.
+    var paletteInHome = false
     var showFind = false
     var showDownloads = false
     /// Tabs from the person's other devices (`DevicesDropdown`).
@@ -54,9 +69,10 @@ final class ChromeModel {
     /// Native popovers (an extension's popup) open over this window; counted by `BrowserWindowController`.
     var nativePopovers = 0
 
-    /// Something floats over the sidebar and the tab row: tabs underneath draw no hover and show no card.
+    /// Something floats over the sidebar and the tab row: tabs underneath draw no hover and show no card. The command bar
+    /// does, except as Ikago Home's own search field, which covers nothing: the Home tab can still be closed from its ×.
     var coversTabs: Bool {
-        showSiteInfo || showDevices || showDownloads || showClearData || showSavePage || showNewSpace || showNotes || showPalette
+        showSiteInfo || showDevices || showDownloads || showClearData || showSavePage || showWhatsNew || showNewSpace || editSpaceID != nil || showManageSpaces || showNotes || (showPalette && !paletteInHome)
             || textPrompt != nil || editFolderID != nil || passwordSuggestions != nil || autofillSuggestions != nil || previewTabID != nil || nativePopovers > 0
     }
     /// A live two-finger swipe between Spaces in the sidebar (`SidebarSpaceSwipe`).

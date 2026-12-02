@@ -133,6 +133,8 @@ struct SidebarTopTabs: View {
             FaviconView(tab: tab, size: 15).opacity(tab.isUnloaded && !active ? 0.6 : 1)
         }
         .tabSelectionTint(chrome.selectedTabIDs.contains(tab.id), colors: colors)
+        .tabNumber(tab.id, state: state, chrome: chrome, colors: colors, alignment: .topTrailing,
+                   padding: EdgeInsets(top: 2, leading: 0, bottom: 0, trailing: 2))
         .onTapGesture { TabClick.handle(tab, state: state, chrome: chrome, commands: commands) { state.select(tab.id) } }
         .help(tab.displayTitle)
         .tabPeek(tab, commands: commands)
@@ -173,6 +175,7 @@ struct SidebarTopTabs: View {
                 }
             }
             .tabSelectionTint(chrome.selectedTabIDs.contains(tab.id), colors: colors)
+            .tabNumber(tab.id, state: state, chrome: chrome, colors: colors, padding: EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 10))
             .onTapGesture {
                 TabClick.handle(tab, state: state, chrome: chrome, commands: commands) { state.select(tab.id) }
             }
@@ -193,6 +196,7 @@ struct SidebarTopTabs: View {
                                         .transition(.opacity)
                                 }
                             }
+                            .tabNumber(tab.id, state: state, chrome: chrome, colors: colors, padding: EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 4))
                             .onTapGesture { state.select(tab.id) }
                             .tabInteractions(tab, state: state, chrome: chrome, commands: commands)
                     }

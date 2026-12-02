@@ -43,9 +43,12 @@ extension BrowserState {
         scheduleSave()
     }
 
-    func setFolderTag(_ id: String, to tag: FolderTag?) {
+    func setFolderTag(_ id: String, to tag: FolderTag?) { setFolderColor(id, to: tag?.rawValue) }
+
+    /// A group's color as `TabFolder.tag` keeps it: a preset's name, "#RRGGBB", or nil for none.
+    func setFolderColor(_ id: String, to tag: String?) {
         guard let index = folders.firstIndex(where: { $0.id == id }) else { return }
-        folders[index].tag = tag?.rawValue
+        folders[index].tag = tag
         scheduleSave()
     }
 
@@ -62,12 +65,40 @@ extension BrowserState {
         scheduleSave()
     }
 
+    /// Whether any shown group of this Space is open (the sidebar's Fold All Groups then folds them).
+    var anySpaceGroupOpen: Bool { spaceFolders.contains { $0.isOpen && $0.isClosed != true } }
+
+    /// Folds every shown group of this Space, or opens them all.
+    func setSpaceGroupsOpen(_ open: Bool) {
+        guard !isFrozen else { return }
+        for index in folders.indices where folders[index].spaceID == activeSpaceID && folders[index].isClosed != true {
+            folders[index].isOpen = open
+        }
+        scheduleSave()
+    }
+
     /// Deletes the folder; its tabs and the groups inside it move up to its parent (loose tabs at the top level).
     func deleteFolder(_ id: String) {
         let parent = folders.first { $0.id == id }?.parentID
         for tab in tabs where tab.folderID == id { tab.folderID = parent }
         for index in folders.indices where folders[index].parentID == id { folders[index].parentID = parent }
         folders.removeAll { $0.id == id }
+        scheduleSave()
+    }
+
+    /// The sidebar hides the active Space's groups (`SpaceProfile.hidesGroups`): they leave its list, with their tabs, and
+    /// their pages keep running. Pins stay.
+    var hidesSpaceGroups: Bool { activeSpace.hidesGroups == true }
+
+    /// Hides the active Space's groups in the sidebar, or shows them again. A tab chosen inside a group shows them again
+    /// (`select`), so hiding moves off one.
+    func setSpaceGroupsHidden(_ hidden: Bool) {
+        guard !isFrozen, let index = spaces.firstIndex(where: { $0.id == activeSpaceID }) else { return }
+        spaces[index].hidesGroups = hidden ? true : nil
+        if hidden, let active = activeTab, active.folderID != nil, !active.pinned,
+           let next = sidebarOrder.first(where: { $0.folderID == nil || $0.pinned }) {
+            select(next.id)
+        }
         scheduleSave()
     }
 
@@ -147,7 +178,8 @@ extension BrowserState {
     /// a tab there, so closing it keeps it, unloaded.
     func isInPinnedFolder(_ tab: TabItem) -> Bool {
         guard !usesTabsLayout, let root = folderAncestorIndices(from: tab.folderID).last else { return false }
-        return folders[root].parentID == nil && folders[root].afterTabID == nil
+        // The Agents group sits there too, but its tabs are the agents' to open and close: closing one closes it.
+        return folders[root].parentID == nil && folders[root].afterTabID == nil && folders[root].role != .agents
     }
 
     /// Removes a group and the groups inside it, leaving their tabs to the caller to close (`deleteGroup`).
@@ -310,6 +342,8 @@ extension BrowserState {
             }
         }
         removeFromSplits(ids)
+        // Closing a group takes its tabs back from the agents driving them.
+        for member in members where AgentActivity.shared.drives(member.id) { AgentActivity.shared.stop(member.id) }
         for member in members { member.isHibernating = true }
         folders[index].isClosed = true
         scheduleSave()
@@ -335,6 +369,9 @@ extension BrowserState {
     /// Selecting a tab of a closed group (from history, the omnibox or the sidebar) reopens the group, and any hidden
     /// group around it.
     func reopenFolderIfClosed(containing tabID: String) {
+        if hidesSpaceGroups, let tab = tab(tabID), tab.folderID != nil, !tab.pinned, tab.spaceID == activeSpaceID {
+            setSpaceGroupsHidden(false)
+        }
         for index in folderAncestorIndices(from: tab(tabID)?.folderID) where folders[index].isClosed == true {
             reopenFolder(folders[index].id, selecting: false, expanding: true)
         }

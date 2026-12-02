@@ -31,6 +31,25 @@ enum NestedGroupChecks {
               "deleting a middle group moves its groups and tabs up")
         state.moveFolder(inner.id, into: nil)
         check(state.childFolders(of: nil).contains { $0.id == inner.id }, "moving out returns a group to the top level")
+        // Hide Groups: the groups leave the sidebar's list and ⌃Tab with their tabs, pages untouched; choosing one shows them.
+        let loose = state.newTab(url: "about:blank#loose-hide", select: false)!
+        state.select(c.id)
+        state.setSpaceGroupsHidden(true)
+        check(state.hidesSpaceGroups && !state.sidebarOutline.rows.contains { $0.groupID != nil }
+              && !state.navigationOrder.contains { $0.id == c.id } && state.navigationOrder.contains { $0.id == loose.id },
+              "Hide Groups leaves the groups and their tabs out of the list")
+        check(state.activeTabID != c.id && !c.isHibernating, "hiding moves off a grouped tab and keeps its page")
+        state.select(c.id)
+        check(!state.hidesSpaceGroups && state.sidebarOutline.rows.contains { $0.groupID == outer.id },
+              "choosing a tab inside a hidden group shows the groups again")
+        // ⌘1–⌘9 number only the tabs in sight: a folded group's tabs take none, the loose tab after it does.
+        state.setSpaceGroupsOpen(false)
+        let numbered = state.numberedTabs.map(\.id)
+        check(!numbered.contains(c.id) && numbered.contains(loose.id) && state.tabNumber(of: c.id) == nil,
+              "a folded group's tabs take no ⌘ number")
+        state.setSpaceGroupsOpen(true)
+        check(state.numberedTabs.contains { $0.id == c.id }, "an open group's tabs are numbered")
+        state.closeTab(loose.id)
         // Delete Group closes the tabs of the group and the groups inside it (one tab: no question); Ungroup kept them.
         let doomed = state.createFolder(named: "Doomed"), doomedInner = state.createFolder(named: "Doomed inner", parentID: doomed.id)
         let doomedTab = state.newTab(url: "about:blank#doomed", select: false, folderID: doomedInner.id)!

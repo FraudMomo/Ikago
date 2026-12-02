@@ -35,7 +35,7 @@ struct SplitTabButton: View {
             Image(systemName: symbol).font(.system(size: filled ? 12 : 8.5, weight: filled ? .semibold : .bold))
                 .foregroundStyle(filled ? colors.text : colors.secondary)
                 .frame(width: filled ? 28 : 18, height: filled ? 28 : 18)
-                .background { if filled { Circle().fill(colors.panel).overlay(Circle().strokeBorder(colors.separator, lineWidth: 0.5)) } }
+                .background { if filled { Circle().fill(colors.panel) } }
                 .contentShape(Circle())
         }
         .buttonStyle(CircleHoverButtonStyle(colors: colors))

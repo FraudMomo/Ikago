@@ -112,7 +112,7 @@ struct ChromeOverflowMenu: View {
     }
 }
 
-/// The active Space; click to switch Spaces or add one.
+/// The active Space; click to switch Spaces, add one, edit this one or open Manage Spaces (where they are reordered).
 struct SpaceMenu: View {
     let state: BrowserState
     let colors: Palette
@@ -122,14 +122,15 @@ struct SpaceMenu: View {
         Menu {
             ForEach(state.spaces) { space in
                 Button { withAnimation(.ikago) { state.switchSpace(space.id) } } label: {
-                    Label(space.name, systemImage: space.symbol)
+                    SpaceMenuLabel(space: space)
                 }
             }
             Divider()
-            Button("New Space…") { commands?.newSpace() }
+            MenuButton("New Space…", MenuSymbol.newSpace) { commands?.newSpace() }
+            MenuButton("Edit “\(state.activeSpace.name)”…", MenuSymbol.rename) { commands?.editSpace(state.activeSpaceID) }
+            MenuButton("Manage Spaces…", MenuSymbol.manageSpaces) { commands?.manageSpaces() }
         } label: {
-            Image(systemName: state.activeSpace.symbol)
-                .font(.system(size: 12, weight: .medium))
+            SpaceIcon(icon: state.activeSpace.symbol, size: 12, weight: .medium)
                 .foregroundStyle(colors.glass ? colors.text.opacity(0.85) : colors.secondary)
                 .frame(width: 26, height: 26)
                 .contentShape(Circle()).glassControl(Circle(), colors)

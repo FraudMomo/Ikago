@@ -198,8 +198,10 @@ extension BrowserState {
         var rows = tabRows(rowPins.filter(\.pinAboveGrid))
         rows.append(SidebarOutline.Row(kind: .essentials))
         rows += tabRows(anchors[""] ?? [])
+        // Hide Groups leaves the groups out, with their tabs; the pins placed after them keep their places.
+        let groups = !hidesSpaceGroups
         for folder in blockFolders {
-            if let row = groupRow(folder) { rows.append(row) }
+            if groups, let row = groupRow(folder) { rows.append(row) }
             // Pins placed after this group follow it.
             rows += tabRows(anchors[folder.id] ?? [])
         }
@@ -207,7 +209,7 @@ extension BrowserState {
         for entry in looseEntries {
             switch entry {
             case .tab(let tab): rows += tabRows([tab])
-            case .folder(let folder): if let row = groupRow(folder) { rows.append(row) }
+            case .folder(let folder): if groups, let row = groupRow(folder) { rows.append(row) }
             }
         }
         return SidebarOutline(rows: rows)

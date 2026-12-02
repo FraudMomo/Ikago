@@ -19,8 +19,9 @@ extension BrowserState {
                 guard tabs.count < Session.maxTabs else { limited += 1; continue }
                 if !folders.contains(where: { $0.id == id && $0.spaceID == spaceID }) {
                     guard folders.count < 500 else { limited += 1; continue }
+                    // Imported groups arrive folded, however the other browser showed them, so a big import stays tidy.
                     let tag = item.groupColor.flatMap(FolderTag.init(rawValue:))?.rawValue
-                    folders.append(TabFolder(id: id, name: String(name.prefix(64)), spaceID: spaceID, isOpen: !item.groupCollapsed, tag: tag))
+                    folders.append(TabFolder(id: id, name: String(name.prefix(64)), spaceID: spaceID, isOpen: false, tag: tag))
                     addedGroups += 1
                 }
                 folderID = id
