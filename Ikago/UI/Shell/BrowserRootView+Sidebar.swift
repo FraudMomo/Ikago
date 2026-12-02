@@ -76,6 +76,7 @@ extension BrowserRootView {
     /// Room at the tab row's start for the traffic lights, which end 79 pt into the window. The same tabs position
     /// with the rail shown or hidden, so the row doesn't shift when the rail comes and goes.
     private var tabRowLeadingReserve: CGFloat {
+        guard !state.isFullScreen else { return 0 }  // the lights are in macOS's titlebar then
         let column = docksSidebar ? inset + BrowserState.sidebarRailWidth + CGFloat(state.sidebarGap) : inset
         return max(0, 87 - column)
     }
@@ -99,7 +100,6 @@ extension BrowserRootView {
             }
         }
         .frame(width: sidebarShownWidth, alignment: .leading)
-        .padding(.top, state.isImmersive ? state.immersiveChromeTop : 0)
         // Top Tabs: the rail starts under the tab row, level with the address bar.
         .padding(.top, state.showsSidebarTopTabs ? SidebarTopTabs.height(state) - inset : 0)
         .clipped()

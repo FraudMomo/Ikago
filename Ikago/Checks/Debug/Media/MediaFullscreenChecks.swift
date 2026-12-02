@@ -21,7 +21,7 @@ enum MediaFullscreenChecks {
                 window.toggleFullScreen(nil)
                 await settle()
                 background.layoutSubtreeIfNeeded()
-                check(background.shell?.frame.height == background.bounds.height - background.shellTopInset,
+                check(background.shell?.frame.height == background.bounds.height,
                       "fullscreen shell fits \(layout) cycle \(cycle)")
                 window.toggleFullScreen(nil)
                 await settle()

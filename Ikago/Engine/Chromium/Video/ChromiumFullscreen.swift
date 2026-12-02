@@ -29,25 +29,19 @@ final class ChromiumFullscreen {
         saved = (superview, page.frame, page.autoresizingMask, page.topInset, above)
         page.removeFromSuperview()
         page.topInset = 0
-        // Below the camera housing in Ikago's full screen, like the bars.
-        let band = (window as? BrowserWindow)?.fullScreenTopBand ?? 0
-        page.frame = NSRect(x: 0, y: 0, width: content.bounds.width, height: content.bounds.height - band)
+        page.frame = content.bounds
         page.autoresizingMask = [.width, .height]
         content.addSubview(page, positioned: .above, relativeTo: nil)
         window.makeFirstResponder(page)
         tookWindowFullScreen = !window.isInFullScreen
         if tookWindowFullScreen {
             window.toggleFullScreen(nil)
-            // The window's frame and band changed: fill it below the band.
-            let band = (window as? BrowserWindow)?.fullScreenTopBand ?? 0
-            page.frame = NSRect(x: 0, y: 0, width: content.bounds.width, height: content.bounds.height - band)
         }
         resizeObserver = NotificationCenter.default.addObserver(forName: NSWindow.didResizeNotification, object: window, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.fitFullscreenPage() }
         }
         fitFullscreenPage()
-        let exitName = window is BrowserWindow ? BrowserWindow.willExitIkagoFullScreen : NSWindow.willExitFullScreenNotification
-        observer = NotificationCenter.default.addObserver(forName: exitName, object: window, queue: .main) { [weak self] _ in
+        observer = NotificationCenter.default.addObserver(forName: NSWindow.willExitFullScreenNotification, object: window, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, self.isActive else { return }
                 self.tookWindowFullScreen = false  // already leaving
@@ -58,9 +52,8 @@ final class ChromiumFullscreen {
 
     private func fitFullscreenPage() {
         guard isActive, let page, let window = page.window, let content = window.contentView else { return }
-        let band = (window as? BrowserWindow)?.fullScreenTopBand ?? 0
         page.topInset = 0
-        page.frame = NSRect(x: 0, y: 0, width: content.bounds.width, height: max(0, content.bounds.height - band))
+        page.frame = content.bounds
         page.needsLayout = true
         page.layoutSubtreeIfNeeded()
     }

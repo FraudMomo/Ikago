@@ -14,6 +14,17 @@ enum FeatureBatchChecks {
             print("IKTEST featurebatch \(value ? "PASS" : "FAIL") \(label)")
         }
         func settle() async { try? await Task.sleep(for: .milliseconds(450)) }
+        /// macOS's full screen enters and leaves over about a second: wait for it to finish, then settle.
+        func toggleFullScreen() async {
+            let entering = !window.isInFullScreen
+            let name = entering ? NSWindow.didEnterFullScreenNotification : NSWindow.didExitFullScreenNotification
+            nonisolated(unsafe) var done = false
+            let token = NotificationCenter.default.addObserver(forName: name, object: window, queue: nil) { _ in done = true }
+            defer { NotificationCenter.default.removeObserver(token) }
+            window.toggleFullScreen(nil)
+            for _ in 0..<30 where !done { try? await Task.sleep(for: .milliseconds(100)) }
+            await settle()
+        }
         defer {
             if window.isInFullScreen { window.toggleFullScreen(nil) }
             state.apply(saved)
@@ -58,12 +69,12 @@ enum FeatureBatchChecks {
         for topTabs in [false, true] {
             state.browserPreferences.sidebarTopTabs = topTabs ? true : nil
             for _ in 0..<2 {
-                window.toggleFullScreen(nil); await settle()
+                await toggleFullScreen()
                 if let background = window.contentView as? WindowBackgroundView {
                     background.layoutSubtreeIfNeeded()
-                    check(background.shell?.frame.height == background.bounds.height - background.shellTopInset, "fullscreen shell fits display")
+                    check(background.shell?.frame.height == background.bounds.height, "fullscreen shell fits display")
                 }
-                window.toggleFullScreen(nil); await settle()
+                await toggleFullScreen()
                 if let background = window.contentView as? WindowBackgroundView {
                     background.layoutSubtreeIfNeeded()
                     check(background.shell?.frame == background.bounds, "fullscreen exit has no residual padding")

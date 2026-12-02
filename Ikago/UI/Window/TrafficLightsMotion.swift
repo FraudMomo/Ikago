@@ -13,7 +13,7 @@ enum SidebarSlide {
 
 /// How the traffic lights follow the sidebar's panel when it docks, hides or peeks in: they slide with it and fade,
 /// instead of jumping to their new place and fading there. Neither the system's buttons (`standardWindowButton`) nor
-/// Ikago's own (`FullScreenWindowControls`) are moved frame by frame: they take their final place at once, and a spring
+/// Ikago's own (`RailWindowControls`) are moved frame by frame: they take their final place at once, and a spring
 /// on the layer carries what is drawn from the old place to it. The spring is SwiftUI's own (`Animation.spring` with no
 /// bounce is a critically damped spring of period `duration`), so it runs in step with the panel's slide.
 @MainActor
@@ -26,29 +26,37 @@ final class TrafficLightsMotion {
     struct Panel { var travel: CGFloat; var arrives: Double; var leaves: Double }
 
     private var wasVisible: Bool?
-    private var wasImmersive = false
     private var wasRail: Bool?
     /// The panel the lights were last shown with, which they leave with.
     private(set) var panel = Panel(travel: 0, arrives: SidebarSlide.duration, leaves: SidebarSlide.duration)
     /// Which leave may still remove Ikago's own lights: a newer change cancels the older one's removal.
     private var leaveToken = 0
     private(set) var isLeaving = false
+    /// The window is leaving full screen: the system's lights stay unseen until it is back (`fadeIn`).
+    var waitsForFullScreenExit = false
 
-    /// The lights appear or go. Nothing moves for the first call, or while full screen starts or ends (the window itself
-    /// changes then).
-    func update(visible: Bool, immersive: Bool, panel current: Panel) -> Change {
-        defer { wasVisible = visible; wasImmersive = immersive; if visible { panel = current } }
-        guard let before = wasVisible, before != visible, immersive == wasImmersive else { return .none }
+    /// The lights appear or go. Nothing moves for the first call after `reset`.
+    func update(visible: Bool, panel current: Panel) -> Change {
+        defer { wasVisible = visible; if visible { panel = current } }
+        guard let before = wasVisible, before != visible else { return .none }
         return visible ? .arrives : .leaves
     }
 
     /// Whether the lights are now the rail's (`rail`) where they were the full sidebar's, or the other way round, while
-    /// the docked sidebar stays (`docked`) and the window keeps its size (`immersive` unchanged). Every placement tells it.
-    func form(rail: Bool, docked: Bool, immersive: Bool) -> Form {
+    /// the docked sidebar stays (`docked`). Every placement tells it.
+    func form(rail: Bool, docked: Bool) -> Form {
         defer { wasRail = rail }
-        guard let before = wasRail, before != rail, docked, immersive == wasImmersive,
+        guard let before = wasRail, before != rail, docked,
               !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return .none }
         return rail ? .toColumn : .toRow
+    }
+
+    /// Forgets what the lights last were: full screen changes the whole window, so the first placement after it is
+    /// simply shown, not glided.
+    func reset() {
+        wasVisible = nil
+        wasRail = nil
+        cancelLeave()
     }
 
     /// The panel as it is now (a dragged sidebar width changes it), for the lights to leave with.
@@ -101,13 +109,25 @@ final class TrafficLightsMotion {
         CATransaction.commit()
     }
 
+    /// A light that is shown appears where it is, from nothing: after full screen, whose exit it waited out unseen.
+    func fadeIn(_ view: NSView) {
+        guard view.alphaValue > 0, !view.isHidden else { return }
+        view.wantsLayer = true
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 0
+        fade.toValue = view.alphaValue
+        fade.duration = 0.2
+        fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        view.layer?.add(fade, forKey: Self.fade)
+    }
+
     /// A fade or slide of `view`'s is still running.
     func isMoving(_ view: NSView) -> Bool {
         guard let layer = view.layer else { return false }
         return [Self.slideX, Self.slideY, Self.fade].contains { layer.animation(forKey: $0) != nil }
     }
 
-    /// Gives Ikago's own lights a leave to finish before they go (`FullScreenWindowControls.hide`).
+    /// Gives Ikago's own lights a leave to finish before they go (`RailWindowControls.hide`).
     func beginLeave() -> Int { leaveToken += 1; isLeaving = true; return leaveToken }
     func endLeave(_ token: Int) -> Bool {
         guard token == leaveToken else { return false }

@@ -8,9 +8,6 @@ final class WindowBackgroundView: NSView {
     private let frost = NSVisualEffectView()
     private let tint = NSView()
     weak var shell: NSView?
-    var shellTopInset: CGFloat = 0 {
-        didSet { needsLayout = true }
-    }
 
     /// How much of the Space color lies over the blur. Low enough that the desktop's own colors come through.
     static let frostTint: CGFloat = 0.14
@@ -46,10 +43,7 @@ final class WindowBackgroundView: NSView {
 
     override func layout() {
         super.layout()
-        // Always derive the shell from the current content bounds. Autoresizing a shell
-        // shortened for fullscreen carries its old margins through titlebar/video restores.
-        shell?.frame = NSRect(x: bounds.minX, y: bounds.minY, width: bounds.width,
-                              height: max(0, bounds.height - shellTopInset))
+        shell?.frame = bounds
         frost.frame = bounds
         tint.frame = bounds
     }

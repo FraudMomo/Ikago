@@ -34,7 +34,7 @@ enum SidebarMotionProbe {
         for (first, second, toggle) in pairs(c) where only.isEmpty || first.hasPrefix(only) { for name in [first, second] {
             let start = CACurrentMediaTime()
             var samples: [Sample] = []
-            let mode = "\(c.state.sidebarVisible ? (c.state.showsSidebarRail ? "rail" : "full") : "hidden")\(c.fullScreenControls.isShown ? "+drawn" : "")"
+            let mode = "\(c.state.sidebarVisible ? (c.state.showsSidebarRail ? "rail" : "full") : "hidden")\(c.railControls.isShown ? "+drawn" : "")"
             toggle()
             while CACurrentMediaTime() - start < 0.9 {
                 let hostFrame = host.convert(host.bounds, to: nil), pageFrame = page.convert(page.bounds, to: nil)
@@ -72,7 +72,7 @@ enum SidebarMotionProbe {
 
     /// The close light's drawn place (its frame and the spring on its layer) and alpha now, whichever kind of light is on screen.
     private static func lights(_ c: BrowserWindowController) -> (Double, Double) {
-        let view: NSView? = c.fullScreenControls.hostView ?? c.window?.standardWindowButton(.closeButton)
+        let view: NSView? = c.railControls.hostView ?? c.window?.standardWindowButton(.closeButton)
         guard let view, let layer = view.layer else { return (0, 0) }
         let shown = layer.presentation() ?? layer
         let slide = (shown.value(forKeyPath: "transform.translation.x") as? NSNumber)?.doubleValue ?? 0

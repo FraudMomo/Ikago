@@ -63,12 +63,19 @@ enum LayoutChecks {
         try? await Task.sleep(for: .milliseconds(600))
         let fit = SidebarView.topRowFit(leading: state.chromeLayout.sidebarTopLeading.count, trailing: ChromeItem.allCases, state: state)
         check(fit.slots.map { $0 < ChromeItem.allCases.count } == true, "a crowded sidebar top row moves controls into More")
-        // At the narrowest sidebar, the standard layouts' top row stays inside the sidebar's padding.
+        // At the narrowest sidebar, the standard layouts' top row stays inside the sidebar's padding. Without a download
+        // an earlier check left: its Downloads button joins the row for a while and doesn't fit at this width.
+        DownloadCenter.shared.dismissToolbarButton()
         let width = state.sidebarWidth
         for layout in [ChromeLayout.addressInSidebar, .addressInBar] {
             state.chromeLayout = layout
             state.sidebarWidth = 200
             try? await Task.sleep(for: .milliseconds(500))
+            if frames["sidebar-top-row"].map({ $0.width <= 180.5 }) != true {
+                // What the row holds, to tell which control made it too wide.
+                let fit = SidebarView.topRowFit(leading: state.chromeLayout.sidebarTopLeading.count, trailing: state.chromeLayout.sidebarTop, state: state)
+                print("IKTEST sizing top row: leading=\(state.chromeLayout.sidebarTopLeading.map(\.rawValue)) trailing=\(state.chromeLayout.sidebarTop.map(\.rawValue)) fit=\(fit) lights=\(SidebarView.lightsReserve(state: state)) fullScreen=\(state.isFullScreen) frames=\(frames.filter { $0.key.hasPrefix("sidebar-top") })")
+            }
             check(frames["sidebar-top-row"].map { $0.width <= 180.5 } == true,
                   "the sidebar's top row fits a 200 pt sidebar (\(frames["sidebar-top-row"]?.width ?? 0) pt)")
         }

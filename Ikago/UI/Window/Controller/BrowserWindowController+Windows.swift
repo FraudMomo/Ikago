@@ -27,15 +27,10 @@ extension BrowserWindowController {
     // MARK: NSWindowDelegate
 
     func windowDidBecomeKey(_ notification: Notification) {
-        applyFullScreenPresentation()
         positionTrafficLights()
         // Extensions open their tabs in the regular window in front.
         if !state.isPrivate { ExtensionManager.shared.browser = self }
         ExtensionManager.shared.windowFocused(self)
-    }
-
-    func windowDidResignKey(_ notification: Notification) {
-        applyFullScreenPresentation()
     }
 
     /// Closing the first window while others are open keeps the session's owner: it takes over another window instead.
@@ -47,7 +42,7 @@ extension BrowserWindowController {
     func windowDidEndLiveResize(_ notification: Notification) { recordFrame() }
 
     private func recordFrame() {
-        guard state.primary != nil, let frame = window?.frame, browserWindow?.isIkagoFullScreen != true else { return }
+        guard state.primary != nil, let frame = window?.frame, window?.isInFullScreen != true else { return }
         state.windowFrame = frame
         state.scheduleSave()
     }

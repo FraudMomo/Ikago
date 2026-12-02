@@ -40,7 +40,12 @@ struct BrowserRootView: View {
             // An import is about to ask macOS for access: say so first, in the frontmost window.
             if let kind = ImportAccessPrompt.shared.kind {
                 Color.black.opacity(state.isDark ? 0.25 : 0.1)
-                ImportAccessSheet(prompt: .shared, kind: kind, colors: state.palette)
+                ImportAccessSheet(prompt: .shared, kind: kind, colors: state.palette.card)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity).transition(.opacity.combined(with: .scale(scale: 0.98)))
+            }
+            if chrome.showWhatsNew, let notes = WhatsNew.shared.notes {
+                Color.black.opacity(state.isDark ? 0.25 : 0.1).onTapGesture { chrome.showWhatsNew = false }
+                WhatsNewSheet(notes: notes, palette: state.palette) { chrome.showWhatsNew = false }
                     .frame(maxWidth: .infinity, maxHeight: .infinity).transition(.opacity.combined(with: .scale(scale: 0.98)))
             }
             if chrome.showClearData {
@@ -82,18 +87,21 @@ struct BrowserRootView: View {
             TranslationHost(chrome: chrome)
             // Cards that come and go at the top right, stacked: an update, save password, translation, extension access.
             VStack(alignment: .trailing, spacing: 10) {
-                // Agents at work in this window's tabs.
-                if !state.isPrivate, AgentActivity.shared.tabs.keys.contains(where: { state.tab($0) != nil }) {
-                    AgentStatusChip(state: state, colors: state.palette).transition(.opacity.combined(with: .move(edge: .top)))
+                // Agents at work in this window's tabs: the sidebar's footer card shows them when it can.
+                if !state.showsSidebarFooter, !chrome.peeking, AgentPill.isShown(state: state, chrome: chrome) {
+                    AgentPill(state: state, chrome: chrome, colors: state.palette, floating: true)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
                 }
-                // The update card shows in the frontmost window only.
-                if appearsActive, let phase = AppUpdates.shared.prompt.phase {
-                    UpdateCard(prompt: AppUpdates.shared.prompt, phase: phase, colors: state.palette)
+                // The update card shows in the frontmost window only; an update ready to install is the sidebar's footer card
+                // instead, when the sidebar has one.
+                if AppUpdates.shared.prompt.presents(appearsActive: appearsActive), let phase = AppUpdates.shared.prompt.phase,
+                   !(state.showsSidebarFooter && phase.livesInFooter) {
+                    UpdateCard(prompt: AppUpdates.shared.prompt, phase: phase, palette: state.palette)
                         .transition(.opacity.combined(with: .move(edge: .top)))
                 }
                 // After Ikago quit unexpectedly: report it?
                 if CrashReports.shared.asking {
-                    CrashReportCard(reports: .shared, colors: state.palette)
+                    CrashReportCard(reports: .shared, colors: state.palette.card)
                         .transition(.opacity.combined(with: .move(edge: .top)))
                 }
                 if appearsActive, PasswordExportReminder.shared.showing, AppUpdates.shared.prompt.phase == nil {
@@ -101,15 +109,15 @@ struct BrowserRootView: View {
                         .transition(.opacity.combined(with: .move(edge: .top)))
                 }
                 if let offer = chrome.passwordSave {
-                    PasswordSaveCard(offer: offer, colors: state.palette).id(offer.id)
+                    PasswordSaveCard(offer: offer, colors: state.palette.card).id(offer.id)
                         .transition(.opacity.combined(with: .move(edge: .top)))
                 }
                 if let offer = chrome.autofillSave {
-                    AutofillSaveCard(offer: offer, colors: state.palette).id(offer.id)
+                    AutofillSaveCard(offer: offer, colors: state.palette.card).id(offer.id)
                         .transition(.opacity.combined(with: .move(edge: .top)))
                 }
                 if let job = chrome.translationJob {
-                    TranslationCard(job: job, colors: state.palette,
+                    TranslationCard(job: job, colors: state.palette.card,
                                     remember: { (commands as? BrowserWindowController)?.rememberTranslationTarget($0) },
                                     showOriginal: { (commands as? BrowserWindowController)?.showOriginal() },
                                     close: { (commands as? BrowserWindowController)?.closeTranslation() })
@@ -117,7 +125,7 @@ struct BrowserRootView: View {
                         .transition(.opacity.combined(with: .move(edge: .top)))
                 }
                 if let offer = chrome.extensionAccessOffer {
-                    ExtensionAccessCard(offer: offer, colors: state.palette,
+                    ExtensionAccessCard(offer: offer, colors: state.palette.card,
                                         reload: { (commands as? BrowserWindowController)?.reloadForExtensionAccess(offer) },
                                         close: { ExtensionAccessPresenter.shared.notNow(offer, in: chrome) })
                         .padding(.top, offer.paneInset.top).padding(.trailing, offer.paneInset.trailing)
@@ -125,12 +133,14 @@ struct BrowserRootView: View {
                         .transition(.opacity.combined(with: .move(edge: .top)))
                 }
             }
-            .padding(.top, 56).padding(.trailing, 16)
+            // Top Tabs: under the tab row and the address bar, not over the address bar's controls.
+            .padding(.top, state.showsSidebarTopTabs ? SidebarTopTabs.height(state) + state.tabsToolbarHeight + 12 : 56)
+            .padding(.trailing, 16)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
             if let suggestions = chrome.autofillSuggestions {
                 GeometryReader { geometry in
                     let frame = suggestions.frame(in: geometry.size)
-                    AutofillSuggestionsView(suggestions: suggestions, colors: state.palette)
+                    AutofillSuggestionsView(suggestions: suggestions, colors: state.palette.card)
                         .frame(width: frame.width, height: frame.height)
                         .offset(x: frame.minX, y: frame.minY)
                 }
@@ -140,7 +150,7 @@ struct BrowserRootView: View {
             if let suggestions = chrome.passwordSuggestions {
                 GeometryReader { geometry in
                     let frame = suggestions.frame(in: geometry.size)
-                    PasswordSuggestionsView(suggestions: suggestions, colors: state.palette)
+                    PasswordSuggestionsView(suggestions: suggestions, colors: state.palette.card)
                         .frame(width: frame.width, height: frame.height)
                         .offset(x: frame.minX, y: frame.minY)
                 }
@@ -163,6 +173,8 @@ struct BrowserRootView: View {
         .animation(reduceMotion ? nil : .ikago, value: chrome.textPrompt?.id)
         .animation(reduceMotion ? nil : .ikago, value: chrome.editFolderID)
         .animation(reduceMotion ? nil : .ikago, value: chrome.showNewSpace)
+        .animation(reduceMotion ? nil : .ikago, value: chrome.editSpaceID)
+        .animation(reduceMotion ? nil : .ikago, value: chrome.showManageSpaces)
         .animation(reduceMotion ? nil : .ikago, value: chrome.showPageAssistant)
         .animation(reduceMotion ? nil : .ikagoQuick, value: chrome.passwordSuggestions?.id)
         .animation(reduceMotion ? nil : .ikago, value: chrome.passwordSave?.id)
@@ -189,15 +201,9 @@ struct BrowserRootView: View {
         .animation(reduceMotion ? .easeInOut(duration: 0.12) : SidebarSlide.animation, value: state.sidebarVisible)
         .animation(reduceMotion ? .easeInOut(duration: 0.12) : SidebarSlide.animation, value: state.sidebarIsRail)
         .animation(revealAnimation, value: chrome.peeking)
-        .animation(nil, value: state.isImmersive)
-        // Typing an address, or ⌘L / a new tab, brings the hidden bar in for as long as it lasts.
-        .onChange(of: chrome.inlineAddress) { _, editing in
-            guard state.isImmersive, !state.sidebarVisible else { return }
-            if editing { chrome.peek() } else { chrome.endPeek(after: .milliseconds(600)) }
-        }
+        .animation(nil, value: state.isFullScreen)
         .onChange(of: chrome.showDownloads) { _, shown in
             if !shown { DownloadCenter.shared.dismissToolbarButton() }
-            if state.isImmersive, !shown { chrome.endPeek() }
         }
         .environment(\.colorScheme, colors.isDark ? .dark : .light)
         .glassButtons(colors.glass)
@@ -209,7 +215,7 @@ struct BrowserRootView: View {
 
 
     /// Full screen has no margins: the page meets the screen's edges.
-    var inset: CGFloat { state.isImmersive ? 0 : state.frameInset }
+    var inset: CGFloat { state.isFullScreen ? 0 : state.frameInset }
     /// The sidebar sits beside the page in its Full or Icons form, in full screen too; Hidden slides in over it.
     var docksSidebar: Bool { state.sidebarVisible }
     /// Revealed chrome arrives with a soft spring and leaves a little quicker.
@@ -281,7 +287,8 @@ struct BrowserRootView: View {
                 .padding(.leading, pageLeadingOffset)
                 .transition(.scale(scale: 0.96, anchor: .top).combined(with: .opacity))
         }
-        if chrome.showPalette {
+        // Over Ikago Home the command bar is the page's own search field (`HomePage`).
+        if chrome.showPalette && !(state.activeTabIsHome && palette.docksInHome) {
             Color.black.opacity(state.isDark ? 0.25 : 0.08)
                 .ignoresSafeArea()
                 .onTapGesture { palette.onDismiss() }
@@ -312,7 +319,7 @@ struct BrowserRootView: View {
                 .transition(.scale(scale: 0.98, anchor: .topLeading).combined(with: .opacity))
         }
         if chrome.showFind {
-            FindBarView(model: find, colors: state.palette)
+            FindBarView(model: find, colors: state.palette.card)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                 .padding(.top, state.showsSidebarTopTabs ? SidebarTopTabs.height(state) + state.tabsToolbarHeight + 12
                          : state.showsPageAddressBar ? state.frameInset + state.tabsToolbarHeight + 12 : 20)

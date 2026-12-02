@@ -14,13 +14,13 @@ struct CaptureMenu: View {
     var body: some View {
         Menu {
             if (tab.engine ?? BrowserRuntime.engine) == .chromium {
-                Button("Stop All Capture and Reload") { commands?.stopCapture(tab.id, microphone: microphone) }
+                MenuButton("Stop All Capture and Reload", MenuSymbol.close) { commands?.stopCapture(tab.id, microphone: microphone) }
                 Text("Stops camera and microphone. Reload manually to allow capture again.")
             } else {
-            Button(muted ? "Unmute \(noun)" : "Mute \(noun)") {
+            MenuButton(muted ? "Unmute \(noun)" : "Mute \(noun)", microphone ? (muted ? "mic" : "mic.slash") : (muted ? "video" : "video.slash")) {
                 commands?.setCaptureMuted(tab.id, microphone: microphone, muted: !muted)
             }
-            Button("Stop Using \(noun)") { commands?.stopCapture(tab.id, microphone: microphone) }
+            MenuButton("Stop Using \(noun)", MenuSymbol.close) { commands?.stopCapture(tab.id, microphone: microphone) }
             }
             if microphone {
                 Divider()
@@ -31,7 +31,7 @@ struct CaptureMenu: View {
                                                           set: { if $0 { AudioInputDevices.setDefault(device.id) } }))
                     }
                 }
-                Button("Sound Settings…") {
+                MenuButton("Sound Settings…", "gearshape") {
                     if let url = URL(string: "x-apple.systempreferences:com.apple.Sound-Settings.extension?input") {
                         NSWorkspace.shared.open(url)
                     }

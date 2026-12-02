@@ -55,13 +55,11 @@ final class BrowserState {
     var newTabExtensionID: String? { didSet { scheduleSave() } }
     var searchEngine: SearchEngine = .duckduckgo { didSet { scheduleSave() } }
     var sidebarVisible = true { didSet { scheduleSave() } }
-    /// Full screen: the page goes edge to edge and the sidebar slides in from its edge on demand.
-    /// Not saved; the window sets it.
-    var isImmersive = false
+    /// The window is in macOS's full screen: the page meets the screen's edges and the window's traffic lights are in the
+    /// titlebar macOS slides down from the top, so nothing reserves room for them. Not saved; the window sets it.
+    var isFullScreen = false
     /// "Allow Once" permission grants by tab (`VisitGrant`); not saved.
     var visitGrants: [String: VisitGrant] = [:]
-    /// Full screen: how far revealed bars start below the top, so the menu bar never covers them.
-    var immersiveChromeTop: CGFloat = 0
     /// Split groups: tabs shown side by side (2–4 each). A group is shown whenever one of its
     /// tabs is active; a tab is in at most one group.
     var splits: [[String]] = [] { didSet { splitIndex = Self.splitIndex(splits) } }
@@ -147,6 +145,9 @@ final class BrowserState {
     func tabs(in folder: TabFolder) -> [TabItem] { regularTabs.filter { $0.folderID == folder.id } }
     /// Keyboard order follows standalone pins interleaved with group sections.
     var sidebarOrder: [TabItem] { orderedSidebarTabs }
+
+    /// The active tab shows Ikago Home, whose search field is the command bar.
+    var activeTabIsHome: Bool { activeTab.map { InternalPage(url: $0.url) == .home } ?? false }
 
     /// Tabs currently on screen, in pane order.
     var visibleTabIDs: [String] {

@@ -146,9 +146,10 @@ final class ContentContainerView: NSView {
         place()
     }
 
+    /// After the hold's animation ended, the next size the host takes is final: the one the animation brings, or the
+    /// window's own if it was resized meanwhile (the destination is then never reached, and the page would stay held).
     override func resizeSubviews(withOldSize oldSize: NSSize) {
-        place()
-        releaseIfArrived()
+        if animationEnded { releasePage() } else { place() }
     }
 
     /// The window being resized by hand sets the host's size, not an animation.

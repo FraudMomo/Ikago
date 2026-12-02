@@ -73,7 +73,7 @@ struct SidebarPeek: View {
                 .frame(maxHeight: .infinity)
                 // AppKit's tracking (`RailPointerTracker`), not SwiftUI's hover, which missed a pointer arriving fast or
                 // already resting there as the window came forward.
-                .background(RailPointerTracker { if $0 != nil && (state.sidebarEdgePeek || state.isImmersive) { chrome.peek() } })
+                .background(RailPointerTracker { if $0 != nil && state.sidebarEdgePeek { chrome.peek() } })
             if chrome.peeking {
                 IsolatedHost(chrome: chrome) {
                     // Top Tabs has no full sidebar: its rail slides in instead, under the tab row.
@@ -87,7 +87,6 @@ struct SidebarPeek: View {
                     .sidebarPanel(state.palette, radius: Radius.card, shadow: 0.18, translucent: state.browserPreferences.translucentSidebar == true,
                                   tintOpacity: state.usesTabsLayout ? 0.85 : 0.4)
                     .padding(max(state.frameInset, 6))
-                    .padding(.top, state.isImmersive ? state.immersiveChromeTop : 0)
                     .padding(.top, state.showsSidebarTopTabs ? SidebarTopTabs.height(state) : 0)
                     .onHover { inside in
                         chrome.peekHovered = inside

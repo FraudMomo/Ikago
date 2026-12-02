@@ -120,7 +120,7 @@ final class WebContentViewController: NSViewController {
         _ = state.activeTabID
         _ = state.palette.nsTint
         _ = state.frameInset
-        _ = state.isImmersive
+        _ = state.isFullScreen
     }
 
     func shutdown() {
@@ -282,12 +282,12 @@ private struct EmptyTabView: View {
             }
             HStack(spacing: 8) {
                 Button { commands()?.newTab() } label: { Label("New Tab", systemImage: "plus") }
-                    .buttonStyle(SettingsButtonStyle(prominent: true))
+                    .buttonStyle(InkButtonStyle(colors: colors, prominent: true))
                 if !state.closed.isEmpty {
                     Button { withAnimation(.ikago) { state.reopenClosedTab() } } label: {
                         Label("Reopen Closed Tab", systemImage: "arrow.uturn.backward")
                     }
-                    .buttonStyle(SettingsButtonStyle())
+                    .buttonStyle(InkButtonStyle(colors: colors))
                 }
             }
             .controlSize(.large)

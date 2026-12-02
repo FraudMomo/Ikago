@@ -12,13 +12,6 @@ final class BrowserWindow: NSWindow {
     /// of nowhere. True when taken.
     var typeAhead: @MainActor (String) -> Bool = { _ in false }
     private var closing = false
-    /// Ikago's own full screen (`IkagoFullScreen`) instead of macOS's, which slides its titlebar over the bars.
-    var fullScreenHandler: (@MainActor () -> Void)?
-    /// In Ikago's full screen: the window covers the display and the frame isn't kept below the menu bar.
-    var isIkagoFullScreen = false
-    /// Height of the band the bars leave above them in Ikago's full screen (the camera housing).
-    var fullScreenTopBand: CGFloat = 0
-    static let willExitIkagoFullScreen = Notification.Name("app.ikago.willExitFullScreen")
 
     /// Movable for macOS's window management (Window ▸ Fill, Center, Move & Resize, another display, tiling, which it
     /// offers only for a movable window), but not while a press is handled: then only the empty chrome moves it
@@ -29,22 +22,6 @@ final class BrowserWindow: NSWindow {
     }
     private var allowsDragFromPress = false
     private var handlingPress = false
-
-    override func toggleFullScreen(_ sender: Any?) {
-        if let fullScreenHandler { fullScreenHandler() } else { super.toggleFullScreen(sender) }
-    }
-
-    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
-        isIkagoFullScreen ? frameRect : super.constrainFrameRect(frameRect, to: screen)
-    }
-
-    override func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        if item.action == #selector(toggleFullScreen(_:)), fullScreenHandler != nil {
-            item.title = isIkagoFullScreen ? "Exit Full Screen" : "Enter Full Screen"
-            return true
-        }
-        return super.validateMenuItem(item)
-    }
 
     override func sendEvent(_ event: NSEvent) {
         if event.type == .keyDown, protectsAddressFocus(), !(firstResponder is NSTextView),
@@ -92,6 +69,5 @@ final class BrowserWindow: NSWindow {
 }
 
 extension NSWindow {
-    /// Full screen of either kind: macOS's or Ikago's own.
-    var isInFullScreen: Bool { (self as? BrowserWindow)?.isIkagoFullScreen ?? styleMask.contains(.fullScreen) }
+    var isInFullScreen: Bool { styleMask.contains(.fullScreen) }
 }

@@ -14,7 +14,7 @@ enum ChromiumWindowGuard {
         let center = NotificationCenter.default
         observers.append(center.addObserver(forName: NSWindow.didUpdateNotification, object: nil, queue: .main) { note in
             guard let window = note.object as? NSWindow else { return }
-            MainActor.assumeIsolated { hideIfChromium(window); attachIfDialog(window) }
+            MainActor.assumeIsolated { keepOutOfFullScreen(window); hideIfChromium(window); attachIfDialog(window) }
         })
         // A service page (chrome://extensions for Settings ▸ Extensions, an install) opens in a Chrome browser frame
         // that becomes key for a moment. Hidden, it would keep the keyboard: Ikago's window looked inactive, its
@@ -86,6 +86,15 @@ enum ChromiumWindowGuard {
         let attached = (window.childWindows ?? []).filter { isChromiumWindow($0) && $0.identifier != dockedDevTools }
         let placed = NSApp.windows.filter { isPageDialog($0) && window.frame.contains(NSPoint(x: $0.frame.midX, y: $0.frame.midY)) }
         for dialog in attached + placed { dialog.close() }
+    }
+
+    /// While an Ikago window is full screen, macOS takes every new titled window full screen too, in a Space of its own:
+    /// Chromium's hidden ones became an empty black full-screen Space. Chromium's windows opt out on their first update,
+    /// which comes before macOS starts the move.
+    private static func keepOutOfFullScreen(_ window: NSWindow) {
+        guard isChromiumWindow(window), !window.collectionBehavior.contains(.fullScreenNone) else { return }
+        window.collectionBehavior.remove([.fullScreenPrimary, .fullScreenAuxiliary])
+        window.collectionBehavior.insert(.fullScreenNone)
     }
 
     private static func hideIfChromium(_ window: NSWindow) {

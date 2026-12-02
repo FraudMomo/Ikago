@@ -31,14 +31,10 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
     private var railOverlay: RailOverlay?
     private var systemAppearance: SystemAppearance?
     /// Ikago's own traffic lights while the window is full screen.
-    lazy var fullScreenControls = FullScreenWindowControls(window: window!)
+    lazy var railControls = RailWindowControls(window: window!)
     /// How the traffic lights follow the sidebar in and out (`positionTrafficLights`).
     let lightsMotion = TrafficLightsMotion()
-    /// Ikago's full screen: the windowed frame and autosave name to go back to, and the band above the bars.
-    var fullScreenRestore: (frame: NSRect, autosave: String)?
-    let fullScreenBand = NSView()
-    /// The menu bar's height on the full-screen display.
-    var fullScreenMenuBar: CGFloat = 0
+    /// The black band over the camera housing in full screen.
     var activeController: TabController? { content.activeController }
     init(state: BrowserState) {
         self.state = state
@@ -103,7 +99,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
         background.shell = root
         background.addSubview(root)
         window.delegate = self
-        window.fullScreenHandler = { [weak self] in self?.toggleIkagoFullScreen() }
         if window.frame.origin == .zero { window.center() }
         restorePerformanceStats()
         configureOverlays()
@@ -123,12 +118,12 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
         // The rail's traffic lights stay uncovered by the wider rail.
         chrome.rail.lightsRect = { [weak self] in
             guard let self, let window = self.window else { return nil }
-            let rects = self.fullScreenControls.lightRects(in: window)
+            let rects = self.railControls.lightRects(in: window)
             return rects.isEmpty ? nil : rects.dropFirst().reduce(rects[0]) { $0.union($1) }
         }
         chrome.rail.lightFrames = { [weak self] in
             guard let self, let window = self.window else { return [] }
-            return self.fullScreenControls.lightRects(in: window)
+            return self.railControls.lightRects(in: window)
         }
         if !state.isPrivate {
             ExtensionManager.shared.browser = self
@@ -148,8 +143,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
         }
         observeState { [weak self] in
             guard let self else { return }
-            _ = (state.palette.nsTint, state.isDark, state.sidebarVisible, chrome.peeking, state.isImmersive, state.developerTools, state.browserPreferences.translucentSidebar,
-                 state.browserPreferences.sidebarCompact, state.browserPreferences.fullScreenUnderNotch, state.frameInset,
+            _ = (state.palette.nsTint, state.isDark, state.sidebarVisible, chrome.peeking, state.isFullScreen, state.developerTools, state.browserPreferences.translucentSidebar,
+                 state.browserPreferences.sidebarCompact, state.frameInset,
                  state.browserPreferences.sidebarTopTabs, state.browserPreferences.addressAbovePage, state.useGlass, state.colorMode)
         } onChange: { [weak self] in self?.applyChrome() }
         // Sidebar width changes (a drag fires many) only move the traffic lights; everything
@@ -187,10 +182,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
         if FaviconCache.shared.dark != colors.isDark {
             FaviconCache.shared.dark = colors.isDark
             for controller in content.controllers.values { controller.page?.refreshFavicon() }
-        }
-        if let window = browserWindow, window.isIkagoFullScreen {
-            window.fullScreenTopBand = fullScreenBandHeight(on: window.screen)
-            layoutFullScreenBand()
         }
         positionTrafficLights(glide: true)
     }
@@ -415,10 +406,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         chrome.textPrompt?.finish(nil)
         closePeek()
-        if browserWindow?.isIkagoFullScreen == true {
-            browserWindow?.isIkagoFullScreen = false
-            applyFullScreenPresentation()
-        }
         permissionQueue.forEach { $0.requests.forEach { $0.resolve(.deny) } }
         permissionQueue.removeAll()
         state.freezeForShutdown()

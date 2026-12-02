@@ -29,7 +29,8 @@ enum SidebarMotionChecks {
         let engine = page is CEFWebTab ? "chromium" : "webkit"
         func frame(_ view: NSView) -> NSRect { view.convert(view.bounds, to: nil) }
         func inner(_ side: String = "Width") async -> CGFloat { CGFloat((try? await page.callAsync("return window.inner\(side)") as? NSNumber)?.doubleValue ?? -1) }
-        /// The tallest layer in the page's own layer tree (Chromium's compositor layers; WebKit's page draws elsewhere).
+        /// The tallest layer in the page's own layer tree: Chromium's compositor layers, which drifted taller than the page
+        /// when resized frame by frame. WebKit's tree holds the whole scrolled document, so it says nothing there.
         func tallestLayer(_ layer: CALayer?) -> CGFloat {
             guard let layer else { return 0 }
             return max(layer.bounds.height, (layer.sublayers ?? []).map { tallestLayer($0) }.max() ?? 0)
@@ -44,8 +45,10 @@ enum SidebarMotionChecks {
             let laidOutHeight = await inner("Height")
             check(abs(laidOutHeight - host.bounds.height) <= 2, "\(engine) \(name): the engine lays the page out at its height (\(Int(laidOutHeight)) vs \(Int(host.bounds.height)))")
             check(abs(frame(page.contentView).maxY - frame(host).maxY) < 0.01, "\(engine) \(name): afterwards the page sits at its card's top")
-            let tallest = tallestLayer(page.contentView.layer)
-            check(tallest <= host.bounds.height + 0.5, "\(engine) \(name): no layer is taller than the page (\(Int(tallest)) vs \(Int(host.bounds.height)))")
+            if page is CEFWebTab {
+                let tallest = tallestLayer(page.contentView.layer)
+                check(tallest <= host.bounds.height + 0.5, "\(engine) \(name): no layer is taller than the page (\(Int(tallest)) vs \(Int(host.bounds.height)))")
+            }
         }
 
         // Changes that interrupt each other end in the right size, and the page is still resized rarely.
