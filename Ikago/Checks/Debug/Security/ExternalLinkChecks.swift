@@ -33,7 +33,7 @@ enum ExternalLinkChecks {
         check(ExternalLinkOpener.isExternal(URL(string: "msauth.com.example://callback")!), "any registered app scheme is external")
         approved = true
         guard !base.isEmpty else { return }
-        let tab = browser.state.newTab(url: base + "/start")!
+        let tab = browser.state.newTab(url: base + "/app-links.html")!
         defer { browser.state.closeTab(tab.id) }
         try? await Task.sleep(for: .seconds(1))
         guard let controller = browser.content.controller(for: tab.id), let page = controller.page else {
@@ -42,26 +42,26 @@ enum ExternalLinkChecks {
         page.externalLinks = opener
 
         let beforeRedirect = opened.count
-        page.load(base + "/redirect")
+        page.load(base + "/app-redirect")
         try? await Task.sleep(for: .seconds(1))
         check(opened.count == beforeRedirect + 1 && opened.last == callback, "HTTP OAuth redirect opens the app")
         check(tab.loadError == nil && !ExternalLinkOpener.isExternal(URL(string: tab.url)!), "app callback does not replace the browser page or show a load error")
 
-        page.load(base + "/start")
+        page.load(base + "/app-links.html")
         try? await Task.sleep(for: .milliseconds(500))
         let beforeScript = opened.count
         _ = try? await page.callAsync("location.href = 'fixtureapp://open/item'; return true")
         try? await Task.sleep(for: .milliseconds(500))
         check(opened.count == beforeScript + 1 && opened.last?.scheme == "fixtureapp", "scripted Open in app navigation is handled")
 
-        page.load(base + "/start")
+        page.load(base + "/app-links.html")
         try? await Task.sleep(for: .milliseconds(500))
         let beforePopup = opened.count, tabs = browser.state.tabs.count
         _ = try? await page.callAsync("document.querySelector('#popup').click(); return true")
         try? await Task.sleep(for: .milliseconds(500))
         check(opened.count == beforePopup + 1 && browser.state.tabs.count == tabs, "new-window app link opens the app without a blank tab")
 
-        page.load(base + "/iframe")
+        page.load(base + "/app-frame.html")
         try? await Task.sleep(for: .milliseconds(500))
         let beforeFrame = opened.count, beforePrompts = prompts
         _ = try? await page.callAsync("document.querySelector('iframe').src = 'fixtureapp://hidden'; return true")

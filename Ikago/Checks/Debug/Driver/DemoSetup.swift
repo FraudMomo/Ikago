@@ -92,6 +92,25 @@ enum DemoSetup {
 
     /// working[,client] | paused | approval | allowsite | stop: the agent bar and chip on the current tab. The client is
     /// the MCP name an agent would send ("claude-code" unless given, "codex-mcp-client", "gemini-cli"…).
+    /// Tabs an agent drives in the Agents group, the first selected and working, the others waiting: `<tabs>[,<agent>[,<port>]]`.
+    /// Pages come from the fixture server at that port, else example.com.
+    static func agentTabs(_ arg: String, _ browser: BrowserWindowController) {
+        let parts = arg.split(separator: ",").map(String.init)
+        let activity = AgentActivity.shared, state = browser.state
+        let identity = AgentIdentity(client: parts.count > 1 ? parts[1] : "claude-code")
+        let base = parts.count > 2 ? "http://127.0.0.1:\(parts[2])/" : "https://example.com/?"
+        let pages = ["shop/", "form/", "dashboard/", "article/", "table/", "settings/"]
+        let statuses = ["Typing “running shoes” in Search", "Reading the order form", "Waiting", "Reading the results", "Scrolling the table"]
+        activity.connected(identity)
+        let folder = state.agentsFolderID()
+        for index in 0..<max(1, Int(parts.first ?? "") ?? 3) {
+            guard let tab = state.newTab(url: base + pages[index % pages.count], select: index == 0, folderID: folder) else { continue }
+            AgentActivity.$current.withValue(identity) { activity.adopt(tab.id) }
+            if index == 0 { activity.begin(tab.id, statuses[0]) }
+            else if index == 1 { activity.begin(tab.id, statuses[1]); activity.end(tab.id) }
+        }
+    }
+
     static func agent(_ kind: String, _ browser: BrowserWindowController) {
         let activity = AgentActivity.shared
         guard let tab = browser.state.activeTabID else { return }

@@ -32,6 +32,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        if path == '/app-redirect':
+            # An HTTP sign-in that ends in an app's callback (ExternalLinkChecks).
+            self.send_response(302)
+            self.send_header('Location', 'fixture-app://oauth/callback?code=fixture%2Bcode&state=fixture%3Dstate#done')
+            self.send_header('Content-Length', '0')
+            self.end_headers()
+            return
         if path == '/security-redirect':
             self.send_response(302)
             self.send_header('Location', f'http://localhost:{self.server.server_address[1]}/security-tracker.svg')

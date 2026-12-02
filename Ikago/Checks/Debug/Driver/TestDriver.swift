@@ -42,6 +42,7 @@ enum TestDriver {
         case "savecard": DemoSetup.saveCard(arg, c)  // strong | nousername | update | regular | off
         case "autofillcard": DemoSetup.autofillCard(arg, c)  // address | card | off
         case "agentstate": DemoSetup.agent(arg, c)  // working | paused | approval | allowsite | stop
+        case "agentsdemo": DemoSetup.agentTabs(arg, c)  // <tabs>[,<agent>[,<fixture port>]]: tabs of an agent in the Agents group
         case "demo": await DemoSetup.run(c, arg: arg)  // <port>[,chromium]: sample data and the demo site (scripts/demo.sh)
         case "dragprobe":  // <seconds>: selects two tabs, prints screen points to drag the first below the fifth (a real drag
                            // needs posted mouse events from outside, e.g. a CGEvent script), then prints the order
@@ -290,9 +291,8 @@ enum TestDriver {
         case "select": state.selectTab(at: (Int(arg) ?? 1) - 1)
         case "sidebar": c.toggleSidebar()
         case "rail": c.toggleCompactSidebar(nil)
-        case "notch": state.browserPreferences.fullScreenUnderNotch = arg == "on" ? true : nil
         case "frames":  // window, shell and active page geometry
-            print("IKTEST sidebar visible=\(state.sidebarVisible) compact=\(String(describing: state.browserPreferences.sidebarCompact)) rail=\(state.showsSidebarRail) immersive=\(state.isImmersive) peeking=\(c.chrome.peeking) lights=\(c.fullScreenControls.isShown) \(c.fullScreenControls.debugFrame)")
+            print("IKTEST sidebar visible=\(state.sidebarVisible) compact=\(String(describing: state.browserPreferences.sidebarCompact)) rail=\(state.showsSidebarRail) immersive=\(state.isFullScreen) peeking=\(c.chrome.peeking) lights=\(c.railControls.isShown) \(c.railControls.debugFrame)")
             if let w = c.window, let content = w.contentView {
                 print("IKTEST frames window=\(w.frame) content=\(content.frame) shell=\(content.subviews.first?.frame ?? .zero) safe=\(content.safeAreaInsets)")
                 if let page = c.activeController?.page?.contentView {
@@ -382,16 +382,43 @@ enum TestDriver {
             let grant = arg == "allow" ? .always : PermissionGrant(rawValue: arg)
             c.finishPermission(grant.map { .allow($0) } ?? (arg == "block" ? .block : .dismiss))
         case "snapshot": snapshot(c.window, to: arg)
-        case "updatecard":  // security | features | download | off: a sample update card in the frontmost window
-            let notes = arg == "security" ? ["**Chromium 157.0.8123.45:** the latest security and stability fixes from the Chromium project."]
-                : arg == "download" ? ["**Download needed:** copies before 0.5.1 can't install this update by themselves. [Download Ikago 0.5.1 from GitHub](https://github.com/FraudMomo/Ikago/releases/latest), open the DMG and drag Ikago to Applications to replace your copy."]
+        case "updatecard":  // security | features | download | downloading | installing | uptodate | off, then ",ready" for one downloaded
+            let kind = arg.split(separator: ",").first.map(String.init) ?? ""
+            let notes = kind == "security" ? ["**Chromium 157.0.8123.45:** the latest security and stability fixes from the Chromium project."]
+                : kind == "download" ? ["**Download needed:** copies before 0.5.1 can't install this update by themselves. [Download Ikago 0.5.1 from GitHub](https://github.com/FraudMomo/Ikago/releases/latest), open the DMG and drag Ikago to Applications to replace your copy."]
                 : ["**Top Tabs:** the toolbar has its own controls, and the bar's height is yours to choose.",
                    "**Downloads:** Download Image and Download Linked File work in every page's menu."]
-            let summary = UpdateSummary(version: arg == "security" ? "0.4.2" : "0.5.0", security: arg == "security",
-                                        chromium: arg == "security" ? "157.0.8123.45" : nil, notes: notes,
-                                        downloadPage: arg == "download" ? URL(string: "https://github.com/FraudMomo/Ikago/releases/latest") : nil)
-            AppUpdates.shared.prompt.phase = arg == "off" ? nil : .found(summary, downloaded: false)
+            let summary = UpdateSummary(version: kind == "security" ? "0.4.2" : "0.5.0", security: kind == "security",
+                                        chromium: kind == "security" ? "157.0.8123.45" : nil, notes: notes,
+                                        downloadPage: kind == "download" ? URL(string: "https://github.com/FraudMomo/Ikago/releases/latest") : nil)
+            UpdatePrompt.presentsInBackground = true  // shots are taken with the window behind others
+            AppUpdates.shared.prompt.phase = switch kind {
+            case "off": nil
+            case "downloading": .downloading(summary, fraction: 0.42)
+            case "installing": .installing(summary)
+            case "uptodate": .upToDate
+            default: .found(summary, downloaded: arg.hasSuffix(",ready"))
+            }
             NSApp.activate(); c.window?.makeKeyAndOrderFront(nil)
+        case "updatedetails": c.chrome.showsUpdateDetails = arg != "off"  // the update card, opened in place
+        case "agentlist": c.chrome.showsAgentList = arg != "off"  // the agent card, opened in place
+        case "agentdismiss": c.chrome.dismissedAgents = AgentOverview(state: state, activity: .shared).signature  // closes the agent card
+        case "whatsnew":  // pill | sheet | off: Ikago just updated, with sample notes
+            WhatsNew.shared.showSample(arg == "off" ? nil : WhatsNew.Notes(version: "0.9.1", security: false, chromium: nil, notes: [
+                "**Agents:** connect Claude, Claude Code and Codex in one click from Settings ▸ Agents.",
+                "**Cleaner cards:** prompts, sheets and the sidebar's cards share one calm look, with no outlines.",
+                "**Sidebar:** fold every group at once from the line above New Tab."]))
+            c.chrome.showWhatsNew = arg == "sheet"
+        case "foldgroups": state.setSpaceGroupsOpen(arg == "open")  // closed | open: every group of the Space
+        case "tabnumbers": c.chrome.showsTabNumbers = arg != "off"  // on | off: the ⌘-held tab numbers
+        case "hidegroups": state.setSpaceGroupsHidden(arg != "off")  // on | off: the sidebar's Hide Groups
+        case "popovershot":  // <png>: the open popover's own window
+            if let popover = NSApp.windows.first(where: { $0.isVisible && String(describing: type(of: $0)).contains("Popover") }) {
+                PeekShot.save(window: popover.windowNumber, to: arg)
+            } else {
+                print("IKTEST popovershot none")
+            }
+        case "closeagents": if let id = state.agentsFolder?.id { c.hideGroup(id) }
         case "windowshot":  // <png>: the window as it appears on screen, glass and pages included
             if let window = c.window, let content = window.contentView { _ = PeekShot.measure(content, window: window, save: arg) }
         case "corners": corners(c, to: arg)
@@ -403,7 +430,7 @@ enum TestDriver {
             c.window?.toggleFullScreen(nil)
             try? await Task.sleep(for: .seconds(2))
             for w in NSApp.windows where w.isVisible {
-                print("IKTEST window \(type(of: w)) frame=\(w.frame) alpha=\(w.alphaValue) fs=\(w.styleMask.contains(.fullScreen)) main=\(w === c.window) ikagoFS=\(w.isInFullScreen) band=\((w as? BrowserWindow)?.fullScreenTopBand ?? -1) screen=\(w.screen?.frame ?? .zero) onSpace=\(w.isOnActiveSpace) occluded=\(!w.occlusionState.contains(.visible)) content=\(w.contentView.map { "\($0.frame) hidden=\($0.isHidden) alpha=\($0.alphaValue)" } ?? "nil")")
+                print("IKTEST window \(type(of: w)) frame=\(w.frame) alpha=\(w.alphaValue) fs=\(w.styleMask.contains(.fullScreen)) main=\(w === c.window) screen=\(w.screen?.frame ?? .zero) onSpace=\(w.isOnActiveSpace) occluded=\(!w.occlusionState.contains(.visible)) content=\(w.contentView.map { "\($0.frame) hidden=\($0.isHidden) alpha=\($0.alphaValue)" } ?? "nil")")
             }
         case "pageshot":  // the page itself, rendered by WebKit
             if let image = try? await c.activeController?.page?.snapshot(), let tiff = image.tiffRepresentation,
@@ -592,9 +619,9 @@ enum TestDriver {
                 }.joined(separator: " "))
             }
         case "railhit":  // what receives a click on each of the rail's drawn traffic lights
-            if let host = c.fullScreenControls.hostView, let window = c.window, let frame = window.contentView?.superview {
+            if let host = c.railControls.hostView, let window = c.window, let frame = window.contentView?.superview {
                 // The lights where they are now (window coordinates); the host can be larger than them in the rail.
-                let lights = c.fullScreenControls.lightRects(in: window)
+                let lights = c.railControls.lightRects(in: window)
                 for (i, light) in lights.enumerated() {
                     let p = frame.convert(NSPoint(x: light.midX, y: light.midY), from: nil)
                     var chain: [String] = []
@@ -612,7 +639,8 @@ enum TestDriver {
                         }
                         try? await Task.sleep(for: .milliseconds(150))
                     }
-                    try? await Task.sleep(for: .milliseconds(800))
+                    // The Dock's minimize animation can take a while for an app in the background.
+                    for _ in 0..<30 where !window.isMiniaturized { try? await Task.sleep(for: .milliseconds(100)) }
                     print("IKTEST railhit minimized=\(window.isMiniaturized)")
                     window.deminiaturize(nil)
                 }
@@ -677,6 +705,63 @@ enum TestDriver {
         case "overview": c.toggleSidebar()
         case "assistant": state.browserPreferences.pageIntelligence = true; c.chrome.showPageAssistant = arg != "off"
         case "newspace": c.chrome.showNewSpace = arg != "off"
+        case "managespaces": c.chrome.showManageSpaces = arg != "off"
+        case "viewsat":  // <x>,<y from the window's top>: every view under that point, deepest last (what draws a stray line)
+            let n = arg.split(separator: ",").compactMap { Double($0) }
+            guard n.count == 2, let frame = c.window?.contentView?.superview, let height = c.window?.contentView?.bounds.height else { break }
+            let point = NSPoint(x: n[0], y: height - n[1])
+            func visit(_ view: NSView, depth: Int) {
+                guard !view.isHidden, view.convert(view.bounds, to: nil).contains(point) else { return }
+                print("IKTEST viewsat \(String(repeating: " ", count: depth))\(type(of: view)) \(view.convert(view.bounds, to: nil))")
+                view.subviews.forEach { visit($0, depth: depth + 1) }
+            }
+            visit(frame, depth: 0)
+            func dump(_ view: NSView, _ depth: Int) {
+                print("IKTEST viewsat list \(String(repeating: " ", count: depth))\(type(of: view)) \(view.frame) layer=\(view.layer.map { "\(type(of: $0))" } ?? "-")")
+                if depth < 4 { view.subviews.forEach { dump($0, depth + 1) } }
+            }
+            if let scroll = SidebarOutlineController.shown(in: c.window)?.outlineView.enclosingScrollView { dump(scroll, 0) }
+            for window in NSApp.windows where window !== c.window && window.isVisible && window.frame.contains(c.window!.convertPoint(toScreen: point)) {
+                print("IKTEST viewsat window \(type(of: window)) level=\(window.level.rawValue) \(window.frame)")
+            }
+        case "pointerdrag":  // <x1>,<y1>,<x2>,<y2>[,hold] in window points from the top-left: a synthetic press, drag and
+            // release (the person's pointer never moves; hold keeps it pressed for a windowshot, until pointerup)
+            let hold = arg.hasSuffix(",hold")
+            let n = arg.split(separator: ",").compactMap { Double($0) }
+            guard n.count == 4, let window = c.window, let height = window.contentView?.bounds.height else { break }
+            // Timestamps in the order the events happen, though the press is sent last.
+            let start = ProcessInfo.processInfo.systemUptime
+            func mouse(_ type: NSEvent.EventType, _ x: Double, _ y: Double, at time: Double = 0) -> NSEvent? {
+                NSEvent.mouseEvent(with: type, location: NSPoint(x: x, y: height - y), modifierFlags: [],
+                                   timestamp: start + time, windowNumber: window.windowNumber, context: nil,
+                                   eventNumber: 0, clickCount: 1, pressure: 1)
+            }
+            // The drag and release go in the queue first: a press tracks the pointer by reading them from there.
+            let steps = 12
+            for step in 1...steps {
+                let t = Double(step) / Double(steps)
+                if let moved = mouse(.leftMouseDragged, n[0] + (n[2] - n[0]) * t, n[1] + (n[3] - n[1]) * t, at: 0.02 * Double(step)) { NSApp.postEvent(moved, atStart: false) }
+            }
+            if !hold, let up = mouse(.leftMouseUp, n[2], n[3], at: 0.02 * Double(steps + 1)) { NSApp.postEvent(up, atStart: false) }
+            if let frame = window.contentView?.superview, let down = mouse(.leftMouseDown, n[0], n[1]) {
+                var chain: [String] = []
+                var view = frame.hitTest(frame.convert(down.locationInWindow, from: nil))
+                while let hit = view, chain.count < 4 { chain.append("\(type(of: hit))"); view = hit.superview }
+                print("IKTEST pointerdrag hit=\(chain.joined(separator: " < "))")
+                window.sendEvent(down)
+            }
+            try? await Task.sleep(for: .milliseconds(600))
+            print("IKTEST pointerdrag bottom=\(state.chromeLayout.sidebarBottom.map(\.rawValue)) manage=\(c.chrome.showManageSpaces) spaces=\(state.spaces.map(\.name).joined(separator: ",")) active=\(state.activeSpace.name)")
+        case "pointerup":  // <x>,<y>: lets go of a pointerdrag held with hold
+            let n = arg.split(separator: ",").compactMap { Double($0) }
+            guard n.count == 2, let window = c.window, let height = window.contentView?.bounds.height,
+                  let up = NSEvent.mouseEvent(with: .leftMouseUp, location: NSPoint(x: n[0], y: height - n[1]), modifierFlags: [],
+                                              timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                                              context: nil, eventNumber: 0, clickCount: 1, pressure: 1) else { break }
+            window.sendEvent(up)
+            try? await Task.sleep(for: .milliseconds(400))
+            print("IKTEST pointerup bottom=\(state.chromeLayout.sidebarBottom.map(\.rawValue))")
+        case "editspace": c.chrome.editSpaceID = arg == "off" ? nil : state.activeSpaceID  // Edit Space for the active Space
         case "groupeditor": c.chrome.editFolderID = arg == "off" ? nil : state.spaceFolders.first?.id
         case "hover":  // <loose tab number>: shows the hover card beside the sidebar, as resting on that tab would
             if let tab = state.looseTabs[safe: (Int(arg) ?? 1) - 1], let content = c.window?.contentView {
@@ -865,11 +950,19 @@ enum TestDriver {
             print("IKTEST chipafter open=\(state.folders.first { $0.id == work.id }?.isOpen ?? false)")
         case "railhover": state.browserPreferences.railHover = RailHoverEffect(rawValue: arg)  // magnify | expand | off
         case "savepage": c.chrome.showSavePage = arg != "off"  // Save Page's choices
-        case "agent":  // on | off: agent access; prints the test token
+        case "agent":  // on | off: agent access; prints the test token and address
             state.browserPreferences.agentAccess = arg == "on" ? true : nil
             BrowserSecurity.shared.apply(state.browserPreferences)
             AgentServer.shared.update()
-            if arg == "on" { print("IKTEST agent token \(AgentCredentials.token)") }
+            for _ in 0..<50 where arg == "on" && AgentServer.shared.endpoint == nil { try? await Task.sleep(for: .milliseconds(50)) }
+            if arg == "on" { print("IKTEST agent token \(AgentCredentials.token) endpoint \(AgentServer.shared.endpoint ?? "none")") }
+        case "agenthome":  // [claude,claudecode,codex]: fake installed agents in the temporary home (never the real one)
+            let wanted = arg.lowercased().split(separator: ",").map(String.init)
+            AgentConnectionChecks.makeHome(AgentConnections.Client.allCases.filter { wanted.isEmpty || wanted.contains($0.rawValue.lowercased()) })
+        case "agentconnect", "agentdisconnect":  // <claude|claudecode|codex>: one-click Connect or Disconnect in that home
+            guard let client = AgentConnections.Client.allCases.first(where: { $0.rawValue.lowercased() == arg.lowercased() }) else { break }
+            if parts[0] == "agentconnect" { AgentConnections.shared.connect(client) } else { AgentConnections.shared.disconnect(client) }
+        case "agentconfigs": AgentConnectionChecks.printConfigs()  // the temporary home's agent files, token hidden
         case "hitat":  // x,y in window points from the top-left: which view takes the click there
             let parts = arg.split(separator: ",").compactMap { Double($0) }
             if parts.count == 2, let view = c.window?.contentView {
@@ -879,6 +972,7 @@ enum TestDriver {
         case "tabsaddress": state.browserPreferences.tabsAddressStyle = TabsAddressStyle(rawValue: arg)  // wide | title
         case "edgepeek": state.browserPreferences.sidebarEdgePeek = arg == "off" ? false : nil
         case "pingrid": state.browserPreferences.showPinnedGrid = arg != "off"
+        case "essentialshint": state.browserPreferences.hidesEmptyEssentialsHint = arg == "off" ? true : nil  // on | off
         case "scrollsidebar":  // <points>: scrolls the sidebar's list that far down (screenshots)
             if let list = SidebarOutlineController.shown(in: c.window), let clip = list.outlineView.enclosingScrollView?.contentView {
                 clip.scroll(to: NSPoint(x: clip.bounds.minX, y: Double(arg) ?? 200))

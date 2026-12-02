@@ -45,6 +45,12 @@ inner.id = 'shadow-password'; inner.type = 'password'; inner.style = 'display:bl
 shadow.append(inner)
 </script>
 HTML
+cat > "$work/fixtures/app-links.html" <<'HTML'
+<!doctype html><title>App link fixture</title><a id="popup" href="fixtureapp://open/popup" target="_blank">Open in app</a>
+HTML
+cat > "$work/fixtures/app-frame.html" <<'HTML'
+<!doctype html><title>App frame fixture</title><iframe src="about:blank" style="display:none"></iframe>
+HTML
 for fixture in middle-target middle-blank popup.html; do
     print '<!doctype html><title>Target fixture</title><h1>Target</h1>' > "$work/fixtures/$fixture"
 done
@@ -77,7 +83,7 @@ run_checks() {
     fi
 }
 IKAGO_TEST_MODE=1 IKAGO_TEST_AUTO_APPROVE=1 IKAGO_TEST_PROFILE="$work/profile" \
-IKAGO_TEST_ACTIONS="open:http://127.0.0.1:$port/;wait:2;new:http://127.0.0.1:$port/?second;wait:2;chromechecks;featurechecks;importchecks;storebridgechecks;downloadchecks:http://127.0.0.1:$port;tabanimationchecks;securitychecks:http://127.0.0.1:$port;privacychecks:http://127.0.0.1:$port;defaultbrowserchecks;autocompletechecks;addresstypingchecks;safariscanchecks;shiftpeekchecks:http://127.0.0.1:$port;pagegrabchecks:http://127.0.0.1:$port;extensionaccesschecks:http://127.0.0.1:$port;tabplacementchecks;railhoverchecks;permissionchecks;tabrowscrollchecks;findchecks:http://127.0.0.1:$port;sidebarmotionchecks:http://127.0.0.1:$port;spacemovechecks;chromiumremovalchecks;parserfuzzchecks;mediaparserchecks;importexportchecks;topbargroupchecks;startpagechecks;nestedgroupchecks;outlinechecks;outlinedragchecks;raildragchecks;outlinedropchecks;raildropchecks;outlinestresschecks;railstresschecks;pinsabovegridchecks;chromelayoutchecks;shortcutchecks;middleclickchecks:http://127.0.0.1:$port;passwordautofillchecks:http://127.0.0.1:$port;agentchecks:http://127.0.0.1:$port;passwordsavechecks:http://127.0.0.1:$port;passwordstrongchecks:http://127.0.0.1:$port;autofillchecks:http://127.0.0.1:$port;pagetoolchecks:http://127.0.0.1:$port;newtabfocuschecks:http://127.0.0.1:$port;sizingchecks;quit" \
+IKAGO_TEST_ACTIONS="open:http://127.0.0.1:$port/;wait:2;new:http://127.0.0.1:$port/?second;wait:2;chromechecks;featurechecks;importchecks;storebridgechecks;downloadchecks:http://127.0.0.1:$port;tabanimationchecks;securitychecks:http://127.0.0.1:$port;privacychecks:http://127.0.0.1:$port;defaultbrowserchecks;autocompletechecks;addresstypingchecks;safariscanchecks;shiftpeekchecks:http://127.0.0.1:$port;pagegrabchecks:http://127.0.0.1:$port;extensionaccesschecks:http://127.0.0.1:$port;tabplacementchecks;railhoverchecks;permissionchecks;tabrowscrollchecks;findchecks:http://127.0.0.1:$port;sidebarmotionchecks:http://127.0.0.1:$port;spacemovechecks;chromiumremovalchecks;parserfuzzchecks;mediaparserchecks;importexportchecks;topbargroupchecks;startpagechecks;nestedgroupchecks;outlinechecks;outlinedragchecks;raildragchecks;outlinedropchecks;raildropchecks;outlinestresschecks;railstresschecks;pinsabovegridchecks;chromelayoutchecks;shortcutchecks;middleclickchecks:http://127.0.0.1:$port;passwordautofillchecks:http://127.0.0.1:$port;agentchecks:http://127.0.0.1:$port;agentgroupchecks:http://127.0.0.1:$port;passwordsavechecks:http://127.0.0.1:$port;passwordstrongchecks:http://127.0.0.1:$port;autofillchecks:http://127.0.0.1:$port;pagetoolchecks:http://127.0.0.1:$port;newtabfocuschecks:http://127.0.0.1:$port;applinkchecks:http://127.0.0.1:$port;sizingchecks;quit" \
     run_checks
 # Split fixtures exercise native pane controls in a separate window/profile so their
 # temporary tab/session state cannot influence the long-running chrome geometry fixtures.
@@ -141,6 +147,7 @@ if ! grep -q 'pinassistantchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'pagetoolchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'newtabfocuschecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'sizingchecks PASS failures=0' "$work/checks.log" \
+    || ! grep -q 'applinkchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'importaccesschecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'tabgroupchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'nestedgroupchecks PASS failures=0' "$work/checks.log" \
@@ -151,7 +158,7 @@ if ! grep -q 'pinassistantchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'downloadchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'datapersistencechecks write PASS failures=0' "$work/checks.log" \
     || ! grep -q 'datapersistencechecks read PASS failures=0' "$work/checks.log" \
-    || ! grep -q 'pass = 1' "$work/checks.log" \
+    || ! grep -q 'storebridgechecks PASS failures=0' "$work/checks.log" \
     || grep -q 'IKTEST.*FAIL' "$work/checks.log"; then
     grep -E 'IKTEST.*(FAIL|failures=[1-9])' "$work/checks.log" >&2 || true
     print -u2 'Browser feature checks failed (a suite above failed, or one did not report).'

@@ -5,7 +5,10 @@ import Foundation
 @MainActor
 enum StoreBridgeChecks {
     static func run(_ browser: BrowserWindowController) async {
-        guard let page = browser.activeController?.page else { return }
+        guard let page = browser.activeController?.page else {
+            print("IKTEST storebridgechecks FAIL failures=1 no page open")
+            return
+        }
         let script = WebStoreBridge.source
             .replacingOccurrences(of: "if (location.host !== 'chromewebstore.google.com') return", with: "if (false) return")
             .replacingOccurrences(of: "const bridge = window.webkit.messageHandlers.ikagoStore", with: """
@@ -46,8 +49,11 @@ enum StoreBridgeChecks {
                 history.replaceState(null, '', original)
                 return {unsupported, limited, allowed, installed, navigation, pass: unsupported && limited && allowed && installed && navigation}
                 """)
-            print("IKTEST storebridgechecks \(result.map { "\($0)" } ?? "nil")")
-        } catch { print("IKTEST storebridgechecks FAIL \((error as NSError).userInfo)") }
+            let outcome = result as? [String: Any]
+            print("IKTEST storebridge results \(outcome.map { "\($0)" } ?? "nil")")
+            let passed = (outcome?["pass"] as? NSNumber)?.boolValue == true
+            print("IKTEST storebridgechecks \(passed ? "PASS" : "FAIL") failures=\(passed ? 0 : 1)")
+        } catch { print("IKTEST storebridgechecks FAIL failures=1 \((error as NSError).userInfo)") }
     }
 }
 #endif
