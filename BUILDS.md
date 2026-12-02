@@ -5,6 +5,8 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 
 ## Unreleased
 
+## 0.10.0 — 2026-12-02
+
 - Connect Claude, Claude Code and Codex in one click from Settings ▸ Agents. The Claude app can now use Ikago too.
 - Agents read pages faster and fill in whole forms in one step. They work in their own "Agents" group, and a small card
   above the Spaces shows what they're doing.
