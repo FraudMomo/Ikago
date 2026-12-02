@@ -3,35 +3,33 @@ import SwiftUI
 
 /// Settings ▸ Passwords ▸ Saved: hands Apple Passwords the logins saved in Ikago that it doesn't have yet. Apple offers
 /// no API for adding passwords, so this writes the Passwords app's own import format to a file the person imports
-/// (File ▸ Import Passwords…), then erases it. Export All takes the logins saved here and never exported (or changed
+/// (File ▸ Import Passwords…); `PasswordExportHandoff` erases it on its own once imported. Export All takes the logins saved here and never exported (or changed
 /// since), so nothing is handed over twice; Choose… picks any of them, including imported or already exported ones.
 /// Ignore This Time (in the row's menu) sets the waiting ones aside so the blue dots go until a new or changed login
 /// is saved; they stay listed for Export All and Choose.
 struct PasswordExportSection: View {
-    @State private var file: URL?
-    @State private var pending: Set<UUID> = []
     @State private var status: String?
     private var vault: PasswordVault { .shared }
+    private var handoff: PasswordExportHandoff { .shared }
 
     var body: some View {
         let count = vault.unexported.count, waiting = vault.awaitingExport.count
         PageSection(title: "Export to Apple Passwords",
                     footer: "Passwords saved in Ikago aren’t in Apple Passwords until you export them. Each export has only the new and changed ones.") {
-            if let file {
+            if let file = handoff.file {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("In Passwords, choose File ▸ Import Passwords… and pick “\(file.lastPathComponent)”. Then come back here to erase the file, because it holds the passwords in plain text.")
+                    Text("In Passwords, choose File ▸ Import Passwords… and pick “\(file.lastPathComponent)”. It holds the passwords in plain text, so Ikago erases it as soon as you come back after importing.")
                         .font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 8) {
                         Button("Open Passwords") { openPasswordsApp() }
                         Spacer()
-                        Button("Cancel") { finish(imported: false) }
-                        Button("Imported, Erase File") { finish(imported: true) }.buttonStyle(SettingsButtonStyle(prominent: true))
+                        Button("Cancel Export") { handoff.cancel() }
                     }
                 }
                 .padding(.vertical, 12)
             } else {
                 PageRow(title: count == 0 ? "Nothing new to export" : "\(count) password\(count == 1 ? "" : "s") only in Ikago",
-                        subtitle: status ?? (count == 0 ? "Everything saved in Ikago is already in Apple Passwords"
+                        subtitle: status ?? handoff.outcome ?? (count == 0 ? "Everything saved in Ikago is already in Apple Passwords"
                                      : waiting == 0 ? "Ignored for now. A new password brings the dot back."
                                      : "Saved in Ikago and not yet in Apple Passwords")) {
                     HStack(spacing: 8) {
@@ -87,8 +85,7 @@ struct PasswordExportSection: View {
             guard FileManager.default.createFile(atPath: url.path, contents: Data(csv.utf8), attributes: [.posixPermissions: 0o600]) else {
                 throw CocoaError(.fileWriteUnknown)
             }
-            pending = Set(logins.map(\.id))
-            file = url
+            handoff.hand(url, logins: Set(logins.map(\.id)))
             status = nil
             openPasswordsApp()
         } catch {
@@ -105,19 +102,6 @@ struct PasswordExportSection: View {
         } catch {
             status = (error as? LocalizedError)?.errorDescription.map { "Not ignored: \($0)" } ?? status
         }
-    }
-
-    private func finish(imported: Bool) {
-        guard let url = file else { return }
-        if imported { try? vault.markExported(pending) }
-        do {
-            try PasswordImport.erase(url)
-            status = imported ? "Exported and erased the file." : "Cancelled. The file was erased."
-        } catch {
-            status = "The file couldn’t be erased; delete “\(url.lastPathComponent)” yourself."
-        }
-        file = nil
-        pending = []
     }
 
     /// RFC 4180: always quoted, quotes doubled.

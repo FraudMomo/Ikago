@@ -206,6 +206,6 @@ private struct LoginRow: View {
         .padding(.horizontal, 12).padding(.vertical, 6)
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
-        .contextMenu { Button("Delete", role: .destructive, action: delete) }
+        .contextMenu { MenuButton("Delete", MenuSymbol.delete, role: .destructive, action: delete) }
     }
 }

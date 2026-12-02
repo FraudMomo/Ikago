@@ -116,6 +116,7 @@ final class AppDelegate: NSObject, IKCEFApplicationDelegate {
     }
 
     private func installInputMonitors() {
+        TabNumbers.install()
         // App shortcuts (Cmd+T, Cmd+L, …) win over the page; editing keys stay with it.
         // Both monitors serve whichever browser window (main or private) got the event.
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
@@ -239,6 +240,7 @@ final class AppDelegate: NSObject, IKCEFApplicationDelegate {
 
     private func beginQuit(_ sender: NSApplication) {
         DownloadCenter.shared.saveNow()
+        PasswordExportHandoff.shared.finish(force: true)
         let quit = {
             EngineCookieSync.exportIfSwitching(state: self.state) {
                 WebProfiles.flushCookies {

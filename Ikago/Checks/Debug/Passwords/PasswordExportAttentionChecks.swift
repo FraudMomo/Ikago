@@ -51,6 +51,25 @@ enum PasswordExportAttentionChecks {
         check(vault.unexported.isEmpty && dots() == (false, false, false), "exporting them clears the list")
         save("four.test", "di", "fourth secret 4")
         check(dots().saved, "a later new login shows the dots")
+
+        // The exported file erases itself once read: not before, and the logins count as exported only if it was read.
+        let handoff = PasswordExportHandoff.shared
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("ikago-export-check-\(UUID().uuidString).csv")
+        FileManager.default.createFile(atPath: file.path, contents: Data("Title,URL\n".utf8))
+        handoff.hand(file, logins: Set(vault.unexported.map(\.id)))
+        try? await Task.sleep(for: .milliseconds(20))
+        handoff.finish(force: false)
+        check(FileManager.default.fileExists(atPath: file.path) && handoff.file != nil, "an unread export file waits")
+        _ = try? Data(contentsOf: file)
+        handoff.finish(force: false)
+        check(!FileManager.default.fileExists(atPath: file.path) && handoff.file == nil && vault.unexported.isEmpty,
+              "once read, coming back erases it and counts its logins as exported")
+        save("five.test", "ed", "fifth secret 5")
+        let other = FileManager.default.temporaryDirectory.appendingPathComponent("ikago-export-check-\(UUID().uuidString).csv")
+        FileManager.default.createFile(atPath: other.path, contents: Data("Title,URL\n".utf8))
+        handoff.hand(other, logins: Set(vault.unexported.map(\.id)))
+        handoff.cancel()
+        check(!FileManager.default.fileExists(atPath: other.path) && vault.unexported.count == 1, "Cancel erases it and exports nothing")
         print("IKTEST passwordexportchecks \(failures == 0 ? "PASS" : "FAIL") failures=\(failures)")
     }
 }
