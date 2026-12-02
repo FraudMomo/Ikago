@@ -23,7 +23,7 @@ struct AddressSuggestionPopup: View {
         .background { AddressSurface(shape: shape, isDark: isDark, frosted: model.state.frostedChrome) }
         .environment(\.colorScheme, isDark ? .dark : .light)
         .clipShape(shape)
-        .overlay(shape.strokeBorder(ink.separator.opacity(1.4), lineWidth: 0.5))
+        .softEdge(shape, ink)
         .background(CardShadow(shape: shape, color: .black.opacity(isDark ? 0.4 : 0.16), radius: 18, y: 8))
         .transaction { $0.animation = nil; $0.disablesAnimations = true }
         .addressInteractionRegion()

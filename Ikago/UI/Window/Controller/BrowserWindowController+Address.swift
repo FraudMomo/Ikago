@@ -12,11 +12,13 @@ extension BrowserWindowController {
         if let window = window as? BrowserWindow { window.clearAddressFocus() }
         else { window?.makeFirstResponder(nil) }
         defer { focusAddressField() }
-        guard canUseInlineAddress else {
+        // Ikago Home's search field is the command bar there: it edits that tab.
+        guard canUseInlineAddress, !(state.activeTabIsHome && !newTab) else {
             palette.prepare(mode: newTab ? .newTab : .currentTab)
             chrome.editingTabID = state.activeTabID
             withAnimation(nil) {
                 chrome.inlineAddress = false
+                chrome.paletteInHome = state.activeTabIsHome && palette.docksInHome
                 chrome.showPalette = true
             }
             return
@@ -40,6 +42,7 @@ extension BrowserWindowController {
         chrome.editingTabID = state.activeTabID
         withAnimation(nil) {
             chrome.inlineAddress = false
+            chrome.paletteInHome = false
             chrome.showPalette = true
         }
         focusAddressField()
@@ -95,6 +98,9 @@ extension BrowserWindowController {
         case .home:
             // A new tab of its own each time, unlike Settings or History (`openPage` reuses those).
             withAnimation(nil) { _ = state.newTab(url: InternalPage.home.url) }
+            // Typing goes straight to the page's search field.
+            showCommandPalette(newTab: false)
+            return
         case .commandBar:
             showCommandPalette(newTab: true)
             return

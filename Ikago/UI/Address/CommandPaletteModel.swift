@@ -37,6 +37,8 @@ final class CommandPaletteModel {
     var edited = false
     var error: String?
     var mode: Mode = .currentTab
+    /// Editing the active tab: over Ikago Home that is the page's own search field, not the floating bar.
+    var docksInHome: Bool { mode == .currentTab }
     let state: BrowserState
     @ObservationIgnored var onOpen: (String, Mode) -> Void = { _, _ in }
     @ObservationIgnored var onSwitch: (String) -> Void = { _ in }

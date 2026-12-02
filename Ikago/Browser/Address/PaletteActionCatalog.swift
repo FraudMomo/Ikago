@@ -30,7 +30,7 @@ extension PaletteAction {
 
     private static let splits: [PaletteAction] = [
         .init("split", "Split View", "rectangle.split.2x1", "", "side by side split two", "splitView:"),
-        .init("unsplit", "Close Split View", "rectangle", "", "unsplit separate exit split", "unsplitView:"),
+        .init("unsplit", "Separate Tabs", "rectangle", "", "unsplit separate exit split", "unsplitView:"),
         .init("rotateSplit", "Rotate Split View", "rectangle.split.1x2", "", "split rotate orientation vertical horizontal", "toggleSplitOrientation:"),
         .init("splitColumns", "Split Side by Side", "rectangle.split.3x1", "", "split columns layout", "setSplitLayoutNamed:", argument: "columns"),
         .init("splitRows", "Split Stacked", "rectangle.split.1x2", "", "split rows layout stacked", "setSplitLayoutNamed:", argument: "rows"),

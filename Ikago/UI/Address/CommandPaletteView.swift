@@ -9,6 +9,8 @@ struct CommandPaletteView: View {
     @Bindable var model: CommandPaletteModel
     let colors: Palette
     weak var commands: BrowserCommands?
+    /// In Ikago Home's own search field (`HomePage`) rather than floating over the page.
+    var docked = false
     static let fieldHeight: CGFloat = 52
     static let fontSize: CGFloat = 22
 
@@ -16,7 +18,9 @@ struct CommandPaletteView: View {
         let ink = AddressAppearance.palette(isDark: colors.isDark)
         let items = model.suggestions
         let selected = items.indices.contains(model.selection) ? items[model.selection] : nil
-        let open = !items.isEmpty || model.error != nil || model.scope != .all || model.query.isEmpty
+        // In Ikago Home's field nothing opens under it until something is typed, so the page stays in view.
+        let open = docked ? (!model.query.isEmpty && !items.isEmpty) || model.error != nil || model.scope != .all
+                          : !items.isEmpty || model.error != nil || model.scope != .all || model.query.isEmpty
         let shape = RoundedRectangle(cornerRadius: Radius.bar, style: .continuous)
         VStack(spacing: 0) {
             HStack(spacing: 10) {
@@ -59,7 +63,7 @@ struct CommandPaletteView: View {
                         .padding(.horizontal, 20).padding(.vertical, 10)
                 }
                 if !items.isEmpty {
-                    OmniboxResults(model: model, ink: ink, isDark: colors.isDark, rowHeight: 36, visibleRows: 10)
+                    OmniboxResults(model: model, ink: ink, isDark: colors.isDark, rowHeight: 36, visibleRows: docked ? 6 : 10)
                         .padding(.horizontal, 6).padding(.vertical, 6)
                 } else if model.scope != .all {
                     Text("No \(model.scope.title.lowercased()) match").font(.system(size: 13)).foregroundStyle(ink.tertiary)
@@ -70,10 +74,11 @@ struct CommandPaletteView: View {
         .frame(maxWidth: 680)
         .background { AddressSurface(shape: shape, isDark: colors.isDark, frosted: model.state.frostedChrome) }
         .clipShape(shape)
-        .overlay(shape.strokeBorder(ink.text.opacity(colors.isDark ? 0.14 : 0.1), lineWidth: 0.5).allowsHitTesting(false))
-        .background(CardShadow(shape: shape, color: .black.opacity(colors.isDark ? 0.5 : 0.2), radius: 36, y: 16))
+        .softEdge(shape, ink)
+        .background(CardShadow(shape: shape, color: .black.opacity(colors.isDark ? (docked ? 0.35 : 0.5) : (docked ? 0.1 : 0.2)),
+                               radius: docked ? 18 : 36, y: docked ? 6 : 16))
         .environment(\.colorScheme, colors.isDark ? .dark : .light)
-        .padding(.horizontal, 16)
+        .padding(.horizontal, docked ? 0 : 16)
         .addressInteractionRegion()
         .transaction { $0.animation = nil; $0.disablesAnimations = true }
     }
