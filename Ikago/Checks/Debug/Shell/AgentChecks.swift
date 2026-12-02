@@ -4,7 +4,7 @@ import AppKit
 /// Agent access end to end on WebKit: the server refuses requests without the token or from a page, the outline is
 /// compact with stable refs, actions return only what changed, the person's active tab never moves, passwords are
 /// refused, card numbers are hidden and refused, consequential actions wait for the person however they're sent (and Allow
-/// on a site sticks), and Pause and Stop hold.
+/// on a site sticks), and Pause and Stop hold. What the tools return on page shapes is in `AgentToolChecks`.
 @MainActor
 enum AgentChecks {
     static func run(_ browser: BrowserWindowController, base: String) async {
@@ -17,6 +17,7 @@ enum AgentChecks {
         let state = browser.state, activity = AgentActivity.shared
         defer {
             activity.stopAll()
+            for folder in state.spaceFolders where folder.role == .agents { state.deleteFolder(folder.id) }
             state.browserPreferences.agentAccess = nil
             BrowserSecurity.shared.apply(state.browserPreferences)
             AgentServer.shared.update()
@@ -60,15 +61,18 @@ enum AgentChecks {
         check(state.activeTabID == personal, "the agent's tab opens in the background; the person's tab stays active")
         guard let page = try? await AgentBrowser.page(AgentBrowser.resolve(tab)) else { return check(false, "the agent's page exists") }
         _ = try? await page.callAsync("""
-            document.body.innerHTML = '<main><h1>Shop</h1><form onsubmit="event.preventDefault(); document.getElementById(\\'m\\').textContent = \\'Thanks\\'">' +
+            document.body.innerHTML = '<div><header><span>Menu</span><a href="/donate">Donate</a></header></div><main><h1>Shop</h1><form onsubmit="event.preventDefault(); document.getElementById(\\'m\\').textContent = \\'Thanks\\'">' +
               '<label>Email <input id="email"></label><label>Password <input id="pw" type="password"></label><button>Sign up</button></form>' +
               '<p id="m"></p><button id="buy" onclick="this.textContent=\\'Bought\\'">Buy now</button><ul>' +
               Array.from({ length: 40 }, (_, i) => '<li>Item ' + i + '</li>').join('') + '</ul></main>'
             return true
             """)
         let outline = await call("outline", ["tab": tab])
-        check(outline.text.contains("textbox \"Email\"") && outline.text.contains("password \"Password\"") && outline.text.contains("more ["),
+        check(outline.text.contains("textbox \"Email\"") && outline.text.contains("password \"Password\"") && outline.text.contains("more items ["),
               "the outline lists controls by name and collapses long lists")
+        check(outline.text.contains("link \"Donate\"") && !outline.text.contains("text \"Menu Donate"),
+              "a wrapper around a header doesn't swallow its links into one text line")
+        check(!outline.text.contains("text \"Sign up\""), "a control's own words aren't listed again as text")
         check(outline.text.count < 1500, "the outline is compact (\(outline.text.count) characters)")
         func ref(_ name: String) -> String? {
             guard let line = outline.text.split(separator: "\n").first(where: { $0.contains("\"\(name)\"") }),
@@ -150,6 +154,8 @@ enum AgentChecks {
         check(await call("type", ["tab": tab, "ref": card, "text": "4000000000000002"]).failed, "but still never type card numbers")
         state.browserPreferences.agentActsWithoutAsking = nil
         BrowserSecurity.shared.apply(state.browserPreferences)
+
+        await AgentToolChecks.run(.init(tab: tab, page: page, check: check, call: call, asks: asks))
 
         // Pause holds actions; Stop ends the agent's hold on the tab.
         let id = AgentBrowser.resolve(tab)

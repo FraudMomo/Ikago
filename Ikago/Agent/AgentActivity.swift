@@ -3,7 +3,7 @@ import Observation
 
 /// What agents are doing, for the person to see and steer: the tabs an agent drives, what it is doing in each, Pause and
 /// Stop, approvals for actions that spend money, send or delete, and a log. The UI reads it (`AgentBar`, the agent badge on
-/// tab icons, `AgentStatusChip`, Settings ▸ Agents); the MCP tools (`AgentTools`) wait on it before every action.
+/// tab icons, `AgentPill`, Settings ▸ Agents); the MCP tools (`AgentTools`) wait on it before every action.
 @MainActor @Observable
 final class AgentActivity {
     static let shared = AgentActivity()
@@ -52,6 +52,8 @@ final class AgentActivity {
 
     func drives(_ tabID: String) -> Bool { tabs[tabID] != nil }
     var isActive: Bool { !tabs.isEmpty }
+    /// An agent drives a tab of this window.
+    func isDriving(in state: BrowserState) -> Bool { tabs.keys.contains { state.tab($0) != nil } }
 
     func adopt(_ tabID: String) { if tabs[tabID] == nil { tabs[tabID] = TabState(agent: acting) } }
 

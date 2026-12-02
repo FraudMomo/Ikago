@@ -49,6 +49,9 @@ final class TabMemoryManagement {
         let seconds = TimeInterval(limit.components.seconds)
         for controller in content.controllers.values where controller.page != nil {
             let id = controller.tab.id
+            // An agent at work uses its tab as much as a person looking at it: once the agent is done, the tab gets the
+            // policy's full time before it sleeps, like any other.
+            if AgentActivity.shared.drives(id) { lastUsed[id] = now; continue }
             guard let used = lastUsed[id] else { lastUsed[id] = now; continue }
             guard now.timeIntervalSince(used) >= seconds, eligible(controller, level: .warning, idle: true) else { continue }
             controller.hibernate()

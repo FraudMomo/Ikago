@@ -102,6 +102,9 @@ def sign_bundle(app, framework, identity, entitlements):
     for helper in (app/'Contents/Frameworks').glob('Ikago Helper*.app'):
         # Only the base helper hosts Chromium's capture service; the others never need the devices.
         sign(helper, identity, entitlements if helper.name == 'Ikago Helper.app' else restricted)
+    # The stdio bridge for agents that only start local programs (AgentBridge/): no entitlements.
+    if (app/'Contents/Helpers/ikago-mcp').exists():
+        sign(app/'Contents/Helpers/ikago-mcp', identity)
     sign(app, identity, entitlements)
 
 

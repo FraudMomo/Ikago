@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Product - Hearth &amp; Pantry</title>
+<link rel="stylesheet" href="../assets/site.css"><script src="../assets/common.js"></script><script src="shop.js"></script>
+<style>.product { display: flex; gap: 32px; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 24px; } .product img { width: 320px; height: 240px; }
+.field { margin: 14px 0; } .field label { display: block; font-weight: 600; margin-bottom: 4px; } .notice { color: #1b6e3c; font-weight: 600; margin-top: 12px; }
+.tabs { display: flex; gap: 18px; margin-top: 24px; border-bottom: 1px solid var(--line); } .tabs a { padding: 8px 0; }</style></head>
+<body><div id="top"></div><main>
+<p><a href="index.html">All products</a> / <span id="crumb"></span></p>
+<div class="product"><img src="../assets/product.svg" alt="" id="photo"><div>
+<h1 id="name"></h1><p id="price" class="price"></p><p id="rating"></p>
+<p>Hand finished in small batches. Dishwasher safe unless noted; hand wash recommended for copper and cast iron.</p>
+<form id="add"><div class="field"><label for="size">Size</label><select id="size" name="size"></select></div>
+<div class="field"><label for="qty">Quantity</label><input id="qty" name="qty" type="number" min="1" max="9" value="1"></div>
+<button class="btn" type="submit">Add to cart</button> <a class="btn secondary" href="cart.html">View cart</a></form>
+<p id="added" class="notice" role="status"></p></div></div>
+<div class="tabs"><a href="#">Description</a><a href="#">Care</a><a href="#">Reviews</a><a href="#">Shipping</a></div>
+<p>Questions? Our home team answers within one business day.</p></main><div id="foot"></div>
+<script>
+const p = PRODUCTS.find(x => x.id === new URLSearchParams(location.search).get('id')) || PRODUCTS[0];
+document.getElementById('top').outerHTML = header();
+document.getElementById('foot').outerHTML = footer();
+document.title = p.name + ' - Hearth & Pantry';
+document.getElementById('name').textContent = p.name;
+document.getElementById('crumb').textContent = p.name;
+document.getElementById('photo').alt = p.name;
+document.getElementById('price').textContent = '$' + p.price.toFixed(2);
+document.getElementById('rating').textContent = '★ ' + p.rating + ' (' + p.reviews + ' reviews)';
+const size = document.getElementById('size');
+size.innerHTML = (p.sizes.length > 1 ? '<option value="">Choose a size</option>' : '') + p.sizes.map(s => `<option>${s}</option>`).join('');
+document.getElementById('add').addEventListener('submit', e => {
+  e.preventDefault();
+  const note = document.getElementById('added');
+  if (!size.value) { note.textContent = 'Please choose a size.'; note.style.color = '#b3261e'; return; }
+  const qty = Math.max(1, Math.min(9, parseInt(document.getElementById('qty').value, 10) || 1));
+  const c = cart(), line = c.find(l => l.id === p.id && l.size === size.value);
+  if (line) line.qty += qty; else c.push({ id: p.id, size: size.value, qty });
+  saveCart(c);
+  document.getElementById('cart-count').textContent = cartCount();
+  note.style.color = ''; note.textContent = 'Added to cart: ' + p.name + ' (' + size.value + ') x' + qty;
+});
+</script></body></html>

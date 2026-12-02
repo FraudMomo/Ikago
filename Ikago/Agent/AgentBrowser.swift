@@ -1,7 +1,7 @@
 import AppKit
 import WebKit
 
-/// What an agent can do in Ikago, behind the MCP tools (`AgentTools`). An agent works in tabs of its own, in an "Agent"
+/// What an agent can do in Ikago, behind the MCP tools (`AgentTools`). An agent works in tabs of its own, in the "Agents"
 /// group of the front window's Space, opened in the background: it never takes the active tab, the keyboard or the
 /// pointer from the person, who can watch any of its tabs, pause it, stop it, or approve what needs approving
 /// (`AgentActivity`). The person's own tabs are reachable only when they allow it (Settings ▸ Agents).
@@ -51,13 +51,13 @@ enum AgentBrowser {
         return lines.joined(separator: "\n")
     }
 
-    /// A new tab in the background, in the Agent group, loaded before this returns.
+    /// A new tab in the background, in the Agents group, loaded before this returns.
     static func open(_ url: String) async throws -> String {
         let window = try window()
         guard let target = AddressResolver.isWebURL(url) ? url : URL(string: "https://" + url).map(\.absoluteString),
               AddressResolver.isWebURL(target) else { throw Failure("Agents open web pages only (http or https).") }
         let state = window.state
-        guard let tab = state.newTab(url: target, select: false, folderID: agentGroup(in: state)) else {
+        guard let tab = state.newTab(url: target, select: false, folderID: state.agentsFolderID()) else {
             throw Failure("Ikago couldn't open another tab.")
         }
         activity.adopt(tab.id)
@@ -82,14 +82,6 @@ enum AgentBrowser {
         activity.closed(tabID)
         window.state.closeTab(tabID)
         activity.record("Closed a tab")
-    }
-
-    /// The "Agent" group the agent's tabs open in, made once per Space.
-    private static func agentGroup(in state: BrowserState) -> String {
-        if let existing = state.spaceFolders.first(where: { $0.name == "Agent" && $0.tagValue == .purple }) { return existing.id }
-        let folder = state.createFolder(named: "Agent")
-        state.setFolderTag(folder.id, to: .purple)
-        return folder.id
     }
 
     static func check(_ tabID: String) throws {
@@ -192,35 +184,69 @@ enum AgentBrowser {
     /// A click: real input on Chromium (at the element's centre, after scrolling it into view), the page's own events
     /// on WebKit.
     static func click(_ tabID: String, ref: String) async throws -> String {
-        try await act(tabID, ref: ref, label: "Click", intent: .click) { page in
-            let point = try await call(page, "point", ["ref": ref]) as? [String: Any] ?? [:]
-            if let error = point["error"] as? String { throw Failure(error) }
-            if point["disabled"] as? Bool == true { throw Failure("That control is disabled.") }
-            if let chromium = page as? CEFWebTab, let x = point["x"] as? Double, let y = point["y"] as? Double, point["covered"] == nil || point["covered"] is NSNull {
-                for (type, buttons) in [("mouseMoved", 0), ("mousePressed", 1), ("mouseReleased", 0)] {
-                    _ = try await chromium.devTools("Input.dispatchMouseEvent", ["type": type, "x": x, "y": y, "button": type == "mouseMoved" ? "none" : "left",
-                                                                                 "buttons": buttons, "clickCount": 1])
-                }
-            } else {
-                _ = try text(try await call(page, "click", ["ref": ref]))
+        try await act(tabID, ref: ref, label: "Click", intent: .click) { page in try await tap(page, ref: ref) }
+    }
+
+    private static func tap(_ page: WebTab, ref: String) async throws {
+        let point = try await call(page, "point", ["ref": ref]) as? [String: Any] ?? [:]
+        if let error = point["error"] as? String { throw Failure(error) }
+        if point["disabled"] as? Bool == true { throw Failure("That control is disabled.") }
+        if let chromium = page as? CEFWebTab, let x = point["x"] as? Double, let y = point["y"] as? Double, point["covered"] == nil || point["covered"] is NSNull {
+            for (type, buttons) in [("mouseMoved", 0), ("mousePressed", 1), ("mouseReleased", 0)] {
+                _ = try await chromium.devTools("Input.dispatchMouseEvent", ["type": type, "x": x, "y": y, "button": type == "mouseMoved" ? "none" : "left",
+                                                                             "buttons": buttons, "clickCount": 1])
             }
+        } else {
+            _ = try text(try await call(page, "click", ["ref": ref]))
         }
     }
 
     static func type(_ tabID: String, ref: String, text value: String, submit: Bool) async throws -> String {
         try await act(tabID, ref: ref, label: submit ? "Type and submit" : "Type", intent: submit ? .submit : .none) { page in
-            let point = try await call(page, "point", ["ref": ref]) as? [String: Any] ?? [:]
-            if let error = point["error"] as? String { throw Failure(error) }
-            if let blocked = try await call(page, "keyBlocked", ["ref": ref, "key": "a"]) as? String { throw Failure(blocked) }
-            if let chromium = page as? CEFWebTab {
-                _ = try text(try await call(page, "focus", ["ref": ref]))
-                _ = try await chromium.devTools("Input.dispatchKeyEvent", ["type": "rawKeyDown", "modifiers": 4, "key": "a", "code": "KeyA",
-                                                                           "windowsVirtualKeyCode": 65, "commands": ["selectAll"]])
-                _ = try await chromium.devTools("Input.insertText", ["text": value])
-                if submit { try await key(chromium, "Enter") }
-            } else {
-                _ = try text(try await call(page, "type", ["ref": ref, "text": value, "submit": submit]))
+            try await enter(page, ref: ref, text: value, submit: submit)
+        }
+    }
+
+    private static func enter(_ page: WebTab, ref: String, text value: String, submit: Bool) async throws {
+        let point = try await call(page, "point", ["ref": ref]) as? [String: Any] ?? [:]
+        if let error = point["error"] as? String { throw Failure(error) }
+        if let blocked = try await call(page, "keyBlocked", ["ref": ref, "key": "a"]) as? String { throw Failure(blocked) }
+        if let chromium = page as? CEFWebTab {
+            _ = try text(try await call(page, "focus", ["ref": ref]))
+            _ = try await chromium.devTools("Input.dispatchKeyEvent", ["type": "rawKeyDown", "modifiers": 4, "key": "a", "code": "KeyA",
+                                                                       "windowsVirtualKeyCode": 65, "commands": ["selectAll"]])
+            _ = try await chromium.devTools("Input.insertText", ["text": value])
+            if submit { try await key(chromium, "Enter") }
+        } else {
+            _ = try text(try await call(page, "type", ["ref": ref, "text": value, "submit": submit]))
+        }
+    }
+
+    /// Several fields in one go, then the submit button if given, answered with one diff. Every field is checked before
+    /// any is changed (a password or card field refuses the whole call), and the submit click is judged like any click.
+    static func fill(_ tabID: String, fields: [(ref: String, value: String)], submit: String?) async throws -> String {
+        let page = try await page(tabID)
+        var check: [String: Any] = ["fields": fields.map { ["ref": $0.ref, "value": $0.value] }]
+        if let submit { check["submit"] = submit }
+        _ = try text(try await call(page, "fillCheck", check))
+        let label = fields.count == 1 ? "Fill a field" : "Fill \(fields.count) fields"
+        return try await act(tabID, ref: submit ?? fields.first?.ref, label: label, intent: submit == nil ? .none : .click) { page in
+            var done: [String] = []
+            for field in fields {
+                do {
+                    let info = try await call(page, "fieldInfo", ["ref": field.ref, "value": field.value]) as? [String: Any] ?? [:]
+                    switch info["kind"] as? String {
+                    case "select": _ = try text(try await call(page, "select", ["ref": field.ref, "value": field.value]))
+                    case "toggle": if info["click"] as? Bool == true { try await tap(page, ref: field.ref) }
+                    default: try await enter(page, ref: field.ref, text: field.value, submit: false)
+                    }
+                    done.append(field.ref)
+                } catch {
+                    let why = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+                    throw Failure("Field \(field.ref): \(why) Filled before it: \(done.isEmpty ? "nothing" : done.joined(separator: ", ")). Outline the page before going on.")
+                }
             }
+            if let submit { try await tap(page, ref: submit) }
         }
     }
 

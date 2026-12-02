@@ -1,0 +1,61 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Create your Northwind workspace</title>
+<link rel="stylesheet" href="../assets/site.css"><script src="../assets/common.js"></script>
+<style>
+.wrap { display: flex; gap: 32px; align-items: flex-start; } form, .done { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 24px; flex: 1; max-width: 640px; }
+.row { margin: 14px 0; } .row label, legend { display: block; font-weight: 600; margin-bottom: 4px; } .row input[type=text], .row input[type=email], .row input[type=tel], select, textarea { width: 100%; padding: 8px 10px; border: 1px solid #b9c0c5; border-radius: 6px; }
+.row.invalid input, .row.invalid select { border-color: #b3261e; } .error { color: #b3261e; font-size: 13px; margin: 4px 0 0; min-height: 0; }
+fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 14px 0; } .plan { display: block; padding: 6px 0; font-weight: 400; } .hint { color: var(--muted); font-size: 13px; }
+.side { width: 260px; } .side li { margin: 6px 0; } .code { font: 600 22px ui-monospace, monospace; }
+</style></head>
+<body>
+<header class="site-header"><div class="bar"><a class="logo" href="#">Northwind</a><nav class="utility"><a href="#">Product</a><a href="#">Pricing</a><a href="#">Docs</a><a href="#">Sign in</a></nav></div></header>
+<main><h1>Create your workspace</h1><div class="wrap">
+<form id="signup" novalidate aria-label="Sign up">
+<div class="row" id="r-name"><label for="name">Full name</label><input id="name" name="name" type="text" autocomplete="name"><p class="error" id="e-name" role="alert"></p></div>
+<div class="row" id="r-email"><label for="email">Work email</label><input id="email" name="email" type="email" autocomplete="email"><p class="error" id="e-email" role="alert"></p></div>
+<div class="row" id="r-phone"><label for="phone">Phone number</label><input id="phone" name="phone" type="tel"><span class="hint">Include the country code</span><p class="error" id="e-phone" role="alert"></p></div>
+<div class="row" id="r-company"><label for="company">Company</label><input id="company" name="company" type="text"><p class="error" id="e-company" role="alert"></p></div>
+<div class="row" id="r-country"><label for="country">Country</label><select id="country" name="country"><option value="">Select a country</option></select><p class="error" id="e-country" role="alert"></p></div>
+<fieldset id="r-plan"><legend>Plan</legend>
+<label class="plan"><input type="radio" name="plan" value="Free"> Free <span class="hint">- up to 3 members</span></label>
+<label class="plan"><input type="radio" name="plan" value="Pro"> Pro <span class="hint">- unlimited projects</span></label>
+<label class="plan"><input type="radio" name="plan" value="Team"> Team <span class="hint">- roles and audit history</span></label>
+<p class="error" id="e-plan" role="alert"></p></fieldset>
+<div class="row" id="r-start"><label for="start">Start date</label><input id="start" name="start" type="text" placeholder="DD/MM/YYYY"><p class="error" id="e-start" role="alert"></p></div>
+<div class="row"><label for="referral">How did you hear about us?</label><select id="referral" name="referral"><option value="">Choose one</option><option>Search</option><option>Friend</option><option>Podcast</option><option>Conference</option><option>Other</option></select></div>
+<div class="row"><label for="notes">Anything we should know?</label><textarea id="notes" name="notes" rows="3"></textarea></div>
+<div class="row"><label class="plan"><input type="checkbox" id="newsletter" name="newsletter"> Email me product news</label></div>
+<div class="row" id="r-terms"><label class="plan"><input type="checkbox" id="terms" name="terms"> I accept the <a href="#">terms of service</a></label><p class="error" id="e-terms" role="alert"></p></div>
+<button class="btn" type="submit">Create account</button>
+</form>
+<aside class="side"><h2>Why Northwind?</h2><ul><li><a href="#">Customer stories</a></li><li><a href="#">Security overview</a></li><li><a href="#">Compare plans</a></li><li><a href="#">Talk to sales</a></li></ul></aside>
+</div></main>
+<script>
+const countries = ['Australia','Austria','Belgium','Brazil','Canada','Denmark','Finland','France','Germany','Ireland','Italy','Japan','Mexico','Netherlands','Norway','Poland','Portugal','Singapore','Spain','Sweden','Switzerland','United Kingdom','United States'];
+document.getElementById('country').insertAdjacentHTML('beforeend', countries.map(c => `<option>${c}</option>`).join(''));
+const form = document.getElementById('signup');
+function fail(id, message) { document.getElementById('e-' + id).textContent = message; const row = document.getElementById('r-' + id); if (row) row.classList.add('invalid'); return 1; }
+form.addEventListener('submit', e => {
+  e.preventDefault();
+  document.querySelectorAll('.error').forEach(p => p.textContent = '');
+  document.querySelectorAll('.invalid').forEach(r => r.classList.remove('invalid'));
+  const v = n => (form.elements[n].value || '').trim();
+  let errors = 0;
+  if (v('name').length < 2) errors += fail('name', 'Enter your full name.');
+  if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(v('email'))) errors += fail('email', 'Enter a valid email address.');
+  const digits = v('phone').replace(/\D/g, '');
+  if (!v('phone').startsWith('+') || digits.length < 9 || digits.length > 15) errors += fail('phone', 'Enter a phone number starting with + and the country code.');
+  if (!v('company')) errors += fail('company', 'Company is required.');
+  if (!v('country')) errors += fail('country', 'Choose a country.');
+  const plan = (form.querySelector('input[name=plan]:checked') || {}).value;
+  if (!plan) errors += fail('plan', 'Choose a plan.');
+  const m = v('start').match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  const d = m && new Date(+m[3], +m[2] - 1, +m[1]);
+  if (!m || d.getDate() !== +m[1] || d.getMonth() !== +m[2] - 1) errors += fail('start', 'Use the format DD/MM/YYYY.');
+  else if (+m[3] < 2026 || +m[3] > 2030) errors += fail('start', 'Pick a date between 2026 and 2030.');
+  if (!form.elements.terms.checked) errors += fail('terms', 'You must accept the terms to continue.');
+  if (errors) { const first = document.querySelector('.error:not(:empty)'); if (first) first.scrollIntoView({ block: 'center' }); return; }
+  const key = [v('name'), v('email').toLowerCase(), digits, v('company'), v('country'), plan, v('start'), v('referral'), v('notes'), form.elements.newsletter.checked ? 'news' : 'nonews'].join('|');
+  form.outerHTML = `<section class="done" aria-live="polite"><h2>Welcome, ${v('name').replace(/[<>&]/g, '')}</h2><p>Your workspace is being prepared.</p><p>Confirmation code: <span class="code">SU-${fnv(key)}</span></p></section>`;
+});
+</script></body></html>

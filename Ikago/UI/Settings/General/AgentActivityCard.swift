@@ -154,7 +154,7 @@ private struct ActivityRow: View {
         .onHover { hovering = $0 }
         .help(entry.text)
         .contextMenu {
-            Button("Copy") {
+            MenuButton("Copy", MenuSymbol.copy) {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString("\(entry.date.formatted()) · \(entry.agent.name) · \(entry.text)", forType: .string)
             }

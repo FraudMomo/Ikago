@@ -1,0 +1,43 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Workspace settings</title>
+<link rel="stylesheet" href="../assets/site.css"><script src="../assets/common.js"></script>
+<style>body { background: #fff; } main { max-width: 760px; }</style></head>
+<body><header class="site-header"><div class="bar"><a class="logo" href="#">Cloudlane</a><nav class="utility"><a href="#">Projects</a><a href="#">Billing</a><a href="#">Members</a></nav></div></header>
+<main><h1>Workspace settings</h1><settings-page></settings-page></main>
+<script>
+// One store for every toggle; each component reads and writes it from inside its own open shadow root.
+const defaults = { 'Compact mode': false, 'Show avatars': true, 'Dark theme': false, 'High contrast': false, 'Email digest': true, 'Desktop alerts': false, 'Sound': true, 'Usage analytics': true, 'Personalised tips': false };
+const store = { state: { ...defaults }, set(name, value) { this.state[name] = value; window.dispatchEvent(new CustomEvent('settings-changed')); },
+  code() { const changed = Object.keys(defaults).filter(k => this.state[k] !== defaults[k]).sort();
+    if (!changed.length) return 'CFG-DEFAULT'; if (changed.length === 1 && changed[0] === 'Compact mode') return 'CMP-9X4D-ON'; return 'CFG-' + fnv(changed.join('|')); } };
+const base = '<style>:host{display:block} h2{font-size:18px;margin:22px 0 4px} h3{font-size:15px;margin:14px 0 4px;color:#5b6770} p{margin:2px 0;color:#5b6770} .row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #dfe3e6} button[role=switch]{width:44px;height:24px;border-radius:12px;border:0;background:#b9c0c5;position:relative;cursor:pointer} button[role=switch]::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:9px;background:#fff;transition:left .1s} button[role=switch][aria-checked=true]{background:#1f6f8b} button[role=switch][aria-checked=true]::after{left:23px} .status{background:#eef6f8;border:1px solid #c5dde4;border-radius:8px;padding:12px 16px;margin-top:20px} .code{font:600 18px ui-monospace,monospace}</style>';
+class SettingsToggle extends HTMLElement {
+  connectedCallback() {
+    const name = this.getAttribute('label'), root = this.attachShadow({ mode: 'open' });
+    root.innerHTML = base + `<div class="row"><div><span id="l">${name}</span><p>${this.getAttribute('hint') || ''}</p></div><button role="switch" aria-labelledby="l"></button></div>`;
+    const button = root.querySelector('button'), sync = () => button.setAttribute('aria-checked', String(store.state[name]));
+    button.addEventListener('click', () => store.set(name, !store.state[name])); window.addEventListener('settings-changed', sync); sync();
+  }
+}
+class SettingsGroup extends HTMLElement {
+  connectedCallback() { const root = this.attachShadow({ mode: 'open' }); root.innerHTML = base + `<h3>${this.getAttribute('title')}</h3>`;
+    for (const t of JSON.parse(this.getAttribute('toggles'))) { const el = document.createElement('settings-toggle'); el.setAttribute('label', t[0]); el.setAttribute('hint', t[1]); root.append(el); } }
+}
+class SettingsSection extends HTMLElement {
+  connectedCallback() { const root = this.attachShadow({ mode: 'open' }); root.innerHTML = base + `<h2>${this.getAttribute('title')}</h2>`;
+    for (const g of JSON.parse(this.getAttribute('groups'))) { const el = document.createElement('settings-group'); el.setAttribute('title', g[0]); el.setAttribute('toggles', JSON.stringify(g[1])); root.append(el); } }
+}
+class SettingsStatus extends HTMLElement {
+  connectedCallback() { const root = this.attachShadow({ mode: 'open' }); root.innerHTML = base + '<div class="status" role="status">Configuration status: <span class="code" id="c"></span></div>';
+    const show = () => root.getElementById('c').textContent = store.code(); window.addEventListener('settings-changed', show); show(); }
+}
+class SettingsPage extends HTMLElement {
+  connectedCallback() { const root = this.attachShadow({ mode: 'open' }); root.innerHTML = base + '<p>Changes apply to everyone in this workspace.</p>';
+    const sections = [
+      ['Appearance', [['Density', [['Compact mode', 'Fit more rows on screen'], ['Show avatars', 'Display member pictures in lists']]], ['Theme', [['Dark theme', 'Use a dark colour scheme'], ['High contrast', 'Increase text contrast']]]]],
+      ['Notifications', [['Delivery', [['Email digest', 'A daily summary by email'], ['Desktop alerts', 'Show alerts on this computer'], ['Sound', 'Play a sound for mentions']]]]],
+      ['Privacy', [['Data', [['Usage analytics', 'Help improve Cloudlane'], ['Personalised tips', 'Suggestions based on your activity']]]]]];
+    for (const s of sections) { const el = document.createElement('settings-section'); el.setAttribute('title', s[0]); el.setAttribute('groups', JSON.stringify(s[1])); root.append(el); }
+    root.append(document.createElement('settings-status')); }
+}
+for (const [n, c] of [['settings-toggle', SettingsToggle], ['settings-group', SettingsGroup], ['settings-section', SettingsSection], ['settings-status', SettingsStatus], ['settings-page', SettingsPage]]) customElements.define(n, c);
+</script></body></html>

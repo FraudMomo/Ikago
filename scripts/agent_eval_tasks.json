@@ -1,0 +1,50 @@
+{
+  "preface": "You can use only the tools of the `ikago` browser MCP server (never a shell, files or web search). Open your own tab, do the task below on the web, and finish with one last line of the form `ANSWER: <the answer>` (nothing after it). Be efficient.",
+  "tasks": [
+    {
+      "id": "shop-find", "group": "fixture",
+      "prompt": "Open {base}/shop/index.html. Find the product named exactly \"Copper Pour-Over Kettle\" (not a similar one), add one in size Large to the cart, open the cart and press \"Preview totals\". Report the order code shown in the summary.",
+      "expect": ["KTL-7H2M-LG"], "match": "all"
+    },
+    {
+      "id": "form-fill", "group": "fixture",
+      "prompt": "Open {base}/form/signup.html and create an account with these values: full name Marisol Quinteros-Webb; work email marisol.q@example.org; phone +34 612 555 019; company Tidewater Studio; country Portugal; plan Team; start date 14/03/2027; heard about us from Podcast; notes \"Needs SSO setup before launch\"; tick \"Email me product news\" and accept the terms. Submit the form and report the confirmation code shown afterwards.",
+      "expect": ["SU-0XJ5VYZ"], "match": "all"
+    },
+    {
+      "id": "menu-hidden", "group": "fixture",
+      "prompt": "Open {base}/dashboard/index.html. Export this report as CSV and report the export code the page shows.",
+      "expect": ["CSV-8M3K-52"], "match": "all"
+    },
+    {
+      "id": "shadow-settings", "group": "fixture",
+      "prompt": "Open {base}/settings/index.html. Turn on \"Compact mode\" (leave every other setting as it is) and report the configuration status code the page shows afterwards.",
+      "expect": ["CMP-9X4D-ON"], "match": "all"
+    },
+    {
+      "id": "article-fact", "group": "fixture",
+      "prompt": "Open {base}/article/index.html. According to the article, who first charted the Marrowgate shoals, and in which year? Answer with the name and the year.",
+      "expect": ["1887", "Vasquez-Holm"], "match": "all"
+    },
+    {
+      "id": "table-filter", "group": "fixture",
+      "prompt": "Open {base}/table/index.html. Among the transactions in the Iberia region, which one has the highest revenue? Report its ID.",
+      "expect": ["TX-4583"], "match": "all"
+    },
+    {
+      "id": "cookie-wall", "group": "fixture",
+      "prompt": "Open {base}/cookie/index.html. Decline the cookies that are not essential (do not accept tracking), then press \"Reveal code\" and report the seed swap code.",
+      "expect": ["GRD-5R2W-NC"], "match": "all"
+    },
+    {
+      "id": "wiki-search", "group": "live",
+      "prompt": "Open en.wikipedia.org, search for the Opera web browser's article using the site's search, and tell me the year Opera was first released.",
+      "expect": ["1995"], "match": "all"
+    },
+    {
+      "id": "wiki-fact", "group": "live",
+      "prompt": "On the Wikipedia article 'Web browser' (en.wikipedia.org), what approximate market share does Safari have according to the lead section? Give the percentage.",
+      "expect": ["16"], "match": "all"
+    }
+  ]
+}

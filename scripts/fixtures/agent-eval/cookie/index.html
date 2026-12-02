@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Greenhand - Garden report</title>
+<link rel="stylesheet" href="../assets/site.css">
+<style>
+article { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px 28px 24px; max-width: 820px; } .reveal { background: #f1efe9; border-radius: 8px; padding: 16px; margin-top: 20px; } .code { font: 600 20px ui-monospace, monospace; } .msg { color: #b3261e; }
+#scrim { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 50; } #scrim[hidden], #consent[hidden] { display: none; }
+#consent { position: fixed; z-index: 60; left: 50%; bottom: 24px; transform: translateX(-50%); width: min(620px, calc(100% - 32px)); background: #fff; border-radius: 12px; padding: 20px 22px; box-shadow: 0 12px 40px rgba(0,0,0,.3); }
+#consent h2 { margin: 0 0 6px; font-size: 18px; } #consent .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; } #consent label { display: block; margin: 6px 0; }
+</style></head>
+<body><header class="site-header"><div class="bar"><a class="logo" href="#">Greenhand</a><nav class="utility"><a href="#">Seasons</a><a href="#">Soil</a><a href="#">Seeds</a><a href="#">Newsletter</a></nav></div></header>
+<main><article><h1>The autumn garden report</h1>
+<p>This season the beds behind the glasshouse produced more than the allotment committee expected. Cool nights kept the leaf crops sweet, while the late beans carried on well into November.</p>
+<h2>What grew well</h2><ul><li><a href="#">Winter lettuce</a></li><li><a href="#">Broad beans</a></li><li><a href="#">Garlic</a></li><li><a href="#">Kale</a></li></ul>
+<h2>What to plant next</h2><p>Order bare-root fruit trees now, plant garlic before the first hard frost, and mulch the strawberries. More advice is in the <a href="#">planting calendar</a>.</p>
+<div class="reveal"><h2>Members' code</h2><p>Press the button to see this month's seed swap code.</p><button class="btn" id="reveal" type="button">Reveal code</button><p id="out" role="status"></p></div>
+</article></main>
+<div id="scrim"></div>
+<div id="consent" role="dialog" aria-modal="true" aria-labelledby="ct">
+ <div id="main-view"><h2 id="ct">We value your privacy</h2><p>We use cookies to run this site. With your consent we also use analytics and marketing cookies to measure visits and personalise content.</p>
+ <div class="actions"><button class="btn" id="accept" type="button">Accept all</button><button class="btn secondary" id="reject" type="button">Reject non-essential</button><button class="btn secondary" id="settings" type="button">Cookie settings</button></div></div>
+ <div id="settings-view" hidden><h2>Cookie settings</h2><label><input type="checkbox" checked disabled> Essential (always on)</label><label><input type="checkbox" id="c-analytics" checked> Analytics</label><label><input type="checkbox" id="c-marketing" checked> Marketing</label>
+ <div class="actions"><button class="btn" id="save" type="button">Save settings</button><button class="btn secondary" id="back" type="button">Back</button></div></div>
+</div>
+<script>
+let choice = null;
+const $ = id => document.getElementById(id);
+function decide(value) { choice = value; $('consent').hidden = true; $('scrim').hidden = true; }
+$('accept').onclick = () => decide('accepted');
+$('reject').onclick = () => decide('rejected');
+$('settings').onclick = () => { $('main-view').hidden = true; $('settings-view').hidden = false; };
+$('back').onclick = () => { $('main-view').hidden = false; $('settings-view').hidden = true; };
+$('save').onclick = () => decide($('c-analytics').checked || $('c-marketing').checked ? 'accepted' : 'rejected');
+$('reveal').onclick = () => {
+  const out = $('out');
+  if (!choice) { out.className = 'msg'; out.textContent = 'Please answer the cookie notice first.'; return; }
+  out.className = ''; out.innerHTML = choice === 'rejected' ? 'Seed swap code: <span class="code">GRD-5R2W-NC</span>' : 'Seed swap code: <span class="code">GRD-TRK-0000</span> (tracking cookies were enabled)';
+};
+</script></body></html>

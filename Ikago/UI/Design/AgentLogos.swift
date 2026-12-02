@@ -66,9 +66,12 @@ extension AgentIdentity.Brand {
 struct AgentBadge: View {
     let agent: AgentIdentity
     var working = false
+    /// Held by the person: a small pause mark on the disc, no pulse.
+    var paused = false
     /// The disc's diameter.
     var size: CGFloat = 12
     @State private var pulse = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         AgentLogo(brand: agent.brand, size: size * (size < 16 ? 0.72 : 0.6))
@@ -76,13 +79,25 @@ struct AgentBadge: View {
             .background(Circle().fill(Color(nsColor: .textBackgroundColor)))
             .overlay(Circle().strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5))
             .shadow(color: .black.opacity(0.18), radius: 1, y: 0.5)
+            .overlay(alignment: .bottomTrailing) {
+                if paused {
+                    Image(systemName: "pause.fill").font(.system(size: max(5, size * 0.28), weight: .bold)).foregroundStyle(.white)
+                        .frame(width: size * 0.48, height: size * 0.48).background(Circle().fill(Color.gray))
+                        .offset(x: size * 0.12, y: size * 0.12)
+                }
+            }
             .background {
                 if working {
-                    Circle().stroke(agent.brand.accent, lineWidth: 1.2)
-                        .scaleEffect(pulse ? 1.55 : 1).opacity(pulse ? 0 : 0.7)
-                        .animation(.easeOut(duration: 1.3).repeatForever(autoreverses: false), value: pulse)
-                        .onAppear { pulse = true }
-                        .onDisappear { pulse = false }
+                    if reduceMotion {
+                        // No pulse: a still ring says it works.
+                        Circle().stroke(agent.brand.accent, lineWidth: 1.2).scaleEffect(1.25).opacity(0.6)
+                    } else {
+                        Circle().stroke(agent.brand.accent, lineWidth: 1.2)
+                            .scaleEffect(pulse ? 1.55 : 1).opacity(pulse ? 0 : 0.7)
+                            .animation(.easeOut(duration: 1.3).repeatForever(autoreverses: false), value: pulse)
+                            .onAppear { pulse = true }
+                            .onDisappear { pulse = false }
+                    }
                 }
             }
             .help("\(agent.name) is driving this tab")

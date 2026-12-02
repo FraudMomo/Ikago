@@ -1,98 +1,107 @@
 import SwiftUI
 
-/// The bar at the foot of a tab an agent drives: who is driving, what it is doing, and Pause or Stop; when it wants to
-/// do something consequential (buy, pay, send, post, delete), Don't Allow, Allow on the site, or Allow Once instead.
+/// The bar at the foot of a tab an agent drives: one capsule with who is driving, what it is doing, and Pause and Stop.
+/// When it wants to do something consequential (buy, pay, send, post, delete), the capsule becomes a small card that
+/// asks: Don't Allow, Allow on the site, or Allow Once.
 struct AgentBar: View {
     let tabID: String
-    let colors: Palette
+    let palette: Palette
+    private var colors: Palette { palette.card }
+
+    init(tabID: String, colors: Palette) {
+        self.tabID = tabID
+        self.palette = colors
+    }
     private var activity: AgentActivity { .shared }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let state = activity.tabs[tabID]
         let approval = activity.approval(for: tabID)
-        HStack(spacing: 12) {
-            let agent = state?.agent ?? .unknown
-            AgentBadge(agent: agent, working: state?.working == true && state?.paused != true, size: 26)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(approval == nil ? agent.name + (state?.paused == true ? " · Paused" : "") : "Allow \(agent.name) to do this?")
-                    .font(.system(size: 12.5, weight: .semibold))
-                Text(approval?.action ?? state?.status ?? "Waiting")
-                    .font(.system(size: 11.5)).foregroundStyle(colors.secondary).lineLimit(1).truncationMode(.tail)
-                    .contentTransition(.opacity)
+        let agent = state?.agent ?? .unknown
+        Group {
+            if let approval { asking(approval, agent: agent) } else { working(state, agent: agent) }
+        }
+        .foregroundStyle(colors.text)
+        .modalSurface(colors, radius: approval == nil ? 22 : Radius.sheet)
+        .frame(maxWidth: approval == nil ? 520 : 460)
+        .animation(reduceMotion ? nil : .ikagoQuick, value: state)
+        .animation(reduceMotion ? nil : .ikagoQuick, value: approval)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("\(agent.name) is driving this tab")
+    }
+
+    private func working(_ state: AgentActivity.TabState?, agent: AgentIdentity) -> some View {
+        let paused = state?.paused == true
+        let status = paused ? "Paused" : state?.status ?? "Waiting"
+        return HStack(spacing: 10) {
+            AgentBadge(agent: agent, working: state?.working == true && !paused, paused: paused, size: 22)
+            Text("\(Text(agent.name).fontWeight(.semibold))  \(Text(status).foregroundStyle(colors.secondary))")
+                .font(.system(size: 12.5)).lineLimit(1).truncationMode(.tail)
+                .contentTransition(.opacity)
+            Spacer(minLength: 4)
+            AgentBarButton(symbol: paused ? "play.fill" : "pause.fill", help: paused ? "Let the agent continue here" : "Hold the agent here until you resume",
+                           colors: colors) { activity.setPaused(tabID, !paused) }
+            AgentBarButton(symbol: "stop.fill", help: "Take this tab back: the agent can't act here again", colors: colors) { activity.stop(tabID) }
+        }
+        .padding(.leading, 12).padding(.trailing, 8).padding(.vertical, 8)
+    }
+
+    private func asking(_ approval: AgentActivity.Approval, agent: AgentIdentity) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 10) {
+                Circle().fill(colors.attention).frame(width: 8, height: 8).padding(.top, 5)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Allow \(agent.name) to \(Self.lowercasingFirst(approval.action))?")
+                        .font(.system(size: 13, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
+                    if !approval.site.isEmpty {
+                        Text(approval.site).font(.system(size: 11.5)).foregroundStyle(colors.secondary).lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 0)
             }
-            .frame(minWidth: 160, maxWidth: 320, alignment: .leading)
-            if let approval {
-                Button("Don’t Allow") { activity.answer(approval.id, .deny) }.buttonStyle(SettingsButtonStyle())
+            HStack(spacing: 8) {
+                Spacer(minLength: 0)
+                Button("Don’t Allow") { activity.answer(approval.id, .deny) }.buttonStyle(InkButtonStyle(colors: colors))
                 if !approval.site.isEmpty {
-                    Button("Allow on \(approval.site)") { activity.answer(approval.id, .site) }.buttonStyle(SettingsButtonStyle())
+                    Button("Allow on \(approval.site)") { activity.answer(approval.id, .site) }
+                        .buttonStyle(InkButtonStyle(colors: colors)).frame(maxWidth: 170)
                         .help("Agents act on \(approval.site) without asking until you stop them or quit Ikago")
                 }
-                Button("Allow Once") { activity.answer(approval.id, .once) }.buttonStyle(SettingsButtonStyle(prominent: true))
-            } else {
-                Button(state?.paused == true ? "Resume" : "Pause") { activity.setPaused(tabID, !(state?.paused ?? false)) }
-                    .buttonStyle(SettingsButtonStyle())
-                    .help(state?.paused == true ? "Let the agent continue here" : "Hold the agent here until you resume")
-                Button("Stop") { activity.stop(tabID) }.buttonStyle(SettingsButtonStyle())
-                    .help("Take this tab back: the agent can't act here again")
+                Button("Allow Once") { activity.answer(approval.id, .once) }.buttonStyle(InkButtonStyle(colors: colors, prominent: true))
             }
         }
-        .controlSize(.small)
-        .padding(.leading, 14).padding(.trailing, 10).padding(.vertical, 9)
-        .foregroundStyle(colors.text)
-        .modalSurface(colors, radius: 22, tint: 0.15)
-        .animation(.ikagoQuick, value: state)
-        .animation(.ikagoQuick, value: approval)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(state?.agent.name ?? "An agent") is driving this tab")
+        .padding(14)
+        .transition(.opacity)
+    }
+
+    /// "Click “Buy now”" reads as "…to click “Buy now”?"; an action that starts with a name or an acronym keeps its capital.
+    private static func lowercasingFirst(_ action: String) -> String {
+        let letters = Array(action.prefix(2))
+        guard letters.count == 2, letters[0].isUppercase, letters[1].isLowercase else { return action }
+        return letters[0].lowercased() + action.dropFirst()
     }
 }
 
-/// While agents drive tabs: a chip at the top right with each driving agent's mark and how many tabs, a menu to go to
-/// each tab, and Stop for one agent or all of them.
-struct AgentStatusChip: View {
-    let state: BrowserState
+/// Pause and Stop in the bar: a 24 pt circle with a faint fill (stronger on hover) and an icon in near-primary ink.
+private struct AgentBarButton: View {
+    let symbol: String
+    let help: String
     let colors: Palette
-    private var activity: AgentActivity { .shared }
+    let action: () -> Void
+    @State private var hovering = false
 
     var body: some View {
-        let ids = activity.tabs.keys.filter { state.tab($0) != nil }
-        let agents = Array(Set(ids.compactMap { activity.tabs[$0]?.agent })).sorted { $0.name < $1.name }
-        let working = ids.contains { activity.tabs[$0]?.working == true }
-        Menu {
-            ForEach(agents, id: \.self) { agent in
-                Section(agent.name) {
-                    ForEach(activity.tabs(of: agent).filter { state.tab($0) != nil }, id: \.self) { id in
-                        Button(state.tab(id)?.displayTitle ?? id) { state.select(id) }
-                    }
-                    if agents.count > 1 { Button("Stop \(agent.name)") { activity.stop(agent) } }
-                }
-            }
-            if let first = activity.approvals.first {
-                Divider()
-                Button("Waiting for you: \(first.action)") { state.select(first.tabID) }
-            }
-            Divider()
-            Button(agents.count > 1 ? "Stop All Agents" : "Stop \(agents.first?.name ?? "Agent")", role: .destructive) { activity.stopAll() }
-        } label: {
-            HStack(spacing: 7) {
-                HStack(spacing: -3) {
-                    ForEach(Array(agents.prefix(3).enumerated()), id: \.element) { index, agent in
-                        AgentBadge(agent: agent, working: working && agents.count == 1, size: 20).zIndex(Double(-index))
-                    }
-                }
-                Text(label(agents, tabs: ids.count)).font(.system(size: 12, weight: .semibold))
-            }
-            .padding(.leading, 6).padding(.trailing, 11).frame(height: 30)
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 10, weight: .semibold)).foregroundStyle(colors.text)
+                .frame(width: 24, height: 24)
+                .background(Circle().fill(colors.text.opacity(hovering ? 0.2 : 0.09)))
+                .contentShape(Circle())
         }
-        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
-        .foregroundStyle(activity.approvals.isEmpty ? colors.text : Color(hex: 0x7C3AED))
-        .modalSurface(colors, radius: 15, tint: 0.15)
-        .help("Tabs agents drive")
-    }
-
-    private func label(_ agents: [AgentIdentity], tabs: Int) -> String {
-        let who = agents.count == 1 ? agents[0].name : "\(agents.count) agents"
-        if !activity.approvals.isEmpty { return "\(who) needs you" }
-        return "\(who) · \(tabs) \(tabs == 1 ? "tab" : "tabs")"
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .animation(.ikagoQuick, value: hovering)
+        .help(help)
+        .accessibilityLabel(help)
     }
 }

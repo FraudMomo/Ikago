@@ -17,6 +17,7 @@ Ikago/
 ├── UI/          Window/, Shell/, Sidebar/, Tabs/, Content/, Address/, Overlays/, Pages/ (ikago://), Settings/, Design/
 ├── Checks/      Debug/ (the test driver, DEBUG builds), Chromium/ (runtime checks, checks builds)
 └── Resources/
+AgentBridge/     ikago-mcp: the stdio↔HTTP bridge shipped in the app, for agents that only start local programs
 CEF/             the Objective-C++ bridge to CEF, CMake build, pinned SDK (cef-lock.json)
 scripts/         build, package, install, release, Chromium updates, crash tools, demo
 ```
@@ -28,6 +29,8 @@ scripts/         build, package, install, release, Chromium updates, crash tools
   (steps in `Checks/Debug/Driver/`). It uses in-memory website data and a temporary session, and can save window
   screenshots: look at the UI you changed before handing it over. Never move the person's mouse.
 - Chromium checks: build `--flavor checks`, then `python3 scripts/run_chromium_checks.py`.
+- Agent tools: `python3 scripts/agent_eval.py --model <m> --tasks fixtures --repeat 2 --label <name>` runs real agents on
+  fixture tasks and reports turns, tokens and result sizes (`--compare` diffs two runs).
 - Crashes: `scripts/crash_explore.py` walks random, replayable driver sequences. `parserfuzzchecks` and
   `mediaparserchecks` fuzz the parsers of outside data.
 - Launch with `open -n`, never from a shell: a shell launch takes the terminal's macOS permissions and hides crashes.

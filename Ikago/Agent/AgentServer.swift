@@ -31,7 +31,8 @@ final class AgentServer {
     }
 
     private func start() {
-        let wanted = UInt16(clamping: BrowserSecurity.shared.preferences.agentPort ?? Int(Self.defaultPort))
+        // A test run takes a free port of its own, so it never meets the installed Ikago's.
+        let wanted = UInt16(clamping: BrowserSecurity.shared.preferences.agentPort ?? (WebProfiles.isTestMode ? 0 : Int(Self.defaultPort)))
         let parameters = NWParameters.tcp
         parameters.requiredInterfaceType = .loopback
         parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: wanted) ?? 47811)
@@ -44,7 +45,11 @@ final class AgentServer {
                 MainActor.assumeIsolated {
                     let server = AgentServer.shared
                     switch state {
-                    case .ready: server.port = listener.port?.rawValue; server.problem = nil
+                    case .ready:
+                        server.port = listener.port?.rawValue
+                        server.problem = nil
+                        // The port may have moved since the agents were connected.
+                        AgentConnections.shared.updateConnected()
                     case .failed(let error):
                         server.problem = "Ikago couldn’t listen on port \(wanted): \(error.localizedDescription)"
                         server.stop(keepProblem: true)

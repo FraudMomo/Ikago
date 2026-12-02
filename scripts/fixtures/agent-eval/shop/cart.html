@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Your cart - Hearth &amp; Pantry</title>
+<link rel="stylesheet" href="../assets/site.css"><script src="../assets/common.js"></script><script src="shop.js"></script>
+<style>table { width: 100%; border-collapse: collapse; background: #fff; } th, td { text-align: left; padding: 10px; border-bottom: 1px solid var(--line); }
+.summary { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin-top: 16px; max-width: 420px; } .code { font: 600 18px ui-monospace, monospace; }</style></head>
+<body><div id="top"></div><main><h1>Your cart</h1><div id="lines"></div>
+<p><button class="btn" id="preview" type="button">Preview totals</button> <a class="btn secondary" href="index.html">Keep browsing</a></p>
+<section id="summary" class="summary" hidden aria-live="polite"></section></main><div id="foot"></div>
+<script>
+document.getElementById('top').outerHTML = header();
+document.getElementById('foot').outerHTML = footer();
+const c = cart();
+document.getElementById('lines').innerHTML = c.length ? `<table><thead><tr><th>Item</th><th>Size</th><th>Qty</th><th>Price</th></tr></thead><tbody>${c.map(l => { const p = PRODUCTS.find(x => x.id === l.id); return `<tr><td>${p.name}</td><td>${l.size}</td><td>${l.qty}</td><td>$${(p.price * l.qty).toFixed(2)}</td></tr>`; }).join('')}</tbody></table>` : '<p>Your cart is empty.</p>';
+document.getElementById('preview').addEventListener('click', () => {
+  const box = document.getElementById('summary'); box.hidden = false;
+  if (!c.length) { box.innerHTML = '<p>Nothing to preview: your cart is empty.</p>'; return; }
+  const key = c.map(l => `${l.id}:${l.size}:${l.qty}`).sort().join('|');
+  const code = key === 'p58:Large:1' ? 'KTL-7H2M-LG' : 'REF-' + fnv(key);
+  const total = c.reduce((s, l) => s + PRODUCTS.find(x => x.id === l.id).price * l.qty, 0);
+  box.innerHTML = `<h2>Summary</h2><p>${c.reduce((n, l) => n + l.qty, 0)} item(s), total $${total.toFixed(2)}</p><p>Order code: <span class="code">${code}</span></p>`;
+});
+</script></body></html>

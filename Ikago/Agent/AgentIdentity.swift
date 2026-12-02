@@ -43,7 +43,8 @@ struct AgentIdentity: Hashable, Sendable {
 }
 
 /// How to connect each agent we know: one thing to copy, and where it goes. Every one carries the token, so copying is
-/// the only way it leaves Ikago.
+/// the only way it leaves Ikago, apart from the one-click connections that write it into the agent's own settings
+/// (`AgentConnections`).
 struct AgentSetup: Identifiable, Sendable {
     let id: String
     let identity: AgentIdentity
@@ -51,9 +52,20 @@ struct AgentSetup: Identifiable, Sendable {
     let instruction: String
     let text: @Sendable (_ endpoint: String, _ token: String) -> String
 
+    /// ikago-mcp, the program inside the app that lets agents which only start local programs (the Claude app) use Ikago.
+    static var bridgePath: String { Bundle.main.bundleURL.appending(path: "Contents/Helpers/ikago-mcp").path }
+
+    /// The entry such an agent starts the bridge from.
+    static func bridgeEntry(endpoint: String, token: String) -> [String: Any] {
+        ["command": bridgePath, "env": ["IKAGO_URL": endpoint, "IKAGO_TOKEN": token]]
+    }
+
     static let all: [AgentSetup] = [
-        AgentSetup(id: "claude", identity: .init(name: "Claude Code", brand: .claude), instruction: "Run in Terminal") {
-            "claude mcp add --transport http ikago \($0) --header \"Authorization: Bearer \($1)\""
+        AgentSetup(id: "claude", identity: .init(name: "Claude", brand: .claude), instruction: "Add to claude_desktop_config.json") {
+            json(["mcpServers": ["ikago": bridgeEntry(endpoint: $0, token: $1)]])
+        },
+        AgentSetup(id: "claudeCode", identity: .init(name: "Claude Code", brand: .claude), instruction: "Run in Terminal") {
+            "claude mcp add --scope user --transport http ikago \($0) --header \"Authorization: Bearer \($1)\""
         },
         AgentSetup(id: "codex", identity: .init(name: "Codex", brand: .openai), instruction: "Add to ~/.codex/config.toml") {
             "[mcp_servers.ikago]\nurl = \"\($0)\"\nhttp_headers = { \"Authorization\" = \"Bearer \($1)\" }\n"

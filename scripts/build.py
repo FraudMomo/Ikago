@@ -46,6 +46,13 @@ def compile_swift(app, flavor, threads):
             '-F', str(ROOT/'.sparkle/Sparkle'), '-framework', 'Sparkle', '-Xlinker', '-rpath', '-Xlinker', '@executable_path/../Frameworks', '-o', str(app/'Contents/MacOS/Ikago'), *map(str, sorted(snapshot.rglob('*.swift')))]
 
 
+def compile_bridge(app):
+    """ikago-mcp: the stdio program that lets the Claude app reach Ikago's agent server (AgentBridge/)."""
+    (app/'Contents/Helpers').mkdir(parents=True, exist_ok=True)
+    return ['xcrun', 'swiftc', '-module-cache-path', str(ROOT/'out/ModuleCache'), '-swift-version', '6', '-O',
+            '-target', 'arm64-apple-macos26.0', '-o', str(app/'Contents/Helpers/ikago-mcp'), str(ROOT/'AgentBridge/main.swift')]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--flavor', choices=APPS, default='release')
@@ -102,6 +109,7 @@ def main():
            + ['-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address'] if args.flavor == 'asan' else [])],
         ['cmake', '--build', str(cef_build(args.flavor)), '--parallel', str(args.jobs)],
         lambda: compile_swift(app, args.flavor, min(4, args.jobs)),
+        lambda: compile_bridge(app),
         [sys.executable, str(ROOT/'scripts/package_app.py'), str(app), args.flavor, str(cef_build(args.flavor))],
     ]
     try:
