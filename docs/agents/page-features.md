@@ -26,6 +26,26 @@ A map of the features around the page. Each one works on both engines unless it 
 - **Notes** (`ikago://notes`) and **page assistance** (`PageAssistantView`, Apple Foundation Models, off by default).
 - **Home** (`ikago://home`, `HomePage`): the new-tab page.
 
+## Agent tools
+
+How the agent tools (`Agent/AgentTools`, the page script in `AgentPage*.swift`) answer, built for the fewest turns and
+the least context over a whole task, not the smallest single reply. Every answer is text with refs (`e12`), or only
+what changed, never HTML.
+
+- **Outline is a map.** Within half a screen of the viewport it is full detail. Elsewhere it lists landmarks, headings
+  (with refs) and fields and buttons, and counts the links and text it leaves out after the section they sit under
+  (`heading2 "History" (14 links, 3 paragraphs)`). `all` is full detail everywhere, `ref` one part, and a heading's ref
+  is its section. Lists cap at 12 items (table rows 30) with the list's ref; the line limit is 400.
+- **Prose is a line.** A paragraph, item or cell made only of inline elements is one `text` line with its links as
+  `[e15 name]`; a table row of such cells is one `row` line. A block of only links is listed as links.
+- **Find searches text.** Controls and headings by name (exact first), then text blocks, with the section each is in;
+  open shadow roots included. **Read** with a heading's ref returns that section, capped at 20000 characters.
+- **Fill** sets several fields and clicks submit in one call. Every field is checked before any is changed, so a
+  password or card field, a stale ref or a missing option refuses the whole call; the submit click is judged like any
+  click. Actions answer with one diff of the lines the last outline held (`~ changed`, `+ added`, `- removed`).
+- Counts and landmark lines are left out of that diff. Measure outline sizes and whole tasks with `scripts/agent_eval.py`
+  before and after changing any of this.
+
 ## Traps
 
 - **Typing right after ⌘L or ⌘T never loses letters:** early keys go to the field (`BrowserWindow.typeAhead`), and it

@@ -18,7 +18,15 @@
 - **Pages.** `WebContentViewController` / `ContentHost` hold the page views in plain AppKit. Switching tabs moves page
   views between panes and a hidden parking view.
 - **Overlays** (site card, prompts, password list, command bar, update card) live in the window's SwiftUI tree and
-  show through `ChromeModel`, so Liquid Glass samples the page behind them. The only exception is the icon rail's hover
+  show through `ChromeModel`. The command bar is in `coversTabs` while it floats, not while it is Ikago Home's search
+  field (`paletteInHome`): a new Home tab keeps its hover and × in the sidebar. Every card, prompt, sheet and dropdown is one design (`UI/Design/ModalDesign.swift`): an
+  opaque `modalSurface` (never see-through, so a busy page can't show through), no outline (`softEdge`), one soft shadow,
+  content in `Palette.card` (ink chosen for the card, not the Space), `CardHeader` (an icon on a quiet tile, title,
+  subtitle, Close), `CardActions` with `InkButtonStyle` buttons (ink for the primary, never the accent),
+  `CardLinkButtonStyle` for a quiet leading action, `modalInset` for grouped rows and `modalInput` for fields, all
+  without outlines. Prompts at the corner are `ModalMetrics.promptWidth` wide. Settings keeps its own controls. The agent chip and the update card are the
+  top-right stack's first items; with the full sidebar docked they are footer cards in the sidebar's own host instead
+  (`tabs-and-sidebar.md`). The only exception is the icon rail's hover
   effects (`RailOverlay`), a click-through child window (see `tabs-and-sidebar.md`).
 - **Toolbar controls** come from `state.chromeLayout` (`ChromeLayout`, `ChromeItem`): the person places them in Settings
   ▸ Customize, in ten places (`ChromeZone`): the sidebar's top row (beside the traffic lights and at its end) and
@@ -40,7 +48,19 @@
 - **Settings** are `ikago://settings` pages: categories, sub-pages (`SettingsSubpage`) and sections (`PageSection`).
   A new section must be listed in its sub-page, and every setting goes into `SettingsSearch`'s index. A setting that
   does nothing in the current layout isn't shown.
-- **Full screen** is Ikago's own (`BrowserWindowController+FullScreen`), not macOS's.
+- **Full screen** is macOS's own, untouched: a Space of its own, the frame (below the camera housing), the menu bar
+  and Dock, and the standard titlebar that slides down with the menu bar carrying the system's traffic lights (the
+  window's empty toolbar, which only centres the windowed lights, is hidden meanwhile). Ikago only sets
+  `state.isFullScreen` in the window delegate's will-enter and will-exit (`BrowserWindowController+FullScreen`):
+  layouts then reserve no room for the lights (the sidebar's top row, the rail, the Top Tabs row) and the page meets
+  the screen's edges. The layout stays the person's own; nothing hides or peeks. The system's lights wait out the exit
+  animation unseen (`TrafficLightsMotion.waitsForFullScreenExit`) and fade in at did-exit, when the toolbar is back:
+  during the animation their titlebar is the short standard one, so they stood too high and jumped down at the end.
+  The toolbar can't come back sooner: AppKit resets its visibility just after will-exit.
+- **New windows in full screen:** while an Ikago window is full screen, macOS takes every new titled window full
+  screen into a Space of its own. Chromium's hidden windows opt out on their first update
+  (`ChromiumWindowGuard.keepOutOfFullScreen`), or each became an empty black full-screen Space. A new window of Ikago's
+  own that must not join full screen sets `.fullScreenNone` or `.fullScreenAuxiliary` before it is shown.
 - **Several windows.** Tabs move between windows with their live page (`release`/`adopt`), never reloaded.
 
 ## Traps
@@ -54,7 +74,7 @@
 - Don't switch between large subtrees with an `if` at the root of a view: it rebuilds the window and once overflowed
   the stack.
 - Glass can't render offscreen, so drag images use plain fills. Never call `glassEffect` directly; use `.surface`.
-- Check full screen with `window.isInFullScreen`, never `styleMask.contains(.fullScreen)`.
+- Lay out for full screen from `state.isFullScreen` (set as the transition starts), not the window's style mask.
 - Quitting answers `.terminateLater` and flushes cookies first. Terminate from the run loop, never from inside a
   main-actor `Task`, which blocks.
 - Closing the first window while others are open hands it another window's tabs (`handOver`), so the session keeps

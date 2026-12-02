@@ -11,6 +11,10 @@
   site rule needs it.
 - **Which engine.** `BrowserRuntime.engine` is the default. `BrowserRuntime.running` is what this launch runs (WebKit
   always, Chromium when needed). Ask a page or tab its `engine`; never assume one engine per launch.
+- **Engine order** for a page (`SiteEngines.engine(for:preferences:spaceEngine:isPrivate:)`): the person's site rule,
+  then the tab's Space engine (`SpaceProfile.engine`, nil follows the default), then the default; an engine this launch
+  doesn't run hands over to the next. Private windows always use the default. `setSpaceEngine` moves the Space's sign-ins
+  (`EngineCookieSync.spaceEngineChanged`) before its tabs follow (`siteEnginesChanged`).
 - **Per-site engines** (`SiteEngines`): the person's own rules and lists they chose map hosts to an engine.
   Main-frame navigations to another engine's site hand off (`EngineHandoff`), parking the old page for Back. Sign-ins
   follow: `EngineCookieSync` copies a site's cookies to its new engine.

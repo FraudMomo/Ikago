@@ -56,9 +56,10 @@
   on the host starts the hold with the transaction that animates the change and asks SwiftUI when that animation is
   removed. During the hold the page keeps its place at the host's leading and top edges (it moves with the sidebar's
   edge, and the assistant covers its trailing part) and the host clips it to the card's rounded shape. A page that
-  will grow takes its final size at once; one that will shrink keeps its size and takes the final one when the host
-  arrives at it, in the layout after the animation's end. Don't release the hold at the completion itself: SwiftUI reports it
-  one layout before the host's last width, and the page would be resized twice. `sidebartimeline`, `sidebarshots`
+  will grow takes its final size at once; one that will shrink keeps its size and takes the final one in the first
+  layout after the animation's end, at whatever size that brings (the window may have been resized meanwhile, and the
+  destination never reached: the page then stayed held, Settings cut off). Don't release the hold at the completion
+  itself: SwiftUI reports it one layout before the host's last width, and the page would be resized twice. `sidebartimeline`, `sidebarshots`
   and `sidebarrapid` (driver) show the motion; `sidebarmotionchecks` (also: no Chromium layer taller than its page after many address bar moves) and
   `animationprobe:sidebar-states` verify it; `addressprobe:<n>` prints the page's views and layers after each move.
 - **Sidebar slide and the traffic lights.** The docked sidebar (`sidebarDock`) is in the tree only while docked, and
@@ -71,14 +72,17 @@
   (the same critically damped spring as SwiftUI's `spring(duration:bounce: 0)`) with `isAdditive` on the layer's
   translation, plus a fade, so they travel with the panel in step (measured within a few points through the whole
   motion: `sidebartimeline` prints `sidebarlights`). It works on the system's buttons and on Ikago's own host
-  (full screen, the rail's column); a leaving rail's own lights stay until the glide ends. Changing form (rail ↔ full sidebar) glides
+  (`RailWindowControls`, the rail's column); a leaving rail's own lights stay until the glide ends. Changing form (rail ↔ full sidebar) glides
   Ikago's own lights between the rail's column and the full sidebar's row on `SidebarSlide.animation` (`TrafficLightsMotion.form`,
   `placeRail(fromRow:)`, `glideToRow`), and the system's take over in the row when it ends; a new host is laid out once
   in the row first, or it draws its end at once. It restarts from where
   the lights are drawn, so a quick toggle never jumps. A peeking sidebar's lights use the same glide on the peek's own
-  spring. Top Tabs, web app windows, and entering or leaving full screen don't glide (the lights stay or the window
-  itself changes). Reduce Motion: no slide, a short cross-fade of the panel and the lights, and the page takes its
+  spring. Top Tabs and web app windows don't glide; in full screen the lights are macOS's, in its titlebar, and the
+  first placement after it is shown as is (`TrafficLightsMotion.reset`). Reduce Motion: no slide, a short cross-fade of the panel and the lights, and the page takes its
   place at once. Icons ↔ Full swaps the lights between Ikago's and the system's without a glide.
+  AppKit ignores `miniaturize` while the window's own Minimize button is hidden or clear, as it is on the rail: the
+  drawn Minimize shows it for the call (`minimizeBehindDrawnLights`). The drawn lights take a window's first click,
+  like the system's.
 - **Magnify reaches the list's tiles** through `SidebarOutlineController.railHover`, a property of its own: SwiftUI didn't
   update the list for an environment change alone, and an environment kept and read back later (a row made when a group
   opens) came back without it. Under Magnify the rail's own buttons grow in place on hover (`RailButtonGrow`): the
@@ -111,6 +115,84 @@
   The address field at rest is not a button but a `WindowDragArea` with `onClick`: a press that moves drags the window
   (so the whole address bar above the page moves it, field included), one that doesn't opens the address; while
   editing the field is a text field and keeps its selection.
+- **The Agents group** is a `TabFolder` with `role == .agents` (`BrowserState+AgentsGroup`; optional, nil for every
+  other group, so old sessions restore). `agentsFolderID()` finds it, adopts an older "Agent" group tagged purple (named
+  Agents, tag cleared), or makes it; it reopens a group the person closed, so they always see where agents work. Its
+  header (`AgentsGroupHeader`, inside `OutlineGroupHeader`) shows the marks of the agents driving its tabs (sparkles
+  when none), a pulsing badge while its agent works, and, collapsed, up to three favicons and the count. Its context menu is its own (Close Agents Group, no rename, color or nesting). Closing it is `hideFolder`,
+  which stops the agents driving its tabs. It sits in the block above New Tab like a pinned group, but its tabs close for
+  real (`isInPinnedFolder` skips it), or the agents' tabs would pile up unloaded.
+- **Footer cards** (`UI/Sidebar/Footer/`, `SidebarFooter`) sit above the Space switcher in the full sidebar, only while
+  docked (`showsSidebarFooter`: not the icon rail, not Top Tabs, not a hidden sidebar), as one family: the media player,
+  `AgentPill`, then `SidebarUpdatePill` or `UpdatedPill`, 6 pt apart, all on `footerCard` (the sidebar controls' glass,
+  or a solid card in the page's color with glass off; no outline). Each opens **in place** (no popovers), like the media
+  player: `ChromeModel.showsAgentList` / `showsUpdateDetails`, one at a time. Each has Close at its corner on hover
+  (`footerClose`), and comes back when it has something new:
+  - `AgentPill` shows while an agent drives a tab of the window (never in private windows): the agents' marks, "1 needs
+    you" in amber when an approval waits, else the agent's name or "2 agents", on one line with the tab count. It opens
+    into `AgentList` (each agent and its tabs, Stop on hover, Show Agent Tabs, Stop All Agents). Close stores the
+    overview's `signature` in `ChromeModel.dismissedAgents`; a new agent or approval brings it back, and so does the
+    Agents group's Show Agent Status (`BrowserCommands.showAgentStatus`). Where there is no footer the same
+    `AgentPill(floating: true)` is a chip at the window's top right (under the bars in Top Tabs; not while the sidebar
+    peeks).
+  - `SidebarUpdatePill` holds an update that is available, ready, downloading or installing (`Phase.livesInFooter`): its
+    ink button is Update (downloads, then restarts) or Restart; opened, the notes with Skip This Version and Later.
+    Close is Later (`UpdatePrompt.later`); Ikago ▸ Check for Updates… brings it back. Checking, up to date, failed and
+    an update that needs a new download stay the top-right `UpdateCard`, and so does everything where there is no
+    footer.
+  - `UpdatedPill`: after an update installed (`WhatsNew`, which `UpdatePrompt.install` fills), "Updated · Ikago x.y" with
+    What's New, which opens `WhatsNewSheet` over the window. Closing it or opening the notes ends it
+    (`WhatsNew.dismiss`); Ikago ▸ What's New in Ikago keeps the notes for that version.
+- **The groups bar** (`SidebarGroupsBar`) sits at the foot of the essentials row whenever the Space lists groups, so it
+  floats with the grid. On hover: Fold / Unfold every group (`BrowserState.setSpaceGroupsOpen`) and Hide Groups
+  (`setSpaceGroupsHidden`, saved as `SpaceProfile.hidesGroups`). Hidden groups leave `sidebarOutline` (so ⌃Tab skips
+  them) but their pages keep running; pins placed after them stay. Choosing a tab inside one (`select` →
+  `reopenFolderIfClosed`) shows the groups again; while hidden there is no bar: the line above New Tab reads
+  "N groups hidden" in its middle for a moment, then on hover, and a click shows them (`OutlineNewTabRow`). Views in a
+  list row see no presses: the list's `onClick` gives the row and how far down it the click was, and only below
+  `OutlineNewTabRow.lineBand` is it New Tab.
+- **Context menus:** one view per thing, used everywhere it shows: `TabContextMenu` and `SelectedTabsMenu`
+  (`TabList/TabContextMenu.swift`) for the sidebar row, Essentials tile, Top Tabs, rail and split chips;
+  `FolderContextMenu` (`Groups/FolderContextMenu.swift`) for the group header, Top Tabs chip and rail; `SpaceContextMenu`
+  (`Spaces/SpaceBar.swift`). Order: open → organize (pin, split, group, Space) → state (mute, sleep) → copy → close or
+  delete last (`role: .destructive` only when something is lost). Every item is a `MenuButton`/`SymbolMenu` with a symbol
+  from `MenuSymbol` (`UI/Design/MenuSymbols.swift`), never a literal, so an action looks the same in every menu. Items
+  that can't apply are left out, not greyed. Rare items go in a submenu ("More").
+- **Spaces** are made and edited in one sheet (`SpaceSheet`, from New Space… or Edit Space…): name, icon, color, engine
+  (`SpaceProfile.engine`, see engines.md) and logins (through `setSpaceShared`, which puts the Space's pages to sleep).
+- **Icons and colors** are picked the same way for groups (`GroupAppearanceEditor`) and Spaces (`SpaceSheet`, Settings'
+  Space theme): `IconChoiceGrid` (one symbol list, plus an emoji) and `ColorChoiceRow` (presets, then a rainbow that opens
+  `CustomColorPicker`). A group's own color is "#RRGGBB" in `TabFolder.tag` (`TabFolder.color`); a Space's is made into
+  its light and dark tints by `SpaceColors(tint:)`. `SpaceProfile.symbol` may be an emoji: draw it with `SpaceIcon`, and
+  in menus with `SpaceMenuLabel` (menus draw symbols only).
+- **Space order** is `BrowserState.spaces` (`moveSpace`). The sidebar dots, the rail's column and Manage Spaces' rows
+  reorder with `spaceReorder` (`Spaces/SpaceReorder.swift`): a high-priority drag on the icon's button, so a click still
+  switches and tabs still drop on it; the others make room by offset and the order changes once, on release. Manage
+  Spaces (`ManageSpacesCard`, `ChromeModel.showManageSpaces`) is reached from every Spaces menu, the Space menu of Top
+  Tabs and Tab ▸ Manage Spaces…; it steps aside while New or Edit Space is open over it. Its rows are buttons: a
+  plain `onTapGesture` there doesn't answer the driver's synthetic clicks (`pointerdrag`).
+- **Empty Essentials box:** closable (`BrowserPreferences.hidesEmptyEssentialsHint`, Settings ▸ Essentials shows it
+  again); hidden, an empty grid takes no height and tabs reach Essentials through Add to Essentials.
+- **The list's scroller** starts under the essentials grid (`scrollerInsets.top`, set from `essentialsHeight`).
+- **No line under the essentials:** AppKit puts a scroll pocket (a blur with a hard edge) under the floating essentials
+  row. `OutlineScrollView.hideScrollPocket` hides what AppKit adds beside the clip view and scrollers, except the
+  container that holds the floating row itself (it covers the whole list): hiding that too hides the grid.
+- **New Tab row** (`OutlineNewTabRow`): the line with 8 pt either side, then a faintly filled row (fainter than a
+  hovered tab) at a tab row's height, 2 pt above the first tab like any row (`OutlineNewTabRow.height`).
+- **The groups bar** is 20 pt and sits in the room the grid leaves under its last tiles (`SidebarEssentials.barOverlap`),
+  so the groups have a little air under the grid. With the groups hidden there is no bar, and the space under the grid
+  is 4 pt less than `after`, so the note on the line sits midway between the tiles and the tabs. Nothing may draw past a
+  list row's bounds: the row clips it.
+- **The bottom row's controls** reorder by dragging (`chromeItemReorder`, `UI/Toolbar/ChromeItemReorder.swift`): only
+  widths are measured and positions summed from the row's order (a measured position includes the control's own
+  offset and feeds back into it). The others slide aside by the dragged one's width, and the new place is saved to
+  `chromeLayout.sidebarBottom` on release. The Space dots are `fixed`: their drag reorders the Spaces, but they slide
+  aside like the rest, and while another control is dragged they fold to the active Space's (`spaceDotsFolded`). The
+  centered row changes width then, so the dragged control is placed from its start on screen (`ChromeItemDrag.origin`)
+  less the row's start now.
+- **⌘1–⌘9** choose `numberedTabs`: the tabs in sight, Essentials then the list's rows, with no number for a folded
+  group's tabs and one per split row. The badges (`TabNumbers`) and the shortcut use the same list; ⌃Tab still goes
+  through every tab (`navigationOrder`).
 - **Closing** the active tab goes to its opener, then its split partner, then right, then left. ⌘⇧T reopens the last
   closed tab or window in its place.
 

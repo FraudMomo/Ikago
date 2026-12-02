@@ -23,7 +23,10 @@
   Logins saved here and not yet in Apple Passwords are `unexported`; `awaitingExport` is those not set aside by Ignore
   This Time (`Login.exportIgnored`, sealed in the vault file, never in defaults). The blue dots (Passwords, and its Saved
   tab through `SettingsBadges`) and the weekly reminder read `awaitingExport`. A changed password is a new login, so it
-  asks again; Export All and Choose still use `unexported`.
+  asks again; Export All and Choose still use `unexported`. The exported CSV is owned by `PasswordExportHandoff`, not the
+  Settings view: it is erased when Ikago is active again after the file's access time moved (Passwords read it; only
+  then are its logins marked exported), after ten minutes, on Cancel and at quit. Never erase while Ikago is still in
+  the background: the erase writes zeros first, which would land under an import still reading.
 - **Extensions.** Web Store packages are verified by `CRXVerifier` before unpacking. `ExtensionAccess` decides
   per-site access on both engines, and `ExtensionSync` keeps Web Store extensions in step between them. Safari
   extensions are found (`SafariExtensionScanner`), never added by themselves.
@@ -33,7 +36,16 @@
   Bookmark folder names are shortened at whole characters to fit the saved UTF-8 byte limit. Ikago's own export and
   re-import support the same folder depth as saved sessions.
 - **Agents.** `AgentServer` listens on loopback only, refuses requests with an `Origin`, and needs the sealed token.
-  An agent's name only labels it and grants nothing.
+  An agent's name only labels it and grants nothing. `fill` checks every field before it changes one: a password or card
+  field refuses the whole call. The Claude app only starts local programs, so `ikago-mcp`
+  (`AgentBridge/`, built into `Contents/Helpers/`) passes its stdio messages to the server over HTTP and turns a refused
+  connection or a wrong token into a JSON-RPC error that says what to do. Connect in Settings ▸ Agents
+  (`AgentConnections`) writes only the `ikago` entry into the agent's own settings (`claude_desktop_config.json`,
+  `~/.claude.json`, `~/.codex/config.toml`), keeps the rest of the file and its permissions, and refuses a file it can't
+  parse. Those files hold the token in plain text, in that agent's own storage, as when the person copies the setup by
+  hand. Entries already there are rewritten when the token is reset or the port changes; an agent never connected is
+  never written. Agents open their tabs in the Agents group (`tabs-and-sidebar.md`); closing the group stops them there.
+  Tests use a temporary home folder, never the real one, and take a free port of their own.
 
 ## Traps
 
