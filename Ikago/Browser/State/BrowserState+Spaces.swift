@@ -16,6 +16,7 @@ extension BrowserState {
     func enterSpace(_ id: UUID) {
         if let activeTabID { lastActiveTab[activeSpaceID] = activeTabID }
         activeSpaceID = id
+        themeEditingSpaceID = nil  // Settings follows the Space the window is in
     }
 
     func selectAdjacentSpace(_ offset: Int) {
@@ -23,20 +24,37 @@ extension BrowserState {
         switchSpace(spaces[(index + offset + spaces.count) % spaces.count].id)
     }
 
-    @discardableResult
-    func createSpace(name: String, symbol: String, isolated: Bool) -> SpaceProfile {
-        var space = SpaceProfile(id: UUID(), name: name, symbol: symbol, isolated: isolated)
-        // A new Space gets the next preset color so Spaces are easy to tell apart.
+    /// The color a new Space starts with: the next preset no Space has, so Spaces are easy to tell apart.
+    var nextSpaceColors: SpaceColors {
         let used = Set(spaces.map(\.resolvedColors))
-        space.colors = SpaceColors.presets.first { !used.contains($0.colors) }?.colors ?? .standard
+        return SpaceColors.presets.first { !used.contains($0.colors) }?.colors ?? .standard
+    }
+
+    @discardableResult
+    func createSpace(name: String, symbol: String, isolated: Bool, colors: SpaceColors? = nil, engine: BrowserEngine? = nil) -> SpaceProfile {
+        var space = SpaceProfile(id: UUID(), name: name, symbol: symbol, isolated: isolated)
+        space.colors = colors ?? nextSpaceColors
+        space.engine = isPrivate ? nil : engine
         spaces.append(space)
         switchSpace(space.id)
         return space
     }
 
-    func renameSpace(_ id: UUID, to name: String) {
-        guard let index = spaces.firstIndex(where: { $0.id == id }), !name.isEmpty else { return }
-        spaces[index].name = name
+    /// Edit Space: a Space's name, icon and colors. Its logins (`setSpaceShared`) and engine (`setSpaceEngine`) have their own steps.
+    func updateSpace(_ id: UUID, name: String, symbol: String, colors: SpaceColors) {
+        guard let index = spaces.firstIndex(where: { $0.id == id }) else { return }
+        if !name.isEmpty { spaces[index].name = name }
+        spaces[index].symbol = symbol
+        spaces[index].colors = colors
+        scheduleSave()
+    }
+
+    /// Puts the Space at `index` in the Spaces' order, which the icons, the Spaces menu, swiping and Next Space follow.
+    func moveSpace(_ id: UUID, to index: Int) {
+        guard let from = spaces.firstIndex(where: { $0.id == id }) else { return }
+        let target = min(max(index, 0), spaces.count - 1)
+        guard target != from else { return }
+        spaces.insert(spaces.remove(at: from), at: target)
         scheduleSave()
     }
 

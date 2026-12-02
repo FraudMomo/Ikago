@@ -1,15 +1,19 @@
 import Foundation
 
-/// Which engine opens which site. Everything without a rule uses the default engine (Settings ▸ Engine). Ready-made
-/// lists (`SiteEngineList`) can be assigned to an engine as a whole; the person's own sites win over them. A rule for a
-/// host covers its subdomains, and the most specific rule wins (music.apple.com over apple.com).
+/// Which engine opens which site. A site's own rule comes first, then the engine of the Space the tab is in
+/// (`SpaceProfile.engine`), then the default engine (Settings ▸ Engine). Ready-made lists (`SiteEngineList`) can be
+/// assigned to an engine as a whole; the person's own sites win over them. A rule for a host covers its subdomains, and
+/// the most specific rule wins (music.apple.com over apple.com).
 @MainActor
 enum SiteEngines {
-    /// The engine for a page at `url` in a window with these preferences, limited to the engines running in this launch.
-    static func engine(for url: String, preferences: BrowserPreferences, isPrivate: Bool) -> BrowserEngine {
-        let fallback = BrowserRuntime.engine
-        guard !isPrivate, let chosen = rule(for: url, preferences: preferences) else { return fallback }
-        return BrowserRuntime.runs(chosen) ? chosen : fallback
+    /// The engine for a page at `url` in a window with these preferences, in a Space with `spaceEngine`, limited to the
+    /// engines running in this launch: an engine that isn't running (Chromium before a relaunch) hands over to the next
+    /// choice. Private windows use the default engine.
+    static func engine(for url: String, preferences: BrowserPreferences, spaceEngine: BrowserEngine? = nil, isPrivate: Bool) -> BrowserEngine {
+        guard !isPrivate else { return BrowserRuntime.engine }
+        if let chosen = rule(for: url, preferences: preferences), BrowserRuntime.runs(chosen) { return chosen }
+        if let spaceEngine, BrowserRuntime.runs(spaceEngine) { return spaceEngine }
+        return BrowserRuntime.engine
     }
 
     /// The engine a rule assigns to `url`, if any, whether or not that engine is running.
@@ -46,9 +50,10 @@ enum SiteEngines {
         return host
     }
 
-    /// The engines a launch with these preferences needs: the default, plus any engine a rule assigns.
-    static func engines(for preferences: BrowserPreferences) -> Set<BrowserEngine> {
+    /// The engines a launch with these preferences needs: the default, plus any engine a rule or a Space assigns.
+    static func engines(for preferences: BrowserPreferences, spaces: [SpaceProfile] = []) -> Set<BrowserEngine> {
         var engines: Set<BrowserEngine> = [preferences.preferredEngine]
+        engines.formUnion(spaces.compactMap(\.engine))
         engines.formUnion((preferences.siteEngines ?? [:]).values.compactMap(BrowserEngine.init(rawValue:)))
         engines.formUnion((preferences.siteEngineLists ?? [:]).values.compactMap(BrowserEngine.init(rawValue:)))
         return engines

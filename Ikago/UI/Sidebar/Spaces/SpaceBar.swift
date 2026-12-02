@@ -1,23 +1,28 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// One dot per Space (click to switch, right-click to rename or delete). The active Space's
-/// highlight slides between dots. The sidebar's "Spaces" item. Dropping tabs or a group on another Space's dot moves them there.
+/// One dot per Space (click to switch, drag to reorder: `spaceReorder`, right-click for its menu: `SpaceContextMenu`).
+/// The active Space's highlight slides between dots. The sidebar's "Spaces" item. Dropping tabs or a group on another Space's dot moves them there.
+/// While another control of the row is dragged (`spaceDotsFolded`), only the active Space's dot stays, so the control
+/// passes one dot instead of the whole row.
 struct SpaceBar: View {
     let state: BrowserState
     let colors: Palette
     weak var commands: BrowserCommands?
     @Namespace private var selection
     @State private var dropTarget: UUID?
+    @State private var drag: SpaceDrag?
     @Environment(\.inGlassGroup) private var inGroup
+    @Environment(\.spaceDotsFolded) private var folded
 
     var body: some View {
+        let shown = folded ? state.spaces.filter { $0.id == state.activeSpaceID } : state.spaces
         HStack(spacing: 4) {
-            ForEach(state.spaces) { space in
+            ForEach(shown) { space in
+                let index = state.spaces.firstIndex { $0.id == space.id } ?? 0
                 let active = space.id == state.activeSpaceID
                 Button { withAnimation(.ikago) { state.switchSpace(space.id) } } label: {
-                    Image(systemName: space.symbol)
-                        .font(.system(size: 12, weight: active ? .semibold : .regular))
+                    SpaceIcon(icon: space.symbol, size: 12, weight: active ? .semibold : .regular)
                         .foregroundStyle(active ? colors.text : colors.tertiary)
                         .frame(width: 30, height: 30)
                         .background {
@@ -59,16 +64,44 @@ struct SpaceBar: View {
                     }
                     return true
                 }
-                .contextMenu {
-                    Button("Rename…") { commands?.renameSpace(space.id) }
-                    Button(space.isolated ? "Use Shared Logins" : "Use Separate Logins") {
-                        commands?.setSpaceShared(space.id, shared: !space.isolated)
-                    }
-                    Text("Future loads use that cookie store. Cookies are not copied.")
-                    Button("Delete Space…") { commands?.deleteSpace(space.id) }.disabled(state.spaces.count < 2)
-                }
+                .help(space.name)
+                .contextMenu { SpaceContextMenu(space: space, state: state, commands: commands) }
+                .spaceReorder(space.id, index: index, count: state.spaces.count, axis: .horizontal, step: 34, drag: $drag, state: state)
+                .transition(.opacity.combined(with: .scale(scale: 0.6)))
             }
         }
         .frame(height: 32)
+    }
+}
+
+extension EnvironmentValues {
+    /// Set while a control of the Space dots' row is dragged: the dots fold to the active Space's.
+    @Entry var spaceDotsFolded = false
+}
+
+/// A Space icon's menu, wherever the Spaces show: a new Space, this one's name, icon, color, engine and logins, the
+/// Spaces' order (Manage Spaces), and Delete. Logins are shared with the other shared Spaces, or kept apart for this
+/// Space; switching changes the store its pages load from next, and copies nothing between them.
+struct SpaceContextMenu: View {
+    let space: SpaceProfile
+    let state: BrowserState
+    weak var commands: BrowserCommands?
+    /// Shown from Manage Spaces itself, which needs no item to open it.
+    var managing = false
+
+    var body: some View {
+        MenuButton("New Space…", MenuSymbol.newSpace) { commands?.newSpace() }
+        Divider()
+        MenuButton("Edit Space…", MenuSymbol.rename) { commands?.editSpace(space.id) }
+        if !managing { MenuButton("Manage Spaces…", MenuSymbol.manageSpaces) { commands?.manageSpaces() } }
+        Section("Logins and Cookies") {
+            Toggle("Shared with Other Spaces", isOn: Binding(get: { !space.isolated },
+                                                            set: { if $0 { commands?.setSpaceShared(space.id, shared: true) } }))
+            Toggle("Separate for This Space", isOn: Binding(get: { space.isolated },
+                                                           set: { if $0 { commands?.setSpaceShared(space.id, shared: false) } }))
+        }
+        Divider()
+        MenuButton("Delete Space…", MenuSymbol.delete, role: .destructive) { commands?.deleteSpace(space.id) }
+            .disabled(state.spaces.count < 2)
     }
 }

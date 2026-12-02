@@ -18,6 +18,15 @@ enum SpaceMoveChecks {
         let isolated = state.createSpace(name: "Isolated", symbol: "lock", isolated: true)
         state.switchSpace(home)
 
+        // Reordering Spaces moves one, clamps past either end, and leaves the active Space alone.
+        state.moveSpace(isolated.id, to: 0)
+        check(state.spaces.map(\.id) == [isolated.id, home, shared.id], "a Space moves to the front")
+        state.moveSpace(isolated.id, to: 99)
+        check(state.spaces.map(\.id) == [home, shared.id, isolated.id], "a move past the end stops at the end")
+        state.selectAdjacentSpace(1)
+        check(state.activeSpaceID == shared.id, "Next Space follows the new order")
+        state.switchSpace(home)
+
         // A group with a nested group and tabs in both.
         let outer = state.createFolder(named: "Outer")
         let inner = state.createFolder(named: "Inner", parentID: outer.id)

@@ -50,6 +50,7 @@ enum ChromiumRemoval {
         state.browserPreferences.preferredEngine = .webkit
         state.browserPreferences.siteEngines = state.browserPreferences.siteEngines?.filter { $0.value != BrowserEngine.chromium.rawValue }
         state.browserPreferences.siteEngineLists = state.browserPreferences.siteEngineLists?.filter { $0.value != BrowserEngine.chromium.rawValue }
+        for index in state.spaces.indices where state.spaces[index].engine == .chromium { state.spaces[index].engine = nil }
         state.saveNow()
         EngineCookieSync.forgetChromium()
         guard !running else {

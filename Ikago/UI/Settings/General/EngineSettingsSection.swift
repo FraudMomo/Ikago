@@ -99,8 +99,11 @@ private struct EngineCard: View {
     }
 }
 
+extension BrowserEngine {
+    var tagline: String { self == .webkit ? "Built into macOS" : "Open source" }
+}
+
 private extension BrowserEngine {
-    var tagline: String { self == .webkit ? "Built into macOS" : "Open-source engine" }
     var traits: [(title: String, good: Bool)] {
         switch self {
         case .webkit:

@@ -53,6 +53,10 @@ extension BrowserWindowController: BrowserCommands, NSMenuItemValidation {
         for member in state.hideFolder(id) { content.controller(for: member)?.hibernate() }
     }
 
+    func showAgentStatus() {
+        withAnimation(.island) { chrome.dismissedAgents = nil }
+    }
+
     /// Delete Group: the group and the groups inside it go, and so do their tabs (closed, so ⌘⇧T brings them back one by
     /// one). Ungroup is the way to keep the tabs. More than one tab asks first.
     func deleteGroup(_ id: String) {
@@ -253,7 +257,7 @@ extension BrowserWindowController: BrowserCommands, NSMenuItemValidation {
     @objc func nextTab(_ sender: Any?) { state.selectAdjacent(1) }
     @objc func previousTab(_ sender: Any?) { state.selectAdjacent(-1) }
     /// Cmd+1…8 select by position, Cmd+9 selects the last tab (Chrome convention).
-    @objc func selectTabByNumber(_ sender: NSMenuItem) { state.selectTab(at: sender.tag == 9 ? -1 : sender.tag - 1) }
+    @objc func selectTabByNumber(_ sender: NSMenuItem) { state.selectNumberedTab(sender.tag) }
     @objc func splitView(_ sender: Any?) { state.splitActive() }
     @objc func unsplitView(_ sender: Any?) { state.unsplit() }
     @objc func toggleSplitOrientation(_ sender: Any?) { state.toggleSplitOrientation() }
@@ -301,6 +305,7 @@ extension BrowserWindowController: BrowserCommands, NSMenuItemValidation {
             item.title = activeController?.translation != nil ? "Show Original" : "Translate Page"
             return activeController?.isStarted == true && AddressResolver.isWebURL(activeController?.page?.currentURL ?? "")
         case #selector(askThisPage(_:)): return state.browserPreferences.pageIntelligence == true
+        case #selector(showWhatsNew(_:)): return WhatsNew.shared.notes != nil
         case #selector(togglePerformanceStats(_:)):
             item.state = showsPerformanceStats ? .on : .off
             return true

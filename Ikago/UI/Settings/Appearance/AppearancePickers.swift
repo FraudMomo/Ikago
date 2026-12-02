@@ -63,23 +63,45 @@ struct SpaceThemePicker: View {
     private var selectedSpace: SpaceProfile { state.spaces.first { $0.id == state.themeEditingSpaceID } ?? state.activeSpace }
 
     var body: some View {
-        PageRow(title: "Space theme", subtitle: "Choose colors for each Space") {
+        PageRow(title: "Space theme", subtitle: "Colors for \(selectedSpace.name)") {
             VStack(alignment: .trailing, spacing: 8) {
-                SettingsMenu(selection: Binding(get: { selectedSpace.id }, set: { state.themeEditingSpaceID = $0 }), options: state.spaces.map { space in (space.id, space.name) })
-                ScrollView(.horizontal) {
-                    HStack(spacing: 8) {
-                        ForEach(SpaceColors.presets) { preset in
-                            Button { withAnimation(.ikago) { state.setColors(preset.colors, for: selectedSpace.id) } } label: {
-                                Circle().fill(Color(hex: state.isDark ? preset.colors.dark : preset.colors.light))
-                                    .frame(width: 28, height: 28)
-                                    .overlay(Circle().strokeBorder(selectedSpace.resolvedColors == preset.colors ? state.palette.text : state.palette.separator, lineWidth: 2))
-                                    .padding(2)
-                            }.buttonStyle(.plain).help(preset.name).accessibilityLabel(preset.name)
-                        }
-                    }
-                }.scrollIndicators(.never).frame(maxWidth: 260)
+                EditedSpaceMenu(state: state)
+                // The same choice as the Space card's (`ColorChoiceRow`): the presets, then a color of your own.
+                let current = selectedSpace.resolvedColors
+                let preset = SpaceColors.presets.first { $0.colors == current }
+                ColorChoiceRow(swatches: SpaceColors.presets.map { .init(id: $0.name, name: $0.name, color: Color(hex: state.isDark ? $0.colors.dark : $0.colors.light)) },
+                               selectedID: preset?.name,
+                               custom: preset == nil ? Color(hex: state.isDark ? current.dark : current.light) : nil,
+                               customStart: current.tint, colors: state.palette,
+                               choose: { name in
+                                   guard let chosen = SpaceColors.presets.first(where: { $0.name == name }) else { return }
+                                   withAnimation(.ikago) { state.setColors(chosen.colors, for: selectedSpace.id) }
+                               },
+                               chooseCustom: { state.setColors(SpaceColors(tint: $0), for: selectedSpace.id) })
+                    .frame(width: 280)
             }
         }
-        .onAppear { if state.themeEditingSpaceID == nil { state.themeEditingSpaceID = state.activeSpaceID } }
+        .onAppear { state.themeEditingSpaceID = nil }  // opening Settings shows the window's own Space
+    }
+}
+
+// MARK: - Which Space
+
+/// The Space the color settings change: the one this window is in, with its icon, until another is picked here. Switching
+/// Space or reopening Settings goes back to the window's own (`BrowserState.themeEditingSpaceID`).
+struct EditedSpaceMenu: View {
+    let state: BrowserState
+
+    private var selected: SpaceProfile { state.spaces.first { $0.id == state.themeEditingSpaceID } ?? state.activeSpace }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            SpaceIcon(icon: selected.symbol, size: 12, weight: .medium).foregroundStyle(.secondary)
+                .frame(width: 16).contentTransition(.symbolEffect(.replace))
+            SettingsMenu(selection: Binding(get: { selected.id }, set: { state.themeEditingSpaceID = $0 }),
+                         options: state.spaces.map { space in (space.id, space.name) })
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Space: \(selected.name)")
     }
 }

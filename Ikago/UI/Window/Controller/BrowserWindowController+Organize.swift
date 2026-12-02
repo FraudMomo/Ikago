@@ -13,13 +13,11 @@ extension BrowserWindowController {
 
     func customizeFolder(_ id: String) { chrome.editFolderID = id }
 
-    func renameSpace(_ id: UUID) {
-        guard let space = state.spaces.first(where: { $0.id == id }) else { return }
-        Task {
-            if let name = await TextPrompt.ask("Rename Space", value: space.name, in: window) {
-                state.renameSpace(id, to: name)
-            }
-        }
+    func manageSpaces() { chrome.showManageSpaces = true }
+
+    func editSpace(_ id: UUID) {
+        guard state.spaces.contains(where: { $0.id == id }) else { return }
+        chrome.editSpaceID = id
     }
 
     /// Confirms, then deletes the Space's tabs, and for an isolated Space its website data.
@@ -45,6 +43,7 @@ extension BrowserWindowController {
     }
 
     @objc func newSpaceAction(_ sender: Any?) { newSpace() }
+    @objc func manageSpacesAction(_ sender: Any?) { manageSpaces() }
     @objc func newPrivateWindow(_ sender: Any?) { (NSApp.delegate as? AppDelegate)?.openPrivateWindow() }
     @objc func nextSpace(_ sender: Any?) { state.selectAdjacentSpace(1) }
     @objc func previousSpace(_ sender: Any?) { state.selectAdjacentSpace(-1) }

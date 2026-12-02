@@ -25,6 +25,13 @@ extension BrowserWindowController {
     /// Clear Browsing Data, as the History page and Settings open it: a period and what to remove.
     @objc func clearBrowsingHistory(_ sender: Any?) { showClearData() }
 
+    /// What's New in Ikago: the notes of the update that brought this version.
+    @objc func showWhatsNew(_ sender: Any?) {
+        dismissCommandPalette()
+        WhatsNew.shared.dismiss()
+        chrome.showWhatsNew = true
+    }
+
     func showClearData() {
         dismissCommandPalette()
         chrome.showClearData = true

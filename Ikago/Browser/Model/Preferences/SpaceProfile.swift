@@ -13,6 +13,14 @@ struct SpaceProfile: Codable, Identifiable, Hashable {
     /// Pre-color-picker sessions stored a theme name; read once to seed `colors`.
     var theme: String?
 
+    /// The sidebar hides this Space's groups, to show only its tabs: Hide Groups over the groups, until Show Groups.
+    /// Optional so older sessions restore with their groups shown.
+    var hidesGroups: Bool? = nil
+
+    /// The engine this Space's pages open in, after the person's per-site rules (`SiteEngines`); nil follows Ikago's
+    /// default engine. Optional so older sessions restore, still following the default.
+    var engine: BrowserEngine? = nil
+
     var resolvedColors: SpaceColors { colors ?? SpaceColors.legacy(theme) ?? .standard }
 
     /// Profile ID handed to WebProfiles: "Default" or the Space's UUID string.
@@ -24,10 +32,6 @@ struct SpaceProfile: Codable, Identifiable, Hashable {
         symbol: "house",
         isolated: false
     )
-
-    /// Symbols offered when creating a Space.
-    static let symbols = ["house", "briefcase", "book", "graduationcap", "hammer", "paintbrush",
-                          "gamecontroller", "heart", "leaf", "airplane", "cart", "star"]
 }
 
 /// A collapsible group of tabs in one Space's sidebar.
@@ -36,7 +40,7 @@ struct TabFolder: Codable, Identifiable, Equatable {
     var name: String
     var spaceID: UUID
     var isOpen = true
-    /// Label color (a `FolderTag` name); nil is plain.
+    /// Label color: a `FolderTag` name, or "#RRGGBB" for a color of the person's own; nil is plain.
     var tag: String? = nil
     /// Closed by the retired Top Bar's "Close Group": its pages stay unloaded until reopened (Tab ▸ Reopen Closed
     /// Group). Optional so older sessions restore; the sidebar still lists it.
@@ -49,6 +53,15 @@ struct TabFolder: Codable, Identifiable, Equatable {
     /// tabs; a tab's id right after that loose tab, as Chrome and Firefox place groups among tabs. Optional so older
     /// sessions restore into the block, as before.
     var afterTabID: String? = nil
+    /// What the group is for when it isn't a plain one (the Agents group, `agentsFolderID`). Optional so older sessions
+    /// restore; nil is every group made by hand.
+    var role: FolderRole? = nil
+}
+
+/// A group Ikago itself keeps for a purpose.
+enum FolderRole: String, Codable {
+    /// The group agents' tabs open in.
+    case agents
 }
 
 /// Colors a folder can be labeled with, like tags.

@@ -45,7 +45,7 @@ struct SiteEnginesSection: View {
         if state.siteEnginesNeedRelaunch {
             HStack(spacing: 10) {
                 Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(.secondary)
-                Text("Relaunch to start Chromium for these sites.").font(.system(size: 13))
+                Text("Relaunch to start Chromium for these sites and Spaces.").font(.system(size: 13))
                 Spacer(minLength: 8)
                 Button("Relaunch Now") { state.saveNow(); AppRelaunch.relaunch() }.buttonStyle(SettingsButtonStyle(prominent: true))
             }

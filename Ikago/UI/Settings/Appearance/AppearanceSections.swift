@@ -104,20 +104,3 @@ struct SidebarSettingsSection: View {
         }
     }
 }
-
-/// Settings ▸ Layout ▸ Window: full screen.
-struct FullScreenSection: View {
-    let state: BrowserState
-
-    var body: some View {
-        PageSection(title: "Full Screen") {
-            PageRow(title: "Use the area beside the camera", subtitle: "Otherwise a black band sits below it",
-                    figure: AnyView(NotchFigure(besideCamera: state.browserPreferences.fullScreenUnderNotch == true, colors: state.palette))) {
-                Toggle("Use the area beside the camera", isOn: Binding(
-                    get: { state.browserPreferences.fullScreenUnderNotch == true },
-                    set: { state.browserPreferences.fullScreenUnderNotch = $0 ? true : nil }))
-                    .labelsHidden().toggleStyle(.switch)
-            }
-        }
-    }
-}

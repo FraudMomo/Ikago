@@ -389,26 +389,3 @@ struct GroupPlacementFigure: View {
         .animation(.ikagoQuick, value: placement)
     }
 }
-
-// MARK: - Full screen
-
-/// Full screen on a Mac with a camera housing: the page rises beside it, or a black band sits under it.
-struct NotchFigure: View {
-    let besideCamera: Bool
-    let colors: Palette
-
-    var body: some View {
-        FigureWindow(colors: colors, lights: false) {
-            VStack(spacing: 0) {
-                ZStack(alignment: .top) {
-                    Rectangle().fill(besideCamera ? colors.pageBackground : Color.black).frame(height: 7)
-                    UnevenRoundedRectangle(bottomLeadingRadius: 2.5, bottomTrailingRadius: 2.5).fill(Color.black).frame(width: 20, height: 5)
-                }
-                FigurePage(colors: colors)
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
-            .padding(-2)
-        }
-        .animation(.ikagoQuick, value: besideCamera)
-    }
-}

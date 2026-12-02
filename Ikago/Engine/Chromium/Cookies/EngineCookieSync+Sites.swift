@@ -1,10 +1,11 @@
 import Foundation
 
-/// Site rules (`SiteEngines`): a site that changes engine takes its logins along. Only that site's cookies are copied
-/// (its own, its subdomains' and its parent domains'), from the engine it used to the one it uses now, and nothing is
-/// deleted. Both stores are reachable only while Chromium runs, so a move waits for such a launch.
+/// Site rules and Space engines (`SiteEngines`): a site, or a Space, that changes engine takes its logins along. For a
+/// site only its cookies are copied (its own, its subdomains' and its parent domains'); for a Space those of its data
+/// store. They go from the engine used before to the one used now, and nothing is deleted. Both stores are reachable only while Chromium runs, so a move waits for such a launch.
 extension EngineCookieSync {
-    private struct Move: Codable, Equatable { let site: String; let to: String }
+    /// `site` is empty for a whole Space, whose data store is `profile`; a site's move reaches every Space.
+    private struct Move: Codable, Equatable { let site: String; let to: String; var profile: String? = nil }
     private static let movesKey = "SiteEngineLoginMoves"
 
     private static var pendingMoves: [Move] {
@@ -35,6 +36,13 @@ extension EngineCookieSync {
         await moveSiteLogins(profiles: profiles)
     }
 
+    /// The person gave a Space another engine: queue its logins, and move them now if possible.
+    static func spaceEngineChanged(profile: String, to engine: BrowserEngine, profiles: Set<String>) async {
+        guard usesRealStores else { return }
+        pendingMoves = pendingMoves.filter { $0.profile != profile } + [Move(site: "", to: engine.rawValue, profile: profile)]
+        await moveSiteLogins(profiles: profiles)
+    }
+
     /// Copies queued sites' cookies into the engine each now uses. At launch, before any tab, and after rule changes.
     static func moveSiteLogins(profiles: Set<String>) async {
         guard usesRealStores, BrowserRuntime.runs(.chromium) else { return }
@@ -43,13 +51,13 @@ extension EngineCookieSync {
         var done: [Move] = []
         var wroteWebKit = false
         for move in moves {
-            guard let target = BrowserEngine(rawValue: move.to) else { done.append(move); continue }
+            guard let target = BrowserEngine(rawValue: move.to), move.profile.map(profiles.contains) ?? true else { done.append(move); continue }
             var moved = true
-            for profile in profiles.sorted() {
+            for profile in move.profile.map({ [$0] }) ?? profiles.sorted() {
                 do {
                     try CEFSessions.prepare(profile)
                     let store = WebProfiles.dataStore(for: profile).httpCookieStore
-                    let matches: (String) -> Bool = { cookie(domain: $0, appliesTo: move.site) }
+                    let matches: (String) -> Bool = { move.site.isEmpty || cookie(domain: $0, appliesTo: move.site) }
                     if target == .chromium {
                         _ = try await copyToChromium(from: store, profile: profile, mirror: false, including: matches)
                     } else {

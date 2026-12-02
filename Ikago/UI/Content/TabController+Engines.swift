@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import WebKit
 
-/// Per-site engines (`SiteEngines`): a tab reopens a page in the engine its site uses. The page it leaves stays parked
+/// Per-site and per-Space engines (`SiteEngines`): a tab reopens a page in the engine its site uses. The page it leaves stays parked
 /// (muted, detached) so Back returns to it, and a small badge shows the engine that took over.
 struct EngineHandoff {
     /// The page before the last switch, and the one Back left (for Forward).
@@ -30,7 +30,8 @@ extension TabController {
     func targetEngine(for url: String) -> BrowserEngine {
         if url.lowercased().hasPrefix("webkit-extension:"), BrowserRuntime.runs(.webkit) { return .webkit }
         guard let state = browserState else { return BrowserRuntime.engine }
-        return SiteEngines.engine(for: url, preferences: state.browserPreferences, isPrivate: isPrivate)
+        let spaceEngine = state.spaces.first { $0.id == tab.spaceID }?.engine
+        return SiteEngines.engine(for: url, preferences: state.browserPreferences, spaceEngine: spaceEngine, isPrivate: isPrivate)
     }
 
     func makePage(_ engine: BrowserEngine, extensionContext: WKWebExtensionContext?) throws -> WebTab {

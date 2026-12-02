@@ -96,6 +96,20 @@ enum CEFSiteEngineChecks {
         guard SiteEngines.engine(for: "https://x.com/", preferences: preferences, isPrivate: true) == BrowserRuntime.engine else {
             throw CEFError.script("Private windows must use the default engine.")
         }
+        // A site's rule comes first, then the Space's engine, then the default; a private window ignores the Space.
+        if BrowserRuntime.runs(.webkit) && BrowserRuntime.runs(.chromium) {
+            guard SiteEngines.engine(for: "https://x.com/", preferences: preferences, spaceEngine: .chromium, isPrivate: false) == .webkit,
+                  SiteEngines.engine(for: "https://example.org/", preferences: preferences, spaceEngine: .webkit, isPrivate: false) == .webkit,
+                  SiteEngines.engine(for: "https://example.org/", preferences: preferences, spaceEngine: nil, isPrivate: false) == BrowserRuntime.engine,
+                  SiteEngines.engine(for: "https://example.org/", preferences: preferences, spaceEngine: .webkit, isPrivate: true) == BrowserRuntime.engine else {
+                throw CEFError.script("Engine order isn't site rule, then Space, then default.")
+            }
+        }
+        var spaced = SpaceProfile.defaultSpace
+        spaced.engine = .chromium
+        guard SiteEngines.engines(for: BrowserPreferences(), spaces: [spaced]).contains(.chromium) else {
+            throw CEFError.script("A Space's engine isn't started at launch.")
+        }
     }
 
     private static func wait(_ condition: () -> Bool) async throws {

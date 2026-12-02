@@ -317,7 +317,7 @@ extension BrowserState {
 }
 
 // MARK: - SiteEngines
-/// Changing which engine opens which site (Settings ▸ Engine, the site popover). Sites that now use another engine
+/// Changing which engine opens which site or Space (Settings ▸ Engine, the site popover, Edit Space). Sites that now use another engine
 /// take their logins along (`EngineCookieSync.rulesChanged`).
 extension BrowserState {
     /// Posted after site rules change, so open tabs can follow.
@@ -341,9 +341,23 @@ extension BrowserState {
         }
     }
 
-    /// A rule asks for Chromium, which this launch doesn't run (it starts only at launch).
+    /// The engine a Space's pages open in when no site rule applies. Open tabs of the Space follow
+    /// (`siteEnginesChanged`) once its sign-ins are in the new engine, like a changed site rule. nil follows the default.
+    func setSpaceEngine(_ engine: BrowserEngine?, for id: UUID) {
+        guard !isPrivate, let index = spaces.firstIndex(where: { $0.id == id }), spaces[index].engine != engine else { return }
+        let before = spaces[index].engine ?? browserPreferences.preferredEngine
+        spaces[index].engine = engine
+        saveNow()
+        let after = engine ?? browserPreferences.preferredEngine, profiles = Set(spaces.map(\.profileID)), profile = spaces[index].profileID
+        Task { @MainActor in
+            if before != after { await EngineCookieSync.spaceEngineChanged(profile: profile, to: after, profiles: profiles) }
+            NotificationCenter.default.post(name: Self.siteEnginesChanged, object: self)
+        }
+    }
+
+    /// A rule or a Space asks for Chromium, which this launch doesn't run (it starts only at launch).
     var siteEnginesNeedRelaunch: Bool {
-        SiteEngines.engines(for: browserPreferences).contains(.chromium) && !BrowserRuntime.runs(.chromium)
+        SiteEngines.engines(for: browserPreferences, spaces: spaces).contains(.chromium) && !BrowserRuntime.runs(.chromium)
     }
 
     /// The site a rule for this page's address should name: its registrable domain (mobile.x.com → x.com).
