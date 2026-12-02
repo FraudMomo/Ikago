@@ -9,18 +9,8 @@ struct PasswordSaveCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 10) {
-                Image(systemName: "key.fill").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
-                    .frame(width: 32, height: 32)
-                    .background(Circle().fill(LinearGradient(colors: [colors.accent.opacity(0.85), colors.accent], startPoint: .top, endPoint: .bottom)))
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(offer.update ? "Update saved password?" : offer.strong ? "Save strong password?" : "Save password?")
-                        .font(.system(size: 13, weight: .semibold))
-                    Text(offer.site).font(.system(size: 11)).foregroundStyle(colors.secondary).lineLimit(1)
-                }
-                Spacer(minLength: 4)
-                ChromeButton(symbol: "xmark", help: "Not Now", colors: colors, size: 22, glass: false) { presenter.dismiss() }
-            }
+            CardHeader(offer.update ? "Update saved password?" : offer.strong ? "Save strong password?" : "Save password?",
+                       subtitle: offer.site, symbol: "key", colors: colors) { presenter.dismiss() }
             VStack(spacing: 0) {
                 field("Username") {
                     TextField("Email or username", text: Binding(get: { offer.username }, set: { presenter.setUsername($0) }))
@@ -31,30 +21,25 @@ struct PasswordSaveCard: View {
                     Text(String(repeating: "•", count: 10)).font(.system(size: 12)).foregroundStyle(colors.secondary)
                 }
             }
-            .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(colors.hover))
+            .modalInset(colors)
             if missingUsername {
                 Text("The page didn’t say which account this is. Add the email or username you use here, so you can find it later.")
-                    .font(.system(size: 11)).foregroundStyle(colors.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.system(size: 11.5)).foregroundStyle(colors.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            if let error { Text(error).font(.system(size: 11)).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true) }
-            HStack(spacing: 8) {
-                if !offer.update {
-                    Button("Never for This Site") { presenter.never() }.buttonStyle(.plain)
-                        .font(.system(size: 11.5)).foregroundStyle(colors.secondary)
-                }
-                Spacer()
-                Button("Not Now") { presenter.dismiss() }.buttonStyle(SettingsButtonStyle()).fixedSize()
-                // Both buttons keep their full labels; "Never for This Site" wraps instead. The hint above says what's
-                // missing, so the save button stays short.
+            if let error { Text(error).font(.system(size: 11.5)).foregroundStyle(colors.attention).fixedSize(horizontal: false, vertical: true) }
+            CardActions {
+                if !offer.update { Button("Never for This Site") { presenter.never() }.buttonStyle(CardLinkButtonStyle(colors: colors)) }
+            } trailing: {
+                Button("Not Now") { presenter.dismiss() }.buttonStyle(InkButtonStyle(colors: colors))
+                // The hint above says what's missing, so the save button stays short.
                 Button(offer.update ? "Update" : missingUsername ? "Save Anyway" : "Save") { error = presenter.save() }
-                    .buttonStyle(SettingsButtonStyle(prominent: true)).fixedSize()
+                    .buttonStyle(InkButtonStyle(colors: colors, prominent: true))
             }
-            .controlSize(.small)
         }
-        .padding(14)
-        .frame(width: 300)
+        .padding(ModalMetrics.padding)
+        .frame(width: ModalMetrics.promptWidth)
         .foregroundStyle(colors.text)
-        .modalSurface(colors, radius: Radius.card)
+        .modalSurface(colors)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(offer.update ? "Update saved password for \(offer.site)" : "Save password for \(offer.site)")
     }

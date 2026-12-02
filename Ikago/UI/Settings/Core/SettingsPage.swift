@@ -191,7 +191,6 @@ struct SettingsPage: View {
                 }.padding(.vertical, 16)
             }
             AddressBarSection(state: state)
-            FullScreenSection(state: state)
             SidebarSettingsSection(state: state)
             EssentialsSettingsSection(state: state)
             GroupAppearanceSection(state: state)

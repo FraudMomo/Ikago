@@ -16,7 +16,9 @@ struct CardShadow<S: Shape>: View {
     var body: some View {
         shape.fill(.black)
             .shadow(color: color, radius: radius, x: x, y: y)
-            .overlay(shape.fill(.black).blendMode(.destinationOut))
+            // The cut reaches a point past the outline: cutting with the shape alone leaves its antialiased edge
+            // half-dark, a thin black line around the card that light cards show, most at the corners.
+            .overlay { ZStack { shape.fill(.black); shape.stroke(.black, lineWidth: 2) }.compositingGroup().blendMode(.destinationOut) }
             .compositingGroup()
             .allowsHitTesting(false)
             .accessibilityHidden(true)

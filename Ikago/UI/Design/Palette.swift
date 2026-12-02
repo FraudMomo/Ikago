@@ -92,7 +92,6 @@ extension View {
             glassEffect(.regular.tint(colors.tint.opacity(tintOpacity)), in: shape)
         } else {
             background(shape.fill(colors.panel))
-                .overlay(shape.stroke(colors.separator, lineWidth: 0.5))
         }
     }
 }

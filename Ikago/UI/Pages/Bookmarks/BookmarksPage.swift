@@ -179,12 +179,12 @@ struct BookmarksPage: View {
 
     /// The menu for a right-click on one of several selected bookmarks: it acts on all of them.
     @ViewBuilder private var batchMenu: some View {
-        Button("Open \(selection.count) in New Tabs") {
+        MenuButton("Open \(selection.count) in New Tabs", MenuSymbol.openInTab) {
             for bookmark in state.bookmarks where selection.contains(bookmark.id) { commands?.openBookmark(bookmark, forceNewTab: true) }
         }
-        Menu("Move \(selection.count) to Folder") { moveTargets }
+        SymbolMenu(title: "Move \(selection.count) to Folder", symbol: MenuSymbol.group) { moveTargets }
         Divider()
-        Button("Delete \(selection.count) Bookmarks…", role: .destructive) { confirmingDelete = true }
+        MenuButton("Delete \(selection.count) Bookmarks…", MenuSymbol.delete, role: .destructive) { confirmingDelete = true }
     }
 
     private func moveSelection(to folder: String?) {
@@ -232,26 +232,26 @@ struct BookmarkEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            ModalHeading(title: "Edit Bookmark", colors: state.palette) { dismiss() }
-            TextField("Title", text: $title).modalInput(state.palette)
-            TextField("https://example.com", text: $address).modalInput(state.palette)
+            ModalHeading(title: "Edit Bookmark", colors: state.palette.card) { dismiss() }
+            TextField("Title", text: $title).modalInput(state.palette.card)
+            TextField("https://example.com", text: $address).modalInput(state.palette.card)
             Picker("Folder", selection: $folderID) {
                 Text("Bookmarks Bar").tag("")
                 ForEach(state.bookmarkFolderChoices, id: \.id) { choice in Text(choice.path).tag(choice.id) }
             }
             HStack {
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                    .buttonStyle(ModalButtonStyle(colors: state.palette))
                 Spacer()
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                    .buttonStyle(ModalButtonStyle(colors: state.palette.card))
                 Button("Save") {
                     state.updateBookmark(bookmark.id, title: title, url: address, folderID: folderID.isEmpty ? nil : folderID)
                     dismiss()
                 }
-                .buttonStyle(ModalButtonStyle(colors: state.palette, primary: true))
+                .buttonStyle(ModalButtonStyle(colors: state.palette.card, primary: true))
                 .disabled(!AddressResolver.isWebURL(address) || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .keyboardShortcut(.defaultAction)
             }
         }
-        .modalCard(state.palette, width: 380)
+        .modalCard(state.palette.card, width: 380)
     }
 }

@@ -77,7 +77,6 @@ struct SidebarMediaPlayer: View {
     private func island(_ tab: TabItem) -> some View {
         let art = MediaArtwork.shared.art(for: tab.playback.artwork)
         let colors = state.palette
-        let shape = RoundedRectangle(cornerRadius: expanded ? Radius.sheet : Radius.card, style: .continuous)
         return VStack(spacing: 0) {
             HStack(spacing: 9) {
                 Button { state.select(tab.id) } label: {
@@ -122,15 +121,7 @@ struct SidebarMediaPlayer: View {
                     }
                 }
             }
-            .overlay(alignment: .topTrailing) {
-                if !expanded {
-                    closeButton
-                        .background(Circle().fill(.regularMaterial))
-                        .offset(x: 12, y: -12)
-                        .opacity(hovering ? 1 : 0)
-                        .allowsHitTesting(hovering)
-                }
-            }
+
             if expanded {
                 controls(tab)
                     .padding(.top, 8)
@@ -140,13 +131,9 @@ struct SidebarMediaPlayer: View {
         .padding(.leading, expanded ? 10 : 6)
         .padding(.trailing, expanded ? 8 : 4)
         .padding(.vertical, expanded ? 10 : 6)
-        // Glass like the sidebar's other controls; with glass off a solid card in the page's color, so it stands apart
-        // from the sidebar instead of melting into it.
-        .background { if !colors.glass { shape.fill(colors.pageBackground) } }
-        .glassControl(shape, colors, reacts: false)
-        .overlay(shape.strokeBorder(colors.glass ? Color.white.opacity(colors.isDark ? 0.1 : 0.45) : colors.separator, lineWidth: 0.5)
-            .allowsHitTesting(false))
-        .shadow(color: .black.opacity(colors.isDark ? 0.22 : 0.08), radius: expanded ? 12 : 6, y: expanded ? 4 : 2)
+        // The footer cards' one surface (`footerCard`): glass like the sidebar's controls, or a solid card with glass off.
+        .footerCard(colors, expanded: expanded)
+        .footerClose(hovering && !expanded, label: "Close Player") { close() }
         .environment(\.colorScheme, colors.isDark ? .dark : .light)
         // Started here, so the whole sidebar takes part: the list above gives way as the island grows upward.
         .onHover { inside in withAnimation(motion) { hovering = inside } }
@@ -167,7 +154,6 @@ struct SidebarMediaPlayer: View {
         }
         .frame(width: size, height: size)
         .clipShape(shape)
-        .overlay(shape.strokeBorder(.primary.opacity(0.08), lineWidth: 0.5))
     }
 
     private func controls(_ tab: TabItem) -> some View {
@@ -203,22 +189,15 @@ struct SidebarMediaPlayer: View {
             .focused($controlsFocused)
     }
 
-    private var closeButton: some View {
-        Button {
-            withAnimation(motion) {
-                pinnedOpen = false
-                dismissed = playingKeys
-            }
-        } label: {
-            Image(systemName: "xmark")
-                .font(.system(size: 8, weight: .bold))
-                .foregroundStyle(.secondary)
-                .frame(width: 20, height: 20)
-                .contentShape(Circle())
+    private func close() {
+        withAnimation(motion) {
+            pinnedOpen = false
+            dismissed = playingKeys
         }
-        .buttonStyle(.plain)
-        .focused($controlsFocused)
-        .help("Close Player").accessibilityLabel("Close Player")
+    }
+
+    private var closeButton: some View {
+        FooterCloseButton(label: "Close Player", action: close).focused($controlsFocused)
     }
 
     /// With several tabs playing, a menu to pick which one the island shows.

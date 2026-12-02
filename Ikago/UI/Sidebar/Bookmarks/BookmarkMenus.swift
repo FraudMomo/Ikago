@@ -9,17 +9,23 @@ struct BookmarkContextMenu: View {
     weak var commands: BrowserCommands?
 
     var body: some View {
-        Button("Open in New Tab") { commands?.openBookmark(bookmark, forceNewTab: true) }
-        Button("Open in Private Window") { commands?.openInPrivateWindow(bookmark.url) }
-        Menu("Move to Folder") {
+        MenuButton("Open in New Tab", MenuSymbol.openInTab) { commands?.openBookmark(bookmark, forceNewTab: true) }
+        MenuButton("Open in Private Window", MenuSymbol.privateWindow) { commands?.openInPrivateWindow(bookmark.url) }
+        Divider()
+        SymbolMenu(title: "Move to Folder", symbol: MenuSymbol.group) {
             Button("Bookmarks Bar") { state.moveBookmark(bookmark.id, to: nil) }
             ForEach(state.bookmarkFolderChoices, id: \.id) { choice in
                 Button(choice.path) { state.moveBookmark(bookmark.id, to: choice.id) }
             }
         }
-        Button("Edit…") { commands?.editBookmark(bookmark) }
+        MenuButton("Edit…", MenuSymbol.rename) { commands?.editBookmark(bookmark) }
         Divider()
-        Button("Remove Bookmark", role: .destructive) { withAnimation(.ikago) { state.removeBookmark(bookmark.id) } }
+        MenuButton("Copy Link", MenuSymbol.copyLink) {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(bookmark.url, forType: .string)
+        }
+        Divider()
+        MenuButton("Remove Bookmark", MenuSymbol.delete, role: .destructive) { withAnimation(.ikago) { state.removeBookmark(bookmark.id) } }
     }
 }
 
@@ -29,10 +35,12 @@ struct BookmarkFolderContextMenu: View {
     weak var commands: BrowserCommands?
 
     var body: some View {
-        Button("New Folder Inside…") { commands?.newBookmarkFolder(parentID: folder.id) }
-        Button("Rename Folder…") { commands?.renameBookmarkFolder(folder.id) }
+        MenuButton("New Folder Inside…", MenuSymbol.newGroup) { commands?.newBookmarkFolder(parentID: folder.id) }
+        MenuButton("Rename Folder…", MenuSymbol.rename) { commands?.renameBookmarkFolder(folder.id) }
         Divider()
-        Button("Remove Folder — Keep Bookmarks") { withAnimation(.ikago) { state.removeBookmarkFolder(folder.id) } }
+        MenuButton("Remove Folder, Keep Bookmarks", MenuSymbol.removeFromGroup) {
+            withAnimation(.ikago) { state.removeBookmarkFolder(folder.id) }
+        }
     }
 }
 

@@ -60,6 +60,19 @@ final class UpdatePrompt {
     }
 
     var phase: Phase?
+    #if DEBUG
+    /// The driver's `updatecard` step sets it: its screenshots are taken with the window behind others.
+    static var presentsInBackground = false
+    #endif
+
+    /// The update shows in the frontmost window only.
+    func presents(appearsActive: Bool) -> Bool {
+        let hasPhase = phase != nil  // read first, so a view that calls this always follows the phase
+        #if DEBUG
+        if Self.presentsInBackground { return hasPhase }
+        #endif
+        return appearsActive && hasPhase
+    }
     /// An update that was found and not installed (Later on the card): Settings ▸ About keeps offering it.
     var available: UpdateSummary?
     @ObservationIgnored fileprivate var choose: ((SPUUserUpdateChoice) -> Void)?
@@ -72,6 +85,7 @@ final class UpdatePrompt {
     /// Update and Relaunch, from the card: the download (if needed) and the install go on by themselves.
     func install() {
         installChosen = true
+        if let summary = summary ?? available { WhatsNew.shared.remember(summary) }
         if let relaunch { self.relaunch = nil; return relaunch(.install) }
         choose?(.install)
         choose = nil

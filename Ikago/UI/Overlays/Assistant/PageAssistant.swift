@@ -120,7 +120,7 @@ struct PageAssistantView: View {
 
     // MARK: Placement: the same margins as the page card beside it.
 
-    private var inset: CGFloat { state.isImmersive ? 0 : max(4, state.frameInset) }
+    private var inset: CGFloat { state.isFullScreen ? 0 : max(4, state.frameInset) }
     private var radius: CGFloat { max(10, state.pageCornerRadius) }
     private var topInset: CGFloat { inset }
     private var bottomInset: CGFloat { inset }
@@ -237,8 +237,8 @@ struct PageAssistantView: View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 12, weight: .semibold))
                 .frame(width: 28, height: 28)
-                .foregroundStyle(enabled ? Color.white : colors.tertiary)
-                .background(Circle().fill(enabled ? colors.accent : colors.hover.opacity(1.6)))
+                .foregroundStyle(enabled ? colors.inkInverse : colors.tertiary)
+                .background(Circle().fill(enabled ? colors.ink : colors.hover.opacity(1.6)))
                 .contentShape(Circle())
         }
         .buttonStyle(.plain).disabled(!enabled)

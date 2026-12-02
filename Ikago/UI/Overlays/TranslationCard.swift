@@ -62,22 +62,16 @@ struct TranslationCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 10) {
-                icon
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                    if let detail { Text(detail).font(.system(size: 11)).foregroundStyle(colors.secondary).lineLimit(2) }
-                }
-                Spacer(minLength: 8)
-                if job.phase == .done { Button("Show Original", action: showOriginal).buttonStyle(SettingsButtonStyle()).controlSize(.small) }
-                ChromeButton(symbol: "xmark", help: "Close", colors: colors, size: 22, glass: false, action: close)
-            }
+            CardHeader(title: title, subtitle: detail, colors: colors, close: close) { icon }
             if job.phase == .choosing { chooser }
+            if job.phase == .done {
+                CardActions { Button("Show Original", action: showOriginal).buttonStyle(InkButtonStyle(colors: colors)) }
+            }
         }
-        .padding(.horizontal, 12).padding(.vertical, 10)
-        .frame(width: 400)
+        .padding(ModalMetrics.padding)
+        .frame(width: ModalMetrics.promptWidth)
         .foregroundStyle(colors.text)
-        .modalSurface(colors, radius: Radius.card)
+        .modalSurface(colors)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(title)
         .task { languages = await PageTranslation.supported() }
@@ -100,10 +94,9 @@ struct TranslationCard: View {
                 .help("The language to translate into")
             Spacer(minLength: 6)
             Button("Translate") { job.start() }
-                .buttonStyle(SettingsButtonStyle(prominent: true)).controlSize(.small)
+                .buttonStyle(InkButtonStyle(colors: colors, prominent: true))
                 .disabled(job.sameLanguage)
         }
-        .padding(.leading, 42)
     }
 
     private var sourceChoices: [MenuChoice] {
@@ -130,15 +123,11 @@ struct TranslationCard: View {
     }
 
     @ViewBuilder private var icon: some View {
-        Group {
-            if job.phase == .translating { ProgressView(value: max(0.04, job.progress)).progressViewStyle(.circular).controlSize(.small) }
-            else {
-                Image(systemName: job.phase == .done ? "checkmark" : job.phase == .choosing ? "translate" : "exclamationmark.triangle.fill")
-                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(job.phase == .done || job.phase == .choosing ? .white : colors.text)
-            }
+        if job.phase == .translating {
+            ProgressView(value: max(0.04, job.progress)).progressViewStyle(.circular).controlSize(.small)
+        } else {
+            CardSymbol(name: job.phase == .done ? "checkmark" : job.phase == .choosing ? "translate" : "exclamationmark.triangle", colors: colors)
         }
-        .frame(width: 32, height: 32)
-        .background(Circle().fill(job.phase == .done || job.phase == .choosing ? AnyShapeStyle(colors.accent) : AnyShapeStyle(colors.hover)))
     }
 
     private var target: String { PageTranslation.name(job.target) }

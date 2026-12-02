@@ -5,10 +5,9 @@ import SwiftUI
 struct TabPeek: View {
     let tab: TabItem
     weak var commands: BrowserCommands?
-    var activate: (() -> Void)? = nil
     @State private var image: NSImage?
-    init(tab: TabItem, commands: BrowserCommands?, image: NSImage? = nil, activate: (() -> Void)? = nil) {
-        self.tab = tab; self.commands = commands; self.activate = activate
+    init(tab: TabItem, commands: BrowserCommands?, image: NSImage? = nil) {
+        self.tab = tab; self.commands = commands
         _image = State(initialValue: image)
     }
     @State private var subscription: UUID?
@@ -24,7 +23,6 @@ struct TabPeek: View {
                 Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
                     .frame(width: Self.width - 16, height: 112, alignment: .top)
                     .clipShape(RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
             }
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -40,7 +38,6 @@ struct TabPeek: View {
                 .padding(.leading, 19)
             }
             .padding(.horizontal, image == nil ? 4 : 2).padding(.vertical, image == nil ? 3 : 0)
-            if let activate { Button("Open Tab", action: activate).buttonStyle(.borderedProminent).controlSize(.small) }
         }
         .padding(8).frame(width: Self.width, alignment: .leading)
         .task {

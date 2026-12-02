@@ -79,7 +79,7 @@ struct SiteInfoOverlay: View {
                 }
                     .scrollBounceBehavior(.basedOnSize)
                     .frame(width: width, height: min(contentHeight, room))
-                    .modalSurface(state.palette, frosted: state.frostedChrome, tint: 0.12)
+                    .modalSurface(state.palette)
                     .offset(x: x, y: anchor.y + 12)
                     .transition(reduceMotion ? .opacity : .asymmetric(
                         insertion: .scale(scale: 0.6, anchor: origin).combined(with: .opacity)
@@ -93,7 +93,6 @@ struct SiteInfoOverlay: View {
 
     private var card: some View {
         SiteInfoCard(state: state, commands: commands, dismiss: close)
-            .environment(\.siteCardTranslucent, state.palette.glass || state.frostedChrome)
             .padding(16).frame(width: Self.width)
     }
 
@@ -111,7 +110,7 @@ private struct SiteInfoCard: View {
     var body: some View {
         let tab = state.activeTab
         let url = tab.flatMap { URL(string: $0.url) }
-        let colors = state.palette
+        let colors = state.palette.card
         VStack(alignment: .leading, spacing: 12) {
             if let tab { siteHeader(tab, colors: colors) }
             if let tab, AddressResolver.isWebURL(tab.url) {
@@ -153,23 +152,23 @@ private struct SiteInfoCard: View {
     private func siteHeader(_ tab: TabItem, colors: Palette) -> some View {
         let page = InternalPage(url: tab.url)
         let security = PageSecurity(tab)
-        return HStack(spacing: 11) {
-            FaviconView(tab: tab, size: 20)
-                .frame(width: 36, height: 36)
-                .background(RoundedRectangle(cornerRadius: Radius.row, style: .continuous).fill(colors.text.opacity(0.06)))
+        return HStack(alignment: .top, spacing: 10) {
+            FaviconView(tab: tab, size: 16)
+                .frame(width: 30, height: 30)
+                .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(ModalMetrics.field(colors)))
             VStack(alignment: .leading, spacing: 2) {
-                Text(page?.title ?? AddressResolver.hostname(tab.url)).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                Text(page?.title ?? AddressResolver.hostname(tab.url)).font(.system(size: 13, weight: .semibold)).lineLimit(1)
                 if page != nil {
-                    Text("Ikago page").font(.system(size: 12)).foregroundStyle(colors.secondary)
+                    Text("Ikago page").font(.system(size: 11.5)).foregroundStyle(colors.secondary)
                 } else {
                     Label(security == .secure ? "Connection is secure" : security == .mixed ? "Partly insecure content" : "Not secure",
-                          systemImage: security == .secure ? "lock.fill" : "exclamationmark.triangle.fill")
-                        .font(.system(size: 12))
-                        .foregroundStyle(security == .secure ? colors.secondary : Color.orange)
+                          systemImage: security == .secure ? "lock" : "exclamationmark.triangle")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(security == .secure ? colors.secondary : colors.attention)
                 }
             }
             Spacer(minLength: 0)
-            ModalCloseButton(colors: colors, action: dismiss)
+            ModalCloseButton(colors: colors, action: dismiss).padding(.top, -2).padding(.trailing, -4)
         }
     }
 }
@@ -243,7 +242,7 @@ enum SiteInfoPopoverPreview {
     static func view(state: BrowserState, commands: BrowserCommands?) -> AnyView {
         AnyView(SiteInfoCard(state: state, commands: commands) {}
             .padding(16).frame(width: SiteInfoOverlay.width)
-            .modalSurface(Palette(colors: state.activeSpace.resolvedColors, isDark: state.isDark, glass: false)).padding(30))  // glass can't render offscreen
+            .modalSurface(state.palette).padding(30))
     }
 }
 #endif

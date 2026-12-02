@@ -13,7 +13,7 @@ struct SiteSettingsCard: View {
     private var host: String { URL(string: tab.url)?.host?.lowercased() ?? "" }
 
     var body: some View {
-        let colors = state.palette
+        let colors = state.palette.card
         VStack(alignment: .leading, spacing: 12) {
             // Only what this site has asked for (or what was set for it): every site starts at Ask for everything, so
             // listing the whole catalog would only lengthen the card.
@@ -88,7 +88,7 @@ struct SiteSettingsCard: View {
         let visit = current == .allow && saved != .allow
         return SiteSettingRow(symbol: PermissionPrompt.symbol(kind), title: PermissionPrompt.title(kind),
                               detail: inUse ? "In use now" : status(current, expiry: expiry, visit: visit),
-                              tint: PermissionPrompt.tint(kind), detailTint: inUse ? .red : .secondary) {
+                              tint: kind.tileTint, detailTint: inUse ? .red : .secondary) {
             CompactMenu(value: visit ? "Once" : expiry != nil ? "1 Day" : current.title, choices: [
                 MenuChoice(title: "Ask", isOn: current == .ask) { set(.ask, kind) },
                 MenuChoice(title: PermissionGrant.day.title, isOn: expiry != nil, separatorBefore: true) { set(.allow, kind, for: .day) },
@@ -156,13 +156,14 @@ struct SiteSettingRow<Control: View>: View {
 }
 
 /// A setting's symbol in a soft circle of its color.
+/// A row's symbol: drawn in its family's color on a soft wash of it, never a solid colored badge.
 struct SettingTile: View {
     let symbol: String
     let tint: Color
     var body: some View {
-        Image(systemName: symbol).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
+        Image(systemName: symbol).font(.system(size: 11, weight: .semibold)).foregroundStyle(tint)
             .frame(width: 26, height: 26)
-            .background(Circle().fill(tint.gradient))
+            .background(Circle().fill(tint.opacity(0.14)))
     }
 }
 
@@ -176,7 +177,7 @@ private struct ZoomRow: View {
             HStack(spacing: 8) {
                 if percent != 100 {
                     Button("Reset") { set(100) }
-                        .font(.system(size: 12, weight: .medium)).foregroundStyle(Color.accentColor)
+                        .font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
                         .buttonStyle(SiteCardPressStyle())
                         .help("Actual Size (⌘0)")
                         .transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .trailing)))
@@ -235,5 +236,22 @@ private struct ClearSiteDataButton: View {
         .animation(.ikagoQuick, value: hovering)
         .animation(.ikago, value: cleared)
         .animation(.ikago, value: clearing)
+    }
+}
+
+extension PermissionRequest.Kinds {
+    /// Each kind's tile color in the site card, by family, as System Settings colors its rows: devices warm, location and
+    /// sensors green, data blue, the rest gray-indigo.
+    var tileTint: Color {
+        switch self {
+        case .camera: .blue
+        case .microphone: .orange
+        case .notifications: .red
+        case .location, .sensors: .green
+        case .clipboard, .fileEditing, .downloads, .storageAccess: .cyan
+        case .midi, .localNetwork, .virtualReality: .purple
+        case .keyboardLock, .pointerLock, .windowManagement, .tabControl: .indigo
+        default: .gray
+        }
     }
 }

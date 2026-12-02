@@ -11,7 +11,7 @@ struct ClearDataSheet: View {
     @State private var issue: String?
 
     var body: some View {
-        let colors = state.palette
+        let colors = state.palette.card
         let period = request.interval()
         let visits = state.visits(in: period)
         let searches = visits.filter(\.isSearch).count
@@ -43,7 +43,7 @@ struct ClearDataSheet: View {
                 option("Downloads list", detail: "The files stay on your Mac", $request.downloads)
                 option("Site icons", detail: "Icons download again as you browse", $request.icons)
             }
-            if let issue { Text(issue).font(.system(size: 12)).foregroundStyle(.red) }
+            if let issue { Text(issue).font(.system(size: 12)).foregroundStyle(colors.attention) }
             Rectangle().fill(colors.separator).frame(height: 0.5).padding(.horizontal, -20)
             HStack {
                 Spacer()

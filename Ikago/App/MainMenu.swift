@@ -9,6 +9,7 @@ enum MainMenu {
             $0.item("About Ikago", #selector(NSApplication.orderFrontStandardAboutPanel(_:)))
             if AppUpdates.isAvailable {
                 $0.item("Check for Updates…", #selector(AppUpdates.checkForUpdates(_:))).target = AppUpdates.shared
+                $0.item("What’s New in Ikago", #selector(BrowserWindowController.showWhatsNew(_:)))
             }
             $0.separator()
             $0.item("Settings…", #selector(BrowserWindowController.showIkagoSettings(_:)), ",")
@@ -66,7 +67,7 @@ enum MainMenu {
             $0.separator()
             $0.item("Split View", #selector(BrowserWindowController.splitView(_:)), "d", [.command, .shift])
             $0.item("Rotate Split", #selector(BrowserWindowController.toggleSplitOrientation(_:)), "d", [.command, .option])
-            $0.item("Close Split View", #selector(BrowserWindowController.unsplitView(_:)))
+            $0.item("Separate Tabs", #selector(BrowserWindowController.unsplitView(_:)))
             $0.separator()
             $0.addSubmenu("Appearance") { menu in
                 for (index, mode) in ColorMode.allCases.enumerated() {
@@ -103,13 +104,14 @@ enum MainMenu {
             $0.separator()
             $0.item("Next Space", #selector(BrowserWindowController.nextSpace(_:)), "]", [.command, .control])
             $0.item("Previous Space", #selector(BrowserWindowController.previousSpace(_:)), "[", [.command, .control])
+            $0.item("Manage Spaces…", #selector(BrowserWindowController.manageSpacesAction(_:)))
             $0.separator()
             let groups = $0.addSubmenu("Show Hidden Group") { _ in }
             groups.delegate = ClosedGroupsMenu.shared
             $0.separator()
             $0.item("Pin Tab", #selector(BrowserWindowController.togglePinTab(_:)))
             $0.item("Mute Tab", #selector(BrowserWindowController.toggleMuteTab(_:)), "m", [.command, .control])
-            $0.item("Move Tab to New Window", #selector(BrowserWindowController.moveTabToNewWindow(_:)))
+            $0.item("Move to New Window", #selector(BrowserWindowController.moveTabToNewWindow(_:)))
             $0.separator()
             for n in 1...9 {
                 $0.item(n == 9 ? "Last Tab" : "Tab \(n)", #selector(BrowserWindowController.selectTabByNumber(_:)), "\(n)").tag = n

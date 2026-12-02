@@ -1,63 +1,52 @@
 import AppKit
 import SwiftUI
 
-/// The update card at the top right of the frontmost window (`AppUpdateDriver`): what the update is about (a security
-/// update with its Chromium, new features from BUILDS.md, or both), then Update and Relaunch or Later. The same card
-/// shows the download, the install, and the answer to Ikago ▸ Check for Updates….
+/// The update card at the top right of the frontmost window (`AppUpdateDriver`): the answer to Ikago ▸ Check for
+/// Updates… (checking, up to date, couldn't check), an update this copy must download by hand, and, where the window
+/// has no sidebar footer for it, an update that is found, downloading or installing.
 struct UpdateCard: View {
     let prompt: UpdatePrompt
     let phase: UpdatePrompt.Phase
-    let colors: Palette
+    let palette: Palette
+    private var colors: Palette { palette.card }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 10) {
-                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 34, height: 34)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.system(size: 13, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
-                    if let summary, case .found = phase { KindLabel(summary: summary, colors: colors) }
-                    else if let detail { Text(detail).font(.system(size: 11)).foregroundStyle(colors.secondary) }
-                }
-                Spacer(minLength: 4)
-                ChromeButton(symbol: "xmark", help: "Later", colors: colors, size: 22, glass: false) { prompt.later() }
+            CardHeader(title: title, subtitle: detail, colors: colors, close: { withAnimation(.ikago) { prompt.later() } }, closeLabel: "Later") {
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 26, height: 26)
             }
-            if case .found(let summary, _) = phase, !summary.notes.isEmpty { notes(summary) }
-            if case .downloading(_, let fraction) = phase {
-                ProgressView(value: fraction ?? 0).progressViewStyle(.linear).opacity(fraction == nil ? 0.4 : 1)
+            if let summary, case .found = phase {
+                KindLabel(summary: summary, colors: colors)
+                if !summary.notes.isEmpty { UpdateNotesList(notes: summary.notes, colors: colors) }
             }
-            if case .installing = phase { ProgressView().progressViewStyle(.linear) }
+            if case .downloading(_, let fraction) = phase { UpdateProgressLine(fraction: fraction, colors: colors) }
+            if case .installing = phase { UpdateProgressLine(fraction: nil, colors: colors) }
             buttons
         }
-        .padding(14)
-        .frame(width: 380)
+        .padding(ModalMetrics.padding)
+        .frame(width: ModalMetrics.promptWidth)
         .foregroundStyle(colors.text)
-        .modalSurface(colors, radius: Radius.card)
+        .modalSurface(colors, radius: Radius.sheet)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(title)
         .task(id: isUpToDate) {
             // "Up to date" answers a check the person asked for, then goes by itself.
-            guard isUpToDate else { return }
-            try? await Task.sleep(for: .seconds(4))
+            // Only if it is still the answer on screen: a cancelled wait (the card went, another phase came) does nothing.
+            guard isUpToDate, (try? await Task.sleep(for: .seconds(4))) != nil else { return }
             withAnimation(.ikago) { prompt.later() }
         }
     }
 
-    private var summary: UpdateSummary? {
-        switch phase {
-        case .found(let summary, _): summary
-        case .downloading(let summary, _), .installing(let summary): summary
-        default: nil
-        }
-    }
+    private var summary: UpdateSummary? { UpdatePrompt.summary(of: phase) }
 
     private var isUpToDate: Bool { if case .upToDate = phase { true } else { false } }
 
     private var title: String {
-        let version = summary.map { "Ikago \($0.version)" } ?? "the update"
+        let version = summary.map { "Ikago \($0.version)" } ?? "The update"
         switch phase {
         case .checking: return "Checking for updates…"
         case .found(let found, _) where found.downloadPage != nil: return "\(version) needs a new download"
-        case .found(_, let downloaded): return downloaded ? "\(version) is ready to install" : "\(version) is available"
+        case .found(_, let downloaded): return downloaded ? "\(version) is ready" : "\(version) is available"
         case .downloading: return "Downloading \(version)…"
         case .installing: return "Installing \(version)…"
         case .upToDate: return "Ikago is up to date"
@@ -71,76 +60,43 @@ struct UpdateCard: View {
         case .downloading, .installing: "Signed by Ikago and checked before it installs"
         case .upToDate: "You have the latest version, \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")"
         case .failed(let message): message
-        case .found: nil
+        case .found(_, let downloaded): downloaded ? "Restart Ikago to finish" : "Ikago downloads it, then restarts"
         }
-    }
-
-    private func notes(_ summary: UpdateSummary) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 6) {
-                ForEach(Array(summary.notes.enumerated()), id: \.offset) { _, line in
-                    HStack(alignment: .firstTextBaseline, spacing: 7) {
-                        Circle().fill(colors.tertiary).frame(width: 4, height: 4).offset(y: -2)
-                        Text((try? AttributedString(markdown: line)) ?? AttributedString(line))
-                            .font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(10)
-        }
-        .scrollBounceBehavior(.basedOnSize)
-        .frame(maxHeight: 180)
-        .fixedSize(horizontal: false, vertical: true)
-        .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(colors.hover))
     }
 
     @ViewBuilder private var buttons: some View {
         switch phase {
         case .found(let summary, _) where summary.downloadPage != nil:
-            HStack(spacing: 8) {
-                Spacer(minLength: 0)
-                Button("Later") { withAnimation(.ikago) { prompt.later() } }.buttonStyle(SettingsButtonStyle()).fixedSize()
-                Button("Download from GitHub") { if let page = summary.downloadPage { prompt.download(page) } }
-                    .buttonStyle(SettingsButtonStyle(prominent: true)).fixedSize()
+            CardActions {
+                Button("Later") { withAnimation(.ikago) { prompt.later() } }.buttonStyle(InkButtonStyle(colors: colors))
+                Button("Download") { if let page = summary.downloadPage { prompt.download(page) } }
+                    .buttonStyle(InkButtonStyle(colors: colors, prominent: true))
+                    .help("Opens the release page on GitHub")
             }
-            .controlSize(.small)
         case .found(let summary, let downloaded):
-            HStack(spacing: 8) {
-                if !summary.security {
-                    Button("Skip This Version") { prompt.skip() }.buttonStyle(.plain).font(.system(size: 11.5))
-                        .foregroundStyle(colors.secondary)
-                }
-                Spacer(minLength: 0)
-                Button("Later") { withAnimation(.ikago) { prompt.later() } }.buttonStyle(SettingsButtonStyle()).fixedSize()
-                Button(downloaded ? "Relaunch to Update" : "Update and Relaunch") { prompt.install() }
-                    .buttonStyle(SettingsButtonStyle(prominent: true)).fixedSize()
+            CardActions {
+                if !summary.security { Button("Skip This Version") { prompt.skip() }.buttonStyle(CardLinkButtonStyle(colors: colors)) }
+            } trailing: {
+                Button("Later") { withAnimation(.ikago) { prompt.later() } }.buttonStyle(InkButtonStyle(colors: colors))
+                Button(downloaded ? "Restart" : "Update") { prompt.install() }.buttonStyle(InkButtonStyle(colors: colors, prominent: true))
             }
-            .controlSize(.small)
         case .checking, .downloading:
-            HStack { Spacer(); Button("Cancel") { withAnimation(.ikago) { prompt.later() } }.buttonStyle(SettingsButtonStyle()).controlSize(.small) }
+            CardActions { Button("Cancel") { withAnimation(.ikago) { prompt.later() } }.buttonStyle(InkButtonStyle(colors: colors)) }
         case .failed:
-            HStack { Spacer(); Button("OK") { withAnimation(.ikago) { prompt.later() } }.buttonStyle(SettingsButtonStyle(prominent: true)).controlSize(.small) }
+            CardActions { Button("OK") { withAnimation(.ikago) { prompt.later() } }.buttonStyle(InkButtonStyle(colors: colors, prominent: true)) }
         case .installing, .upToDate:
             EmptyView()
         }
     }
 }
 
-/// "Security update · Chromium 156.0.8078.96", or "New in Ikago".
-private struct KindLabel: View {
-    let summary: UpdateSummary
-    let colors: Palette
-
-    var body: some View {
-        HStack(spacing: 5) {
-            Image(systemName: summary.security ? "checkmark.shield.fill" : "sparkles")
-                .foregroundStyle(summary.security ? Color.green : colors.accent)
-            Text(summary.kind).foregroundStyle(colors.text.opacity(0.85))
-            if let chromium = summary.chromium, summary.security {
-                Text("· Chromium \(chromium)").foregroundStyle(colors.secondary)
-            }
+extension UpdatePrompt {
+    /// The update a phase is about, if it names one.
+    static func summary(of phase: Phase) -> UpdateSummary? {
+        switch phase {
+        case .found(let summary, _): summary
+        case .downloading(let summary, _), .installing(let summary): summary
+        default: nil
         }
-        .font(.system(size: 11, weight: .medium))
     }
 }

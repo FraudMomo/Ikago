@@ -21,7 +21,8 @@ struct ErrorPageView: View {
             Text(AddressResolver.hostname(url).isEmpty ? url : AddressResolver.hostname(url))
                 .font(.callout.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
             Text(message).multilineTextAlignment(.center).foregroundStyle(.secondary).frame(maxWidth: 420)
-            Button(retryTitle, action: onRetry).keyboardShortcut("r").controlSize(.large).padding(.top, 6)
+            Button(retryTitle, action: onRetry).keyboardShortcut("r").padding(.top, 6)
+                .buttonStyle(InkButtonStyle(colors: Palette(colors: .standard, isDark: isDark).card, prominent: true))
             if let secondaryTitle, let onSecondary {
                 Button(secondaryTitle, action: onSecondary).buttonStyle(.link).font(.callout)
             }

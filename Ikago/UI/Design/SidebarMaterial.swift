@@ -17,7 +17,6 @@ struct SidebarMaterialSurface<S: Shape>: ViewModifier {
                     .allowsHitTesting(false)
             }
         }
-        .overlay(shape.stroke(colors.separator, lineWidth: 0.5).allowsHitTesting(false))
     }
 }
 

@@ -24,14 +24,14 @@ struct DownloadRow: View {
                         .overlay(alignment: .bottomTrailing) {
                             if item.finished {
                                 Image(systemName: "checkmark.circle.fill")
-                                    .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white, colors.accent)
+                                    .font(.system(size: 11, weight: .semibold)).foregroundStyle(colors.inkInverse, colors.ink)
                                     .offset(x: 4, y: 3).transition(.opacity)
                             }
                         }
                     VStack(alignment: .leading, spacing: 5) {
                         Text(item.name).font(.system(size: 13, weight: .medium)).foregroundStyle(colors.text).lineLimit(1)
                         if item.inProgress {
-                            ProgressView(value: item.total > 0 ? item.fraction : nil).controlSize(.small).tint(colors.accent)
+                            ProgressView(value: item.total > 0 ? item.fraction : nil).controlSize(.small).tint(colors.text)
                                 .accessibilityLabel("Download progress for \(item.name)")
                         }
                         Text(status).font(.system(size: 11)).monospacedDigit()
@@ -63,10 +63,11 @@ struct DownloadRow: View {
         .animation(reduceMotion ? nil : .ikago, value: item.finished)
         .contextMenu {
             if item.finished {
-                Button("Open", action: open)
-                Button("Show in Finder") { center.reveal(item) }
+                MenuButton("Open", MenuSymbol.open, action: open)
+                MenuButton("Show in Finder", MenuSymbol.showInFinder) { center.reveal(item) }
             }
-            if !item.inProgress { Button("Remove from History") { center.remove(item.id) } }
+            if item.finished && !item.inProgress { Divider() }
+            if !item.inProgress { MenuButton("Remove from History", MenuSymbol.delete, role: .destructive) { center.remove(item.id) } }
         }
         .alert("Couldn’t Open Download", isPresented: $openFailed) {
             Button("OK", role: .cancel) {}

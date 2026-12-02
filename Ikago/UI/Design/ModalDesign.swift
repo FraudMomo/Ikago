@@ -1,41 +1,131 @@
 import SwiftUI
 
-/// Shared window-integrated cards. With glass off they are solid, neutral sheets like a macOS panel: an opaque card,
-/// a hairline rim and two layered shadows (a tight contact shadow and a soft ambient one), never a tinted wash.
+/// Every card, prompt, sheet and popover Ikago draws over the window shares one look: an opaque sheet (white in light,
+/// a raised gray in dark) so a busy page never shows through, no outline (a faint light edge in dark only), and one
+/// soft shadow. Text on it uses `Palette.card`, so it reads whatever the Space's color is.
 extension View {
     func modalCard(_ colors: Palette, width: CGFloat) -> some View {
         padding(20).frame(width: width).modalSurface(colors)
     }
 
-    /// `frosted`: with glass off, the frosted window's material instead of a solid sheet. `tint`: how much of the Space's
-    /// color the glass takes (cards with many rows read better with little).
-    func modalSurface(_ colors: Palette, radius: CGFloat = ModalMetrics.radius, frosted: Bool = false, tint: Double = 0.4) -> some View {
+    func modalSurface(_ colors: Palette, radius: CGFloat = ModalMetrics.radius) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        return Group {
-            if colors.glass { surface(shape, colors, tintOpacity: tint) }
-            else if frosted { background(shape.fill(.regularMaterial)) }
-            else { background(shape.fill(ModalMetrics.card(colors))) }
-        }
-        .overlay(shape.strokeBorder(colors.isDark ? Color.white.opacity(0.1) : Color.black.opacity(0.08), lineWidth: 0.5).allowsHitTesting(false))
-        .background {
-            CardShadow(shape: shape, color: .black.opacity(colors.isDark ? 0.45 : 0.14), radius: 24, y: 12)
-            CardShadow(shape: shape, color: .black.opacity(colors.isDark ? 0.3 : 0.06), radius: 1.5, y: 1)
+        return background(shape.fill(ModalMetrics.card(colors)))
+            .softEdge(shape, colors)
+            .background {
+                CardShadow(shape: shape, color: .black.opacity(colors.isDark ? 0.38 : 0.11), radius: 22, y: 10)
+                CardShadow(shape: shape, color: .black.opacity(colors.isDark ? 0.2 : 0.05), radius: 1.5, y: 0.5)
+            }
+    }
+
+    /// The edge of a card: none in light mode (the fill and the soft shadow define it), and in dark a very faint light line
+    /// that fades from the top, never a dark outline.
+    @ViewBuilder
+    func softEdge<S: InsettableShape>(_ shape: S, _ colors: Palette) -> some View {
+        if colors.isDark {
+            overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.1), .white.opacity(0)], startPoint: .top, endPoint: .bottom),
+                                       lineWidth: 0.5).allowsHitTesting(false))
+        } else {
+            self
         }
     }
 
+    /// A text field on a card: a quiet fill, no outline.
     func modalInput(_ colors: Palette) -> some View {
         textFieldStyle(.plain).font(.system(size: 13))
             .padding(.horizontal, 10).frame(height: 32)
             .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(ModalMetrics.field(colors)))
-            .overlay(RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
-                .strokeBorder(colors.isDark ? Color.white.opacity(0.1) : Color.black.opacity(0.1), lineWidth: 0.5))
+    }
+
+    /// A group of rows on a card (a login's username and password, a list of choices): a quiet fill, no outline.
+    func modalInset(_ colors: Palette, radius: CGFloat = Radius.control) -> some View {
+        background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(ModalMetrics.field(colors)))
     }
 }
 
 enum ModalMetrics {
     static let radius: CGFloat = Radius.sheet
-    static func card(_ colors: Palette) -> Color { colors.isDark ? Color(hex: 0x252527) : .white }
-    static func field(_ colors: Palette) -> Color { colors.isDark ? Color.white.opacity(0.05) : Color(hex: 0xFAFAFA) }
+    /// Small cards at the window's corner (save a password, a permission, an update): this wide.
+    static let promptWidth: CGFloat = 340
+    static let padding: CGFloat = 16
+    static func card(_ colors: Palette) -> Color { colors.isDark ? Color(hex: 0x262628) : .white }
+    static func field(_ colors: Palette) -> Color { colors.isDark ? Color.white.opacity(0.06) : Color.black.opacity(0.04) }
+}
+
+extension Palette {
+    /// The palette for content on a card: ink chosen for the card's own color, not the Space's.
+    var card: Palette { Palette(self, over: NSColor(ModalMetrics.card(self)), panelIsSurface: true) }
+}
+
+/// The top of a prompt card: an icon on a quiet tile, the title and a line under it, and Close.
+struct CardHeader<Icon: View>: View {
+    let title: String
+    var subtitle: String? = nil
+    let colors: Palette
+    var close: (() -> Void)? = nil
+    var closeLabel = "Close"
+    @ViewBuilder let icon: () -> Icon
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            icon()
+                .frame(width: 30, height: 30)
+                .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(ModalMetrics.field(colors)))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(colors.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let subtitle {
+                    Text(subtitle).font(.system(size: 11.5)).foregroundStyle(colors.secondary)
+                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(.top, subtitle == nil ? 6 : 0)
+            Spacer(minLength: 4)
+            if let close { ModalCloseButton(colors: colors, action: close, label: closeLabel).padding(.top, -2).padding(.trailing, -4) }
+        }
+    }
+}
+
+extension CardHeader where Icon == CardSymbol {
+    init(_ title: String, subtitle: String? = nil, symbol: String, colors: Palette, close: (() -> Void)? = nil) {
+        self.init(title: title, subtitle: subtitle, colors: colors, close: close) { CardSymbol(name: symbol, colors: colors) }
+    }
+}
+
+/// An SF Symbol in a card header's tile: monochrome ink, never a colored badge.
+struct CardSymbol: View {
+    let name: String
+    let colors: Palette
+    var body: some View {
+        Image(systemName: name).font(.system(size: 13, weight: .medium)).foregroundStyle(colors.text.opacity(0.8))
+    }
+}
+
+/// A card's buttons, as one row: an optional quiet link at the leading edge, then the actions, the primary one last.
+struct CardActions<Leading: View, Trailing: View>: View {
+    @ViewBuilder let leading: () -> Leading
+    @ViewBuilder let trailing: () -> Trailing
+
+    var body: some View {
+        HStack(spacing: 8) {
+            leading()
+            Spacer(minLength: 8)
+            trailing()
+        }
+    }
+}
+
+extension CardActions where Leading == EmptyView {
+    init(@ViewBuilder trailing: @escaping () -> Trailing) { self.init(leading: { EmptyView() }, trailing: trailing) }
+}
+
+/// A quiet text button at the leading edge of a card's actions ("Never for This Site", "Skip This Version").
+struct CardLinkButtonStyle: ButtonStyle {
+    let colors: Palette
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.font(.system(size: 11.5)).foregroundStyle(colors.secondary.opacity(configuration.isPressed ? 0.6 : 1))
+            .contentShape(Rectangle())
+    }
 }
 
 struct ModalHeading: View {
@@ -76,31 +166,12 @@ struct ModalCloseButton: View {
     }
 }
 
-/// Footer buttons, as in macOS sheets: an accent-filled default action and bordered secondary ones.
+/// Footer buttons on cards and sheets: the same capsules as everywhere else (`InkButtonStyle`), ink for the primary.
 struct ModalButtonStyle: ButtonStyle {
     let colors: Palette
     var primary = false
-    @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
-        return configuration.label.font(.system(size: 13, weight: .medium))
-            .padding(.horizontal, 14).frame(minWidth: 72).frame(height: 30)
-            .foregroundStyle(primary ? Color.white : colors.text)
-            .background {
-                if primary { shape.fill(colors.accent) }
-                else {
-                    shape.fill(colors.isDark ? Color.white.opacity(0.08) : .white)
-                    shape.strokeBorder(colors.isDark ? Color.white.opacity(0.1) : Color.black.opacity(0.12), lineWidth: 0.5)
-                }
-            }
-            .background {
-                if !primary && !colors.isDark { CardShadow(shape: shape, color: .black.opacity(0.05), radius: 1, y: 0.5) }
-            }
-            .overlay(shape.fill(Color.black.opacity(configuration.isPressed ? 0.12 : 0)))
-            .opacity(enabled ? 1 : 0.4)
-            .contentShape(shape)
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(.spring(duration: 0.2, bounce: 0.3), value: configuration.isPressed)
+        InkButtonStyle(colors: colors, prominent: primary).makeBody(configuration: configuration)
     }
 }

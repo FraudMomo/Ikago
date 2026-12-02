@@ -126,7 +126,7 @@ struct PasswordSuggestionsView: View {
         return HStack(spacing: 4) {
             Button { presenter.choose(index) } label: {
                 HStack(spacing: 10) {
-                    monogram(name, color: colors.accent)
+                    monogram(name, color: colors.text.opacity(0.75))
                     VStack(alignment: .leading, spacing: 1) {
                         Text(name).font(.system(size: 13, weight: .medium)).foregroundStyle(colors.text).lineLimit(1).truncationMode(.middle)
                         if let detail { Text(detail).font(.system(size: 11)).foregroundStyle(colors.secondary).lineLimit(1) }

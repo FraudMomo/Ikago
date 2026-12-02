@@ -34,11 +34,11 @@ struct SiteEngineRow: View {
         }
     }
 
-    /// What the site would use without its own rule: a list it's in, or the default engine.
+    /// What the site would use without its own rule: a list it's in, the Space's engine, or the default engine.
     private func automatic(host: String, site: String) -> BrowserEngine {
         var preferences = state.browserPreferences
         preferences.siteEngines?[site] = nil
-        return SiteEngines.rule(forHost: host, preferences: preferences) ?? preferences.preferredEngine
+        return SiteEngines.rule(forHost: host, preferences: preferences) ?? state.spaces.first { $0.id == tab.spaceID }?.engine ?? preferences.preferredEngine
     }
 
     private func selection(site: String) -> Binding<String> {
@@ -77,11 +77,11 @@ struct SitePageActions: View {
             }
         }
         .padding(4)
-        .siteCard(state.palette)
+        .siteCard(state.palette.card)
     }
 
     private func tile(_ symbol: String, _ title: String, help: String, tint: Color, on: Bool = false, action: @escaping () -> Void) -> some View {
-        PageToolTile(symbol: symbol, title: title, tint: tint, on: on, colors: state.palette) {
+        PageToolTile(symbol: symbol, title: title, tint: tint, on: on, colors: state.palette.card) {
             dismiss()
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(150))  // the card closes first

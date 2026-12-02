@@ -52,9 +52,9 @@ struct ImportAccessSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .top, spacing: 14) {
-                Image(systemName: icon).font(.system(size: 22, weight: .medium)).foregroundStyle(colors.accent)
-                    .frame(width: 44, height: 44)
-                    .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(colors.accent.opacity(0.12)))
+                Image(systemName: icon).font(.system(size: 18, weight: .medium)).foregroundStyle(colors.text.opacity(0.8))
+                    .frame(width: 40, height: 40)
+                    .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(ModalMetrics.field(colors)))
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title).font(.system(size: 15, weight: .semibold)).foregroundStyle(colors.text)
                     Text(message).font(.system(size: 12.5)).foregroundStyle(colors.secondary)
@@ -65,16 +65,16 @@ struct ImportAccessSheet: View {
                 ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text("\(index + 1)").font(.system(size: 11, weight: .semibold)).foregroundStyle(colors.secondary)
-                            .frame(width: 18, height: 18).background(Circle().fill(colors.hover.opacity(2)))
+                            .frame(width: 18, height: 18).background(Circle().fill(ModalMetrics.field(colors)))
                         Text(step).font(.system(size: 12.5)).foregroundStyle(colors.text).fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(colors.hover))
+            .modalInset(colors)
             Text("Ikago only reads this data to import it, on this Mac. Nothing is sent anywhere.")
-                .font(.system(size: 11.5)).foregroundStyle(colors.tertiary).fixedSize(horizontal: false, vertical: true)
+                .font(.system(size: 11.5)).foregroundStyle(colors.secondary).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
                 Spacer()
                 Button("Not Now") { prompt.finish(false) }.buttonStyle(ModalButtonStyle(colors: colors))

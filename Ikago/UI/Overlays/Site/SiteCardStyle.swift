@@ -3,34 +3,11 @@ import SwiftUI
 
 /// The site card's building blocks: grouped sections, native pop-up menus, and controls that answer a press.
 
-/// Whether the card is see-through (Liquid Glass or the frosted window); sections then lift with a light wash
-/// instead of a grey fill, as Control Center's modules do.
-private struct SiteCardTranslucentKey: EnvironmentKey { static let defaultValue = false }
-extension EnvironmentValues {
-    var siteCardTranslucent: Bool {
-        get { self[SiteCardTranslucentKey.self] }
-        set { self[SiteCardTranslucentKey.self] = newValue }
-    }
-}
-
 extension View {
-    /// The card's grouped section.
-    func siteCard(_ colors: Palette) -> some View { modifier(SiteCardSection(colors: colors)) }
-}
-
-private struct SiteCardSection: ViewModifier {
-    let colors: Palette
-    @Environment(\.siteCardTranslucent) private var translucent
-
-    func body(content: Content) -> some View {
+    /// The card's grouped section: a quiet fill, no outline.
+    func siteCard(_ colors: Palette) -> some View {
         let shape = RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-        let fill: Color = colors.isDark ? .white.opacity(translucent ? 0.08 : 0.05)
-            : translucent ? .white.opacity(0.55) : .black.opacity(0.035)
-        return content
-            .background(shape.fill(fill))
-            .overlay(shape.strokeBorder(colors.isDark ? Color.white.opacity(0.06) : Color.black.opacity(translucent ? 0.04 : 0.05),
-                                        lineWidth: 0.5).allowsHitTesting(false))
-            .clipShape(shape)
+        return background(shape.fill(ModalMetrics.field(colors))).clipShape(shape)
     }
 }
 
@@ -50,7 +27,7 @@ struct SiteCardPressStyle: ButtonStyle {
     }
 }
 
-/// The pill behind the card's controls: white in light mode, a lifted grey in dark mode, like a pop-up button.
+/// The pill behind the card's controls (pop-up menus): a quiet fill that deepens on hover, no outline.
 struct SiteControlPill<S: InsettableShape>: View {
     let shape: S
     var hovering = false
@@ -58,12 +35,8 @@ struct SiteControlPill<S: InsettableShape>: View {
 
     var body: some View {
         let dark = scheme == .dark
-        let fill: Color = dark ? Color.white.opacity(hovering ? 0.17 : 0.11) : Color.white.opacity(hovering ? 1 : 0.92)
-        let rim: Color = dark ? Color.white.opacity(0.08) : Color.black.opacity(0.1)
-        let shade: Color = Color.black.opacity(dark ? 0.25 : 0.07)
+        let fill: Color = dark ? Color.white.opacity(hovering ? 0.16 : 0.1) : Color.black.opacity(hovering ? 0.09 : 0.055)
         return shape.fill(fill)
-            .overlay(shape.strokeBorder(rim, lineWidth: 0.5))
-            .shadow(color: shade, radius: 0.8, y: 0.6)
     }
 }
 

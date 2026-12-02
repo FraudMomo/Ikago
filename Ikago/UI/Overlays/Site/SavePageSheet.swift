@@ -19,7 +19,7 @@ struct SavePageSheet: View {
     private var engine: BrowserEngine { state.activeTab?.engine ?? BrowserRuntime.engine }
 
     var body: some View {
-        let colors = state.palette
+        let colors = state.palette.card
         VStack(alignment: .leading, spacing: 16) {
             header(colors)
             section("Document", colors: colors) {
@@ -52,7 +52,7 @@ struct SavePageSheet: View {
         }
         .padding(20)
         .frame(width: 520)
-        .modalSurface(colors, tint: 0.12)
+        .modalSurface(colors)
         .foregroundStyle(colors.text)
         .environment(\.colorScheme, colors.isDark ? .dark : .light)
         .onExitCommand(perform: close)
@@ -63,18 +63,8 @@ struct SavePageSheet: View {
     private var isVisible: Bool { format == .visiblePNG || format == .visibleJPEG }
 
     private func header(_ colors: Palette) -> some View {
-        HStack(spacing: 12) {
-            Group {
-                if let tab = state.activeTab { FaviconView(tab: tab, size: 18) } else { Image(systemName: "globe") }
-            }
-            .frame(width: 34, height: 34)
-            .background(RoundedRectangle(cornerRadius: Radius.row, style: .continuous).fill(colors.text.opacity(0.06)))
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Save Page").font(.system(size: 15, weight: .semibold))
-                Text(state.activeTab?.displayTitle ?? "").font(.system(size: 12)).foregroundStyle(colors.secondary).lineLimit(1)
-            }
-            Spacer(minLength: 0)
-            ModalCloseButton(colors: colors, action: close)
+        CardHeader(title: "Save Page", subtitle: state.activeTab?.displayTitle, colors: colors, close: close) {
+            if let tab = state.activeTab { FaviconView(tab: tab, size: 16) } else { CardSymbol(name: "globe", colors: colors) }
         }
     }
 
@@ -99,8 +89,8 @@ struct SavePageSheet: View {
             }
             .frame(maxWidth: .infinity, minHeight: 86, alignment: .topLeading)
             .padding(10)
-            .background(shape.fill(selected ? colors.accent.opacity(0.12) : colors.text.opacity(0.04)))
-            .overlay(shape.strokeBorder(selected ? colors.accent : colors.text.opacity(0.08), lineWidth: selected ? 1.5 : 0.5))
+            .background(shape.fill(ModalMetrics.field(colors)))
+            .overlay(shape.strokeBorder(colors.ink, lineWidth: 1.5).opacity(selected ? 1 : 0))
             .contentShape(shape)
         }
         .buttonStyle(.plain)
@@ -110,10 +100,10 @@ struct SavePageSheet: View {
     private func footer(_ colors: Palette) -> some View {
         HStack(spacing: 8) {
             if let problem {
-                Label(problem, systemImage: "exclamationmark.triangle.fill").font(.system(size: 11)).foregroundStyle(.orange)
+                Label(problem, systemImage: "exclamationmark.triangle").font(.system(size: 11.5)).foregroundStyle(colors.attention)
                     .lineLimit(2).transition(.opacity)
             } else if copied {
-                Label("Copied", systemImage: "checkmark.circle.fill").font(.system(size: 12, weight: .medium)).foregroundStyle(.green)
+                Label("Copied", systemImage: "checkmark").font(.system(size: 12, weight: .medium)).foregroundStyle(colors.secondary)
                     .transition(.opacity)
             }
             Spacer(minLength: 0)
@@ -122,14 +112,13 @@ struct SavePageSheet: View {
                 Button { run(copy: true) } label: {
                     if busy == .copying { ProgressView().controlSize(.small) } else { Text("Copy") }
                 }
-                .controlSize(.large)
+                .buttonStyle(InkButtonStyle(colors: colors))
                 .disabled(busy != nil)
             }
             Button { run(copy: false) } label: {
                 if busy == .saving { ProgressView().controlSize(.small) } else { Text("Save…") }
             }
-            .controlSize(.large)
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(InkButtonStyle(colors: colors, prominent: true))
             .keyboardShortcut(.defaultAction)
             .disabled(busy != nil)
         }

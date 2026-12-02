@@ -87,37 +87,30 @@ struct AutofillSaveCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 10) {
-                Image(systemName: offer.card ? "creditcard.fill" : "house.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
-                    .frame(width: 32, height: 32)
-                    .background(Circle().fill(LinearGradient(colors: [(offer.card ? Color.indigo : Color.teal).opacity(0.85),
-                                                                       offer.card ? Color.indigo : Color.teal],
-                                                             startPoint: .top, endPoint: .bottom)))
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(offer.card ? "Save this card?" : "Save this address?").font(.system(size: 13, weight: .semibold))
-                    Text(offer.title).font(.system(size: 11.5)).foregroundStyle(colors.text).lineLimit(1)
-                    if !offer.detail.isEmpty {
-                        Text(offer.detail).font(.system(size: 11)).foregroundStyle(colors.secondary).lineLimit(1)
-                    }
+            CardHeader(offer.card ? "Save this card?" : "Save this address?", subtitle: nil,
+                       symbol: offer.card ? "creditcard" : "house", colors: colors) { presenter.dismissAll() }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(offer.title).font(.system(size: 12, weight: .medium)).foregroundStyle(colors.text).lineLimit(1)
+                if !offer.detail.isEmpty {
+                    Text(offer.detail).font(.system(size: 11.5)).foregroundStyle(colors.secondary).lineLimit(2)
                 }
-                Spacer(minLength: 4)
-                ChromeButton(symbol: "xmark", help: "Not Now", colors: colors, size: 22, glass: false) { presenter.dismissAll() }
             }
+            .padding(.horizontal, 10).padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .modalInset(colors)
             Text(offer.card ? "Saved on this Mac and encrypted. Each fill asks for Touch ID; the security code is never saved."
                  : "Saved on this Mac and encrypted, to fill forms like this one.")
-                .font(.system(size: 11)).foregroundStyle(colors.secondary).fixedSize(horizontal: false, vertical: true)
-            if let error { Text(error).font(.system(size: 11)).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true) }
-            HStack(spacing: 8) {
-                Spacer()
-                Button("Not Now") { presenter.notNow() }.buttonStyle(SettingsButtonStyle())
-                Button("Save") { error = presenter.save() }.buttonStyle(SettingsButtonStyle(prominent: true))
+                .font(.system(size: 11.5)).foregroundStyle(colors.secondary).fixedSize(horizontal: false, vertical: true)
+            if let error { Text(error).font(.system(size: 11.5)).foregroundStyle(colors.attention).fixedSize(horizontal: false, vertical: true) }
+            CardActions {
+                Button("Not Now") { presenter.notNow() }.buttonStyle(InkButtonStyle(colors: colors))
+                Button("Save") { error = presenter.save() }.buttonStyle(InkButtonStyle(colors: colors, prominent: true))
             }
-            .controlSize(.small)
         }
-        .padding(14)
-        .frame(width: 300)
+        .padding(ModalMetrics.padding)
+        .frame(width: ModalMetrics.promptWidth)
         .foregroundStyle(colors.text)
-        .modalSurface(colors, radius: Radius.card)
+        .modalSurface(colors)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(offer.card ? "Save card \(offer.title)" : "Save address \(offer.title)")
     }

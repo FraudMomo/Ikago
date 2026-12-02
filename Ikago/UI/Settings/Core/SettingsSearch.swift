@@ -59,7 +59,6 @@ enum SettingsSearch {
         .init(title: "Layout", category: .layout, section: "Layout", keywords: "sidebar tabs top row chrome attached"),
         .init(title: "Address bar position", category: .layout, section: "Address Bar", keywords: "url bar address field top above page dia toolbar location", layout: .sidebar),
         .init(title: "Address bar style", category: .layout, section: "Address Bar", keywords: "url full width wide page title dia chrome"),
-        .init(title: "Use the area beside the camera", category: .layout, section: "Full Screen", keywords: "notch"),
         .init(title: "Sidebar style", category: .layout, section: "Sidebar", keywords: "full icons rail hidden off reveal peek edge slide"),
         .init(title: "Icon sidebar on hover", category: .layout, section: "Sidebar", keywords: "rail magnify magnification dock expand full sidebar names groups island hover effect icons"),
         .init(title: "Show essentials", category: .layout, section: "Essentials", keywords: "essentials pins pinned tabs grid hide"),

@@ -18,8 +18,8 @@ struct DownloadsDropdown: View {
                 }
                 Spacer()
                 Menu {
-                    Button("Open Downloads Folder") { center.revealDownloadsFolder() }
-                    Button("Clear Finished Downloads") { center.clearFinished() }
+                    MenuButton("Open Downloads Folder", MenuSymbol.showInFinder) { center.revealDownloadsFolder() }
+                    MenuButton("Clear Finished Downloads", MenuSymbol.delete) { center.clearFinished() }
                         .disabled(!center.items.contains { !$0.inProgress })
                 } label: {
                     Image(systemName: "ellipsis").font(.system(size: 13, weight: .medium)).foregroundStyle(colors.secondary)
@@ -46,7 +46,7 @@ struct DownloadsDropdown: View {
                     }.padding(6)
                 }.scrollIndicators(.never)
             }
-            if let error = center.historyError { Text(error).font(.caption).foregroundStyle(.orange).padding(8) }
+            if let error = center.historyError { Text(error).font(.caption).foregroundStyle(colors.attention).padding(8) }
             separator
             Button { close(); commands?.openPage(.downloads) } label: {
                 HStack {
@@ -58,10 +58,9 @@ struct DownloadsDropdown: View {
             }.buttonStyle(.plain)
         }
         .foregroundStyle(colors.text)
-        .tint(colors.accent)
-        .surface(.rect(cornerRadius: Radius.sheet), colors)
+        .tint(colors.text)
         .clipShape(.rect(cornerRadius: Radius.sheet))
-        .shadow(color: .black.opacity(colors.isDark ? 0.22 : 0.1), radius: 18, y: 6)
+        .modalSurface(colors)
         .animation(reduceMotion ? nil : .ikagoQuick, value: center.items.map(\.id))
     }
 
@@ -91,7 +90,7 @@ struct DownloadsDropdownOverlay: View {
             let y = below >= height ? bounds.maxY + 8 : max(12, bounds.minY - height - 8)
             ZStack(alignment: .topLeading) {
                 Color.clear.contentShape(Rectangle()).onTapGesture { dismiss() }
-                DownloadsDropdown(colors: state.palette, commands: commands, close: dismiss)
+                DownloadsDropdown(colors: state.palette.card, commands: commands, close: dismiss)
                     .frame(width: width, height: height).offset(x: x, y: y)
                     .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .topTrailing)))
             }

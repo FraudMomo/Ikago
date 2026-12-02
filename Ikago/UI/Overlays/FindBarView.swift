@@ -42,8 +42,8 @@ final class FindBarModel {
     }
 }
 
-/// ⌘F find-in-page: a card floating over the top-right of the page, in the Space's colors like the other floating
-/// surfaces: the field with "3 of 12", Match Case, Highlight All, then Previous/Next in one glass group and Close.
+/// ⌘F find-in-page: a card floating over the top-right of the page, like Ikago's other cards: the field with "3 of 12",
+/// Match Case, Highlight All, then Previous/Next and Close.
 struct FindBarView: View {
     @Bindable var model: FindBarModel
     let colors: Palette
@@ -65,25 +65,23 @@ struct FindBarView: View {
             }
             .padding(.horizontal, 10)
             .frame(height: 30)
-            .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(colors.selected.opacity(0.6)))
+            .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(ModalMetrics.field(colors)))
 
             matchCaseToggle
             if model.offersHighlightAll { highlightToggle }
 
-            GlassControlGroup(colors: colors, height: 30) {
-                HStack(spacing: 0) {
-                    ChromeButton(symbol: "chevron.up", help: "Previous (⇧↩)", colors: colors, size: 26, iconSize: 11,
-                                 enabled: !model.text.isEmpty) { model.search(forward: false, next: true) }
-                    ChromeButton(symbol: "chevron.down", help: "Next (↩)", colors: colors, size: 26, iconSize: 11,
-                                 enabled: !model.text.isEmpty) { model.search(forward: true, next: true) }
-                }
+            HStack(spacing: 0) {
+                ChromeButton(symbol: "chevron.up", help: "Previous (⇧↩)", colors: colors, size: 26, iconSize: 11,
+                             enabled: !model.text.isEmpty, glass: false) { model.search(forward: false, next: true) }
+                ChromeButton(symbol: "chevron.down", help: "Next (↩)", colors: colors, size: 26, iconSize: 11,
+                             enabled: !model.text.isEmpty, glass: false) { model.search(forward: true, next: true) }
             }
-            ChromeButton(symbol: "xmark", help: "Close (Esc)", colors: colors, size: 26, iconSize: 10) { model.onClose() }
+            ModalCloseButton(colors: colors, action: model.onClose, label: "Close (Esc)")
         }
         .font(.system(size: 13))
         .padding(.leading, 8).padding(.trailing, 7)
         .frame(height: 44)
-        .surface(RoundedRectangle(cornerRadius: Radius.card, style: .continuous), colors)
+        .modalSurface(colors, radius: Radius.card)
         .fixedSize()
         .animation(.ikagoQuick, value: model.matchCount)
         .animation(.ikagoQuick, value: model.totalMatches)
@@ -111,9 +109,7 @@ struct FindBarView: View {
                 .foregroundStyle(model.matchCase ? colors.text : colors.secondary)
                 .frame(width: 30, height: 30)
                 .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
-                    .fill(model.matchCase ? colors.selected : .clear))
-                .overlay(RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
-                    .strokeBorder(colors.separator, lineWidth: model.matchCase ? 0 : 1))
+                    .fill(model.matchCase ? colors.text.opacity(0.14) : ModalMetrics.field(colors)))
                 .contentShape(RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
         }
         .buttonStyle(.plain)
@@ -134,9 +130,7 @@ struct FindBarView: View {
             .padding(.horizontal, 10)
             .frame(height: 30)
             .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
-                .fill(model.highlightAll ? colors.selected : .clear))
-            .overlay(RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
-                .strokeBorder(colors.separator, lineWidth: model.highlightAll ? 0 : 1))
+                .fill(model.highlightAll ? colors.text.opacity(0.14) : ModalMetrics.field(colors)))
             .contentShape(RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
         }
         .buttonStyle(.plain)

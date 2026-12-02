@@ -39,12 +39,12 @@ struct SidebarBookmarksDrawer: View {
                 .accessibilityValue(state.sidebarBookmarksExpanded ? "Expanded" : "Collapsed")
                 Menu {
                     if let tab = state.activeTab, AddressResolver.isWebURL(tab.url) {
-                        Button("Bookmark This Page") { state.addBookmark(tab) }
+                        MenuButton("Bookmark This Page", "bookmark") { state.addBookmark(tab) }
                     }
-                    Button("New Folder…") { commands?.newBookmarkFolder(parentID: nil) }
-                    Button("Manage Bookmarks…") { commands?.openPage(.bookmarks) }
+                    MenuButton("New Folder…", MenuSymbol.newGroup) { commands?.newBookmarkFolder(parentID: nil) }
+                    MenuButton("Manage Bookmarks…", "book") { commands?.openPage(.bookmarks) }
                     Divider()
-                    Button("Hide Bookmarks") { withAnimation(.ikago) { state.showsBookmarksBar = false } }
+                    MenuButton("Hide Bookmarks", MenuSymbol.hide) { withAnimation(.ikago) { state.showsBookmarksBar = false } }
                 } label: { Image(systemName: "ellipsis").frame(width: 22, height: 28).contentShape(Rectangle()) }
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                 .tint(state.palette.secondary)

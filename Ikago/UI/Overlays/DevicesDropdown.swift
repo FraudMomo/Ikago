@@ -25,10 +25,9 @@ struct DevicesDropdown: View {
             footer
         }
         .foregroundStyle(colors.text)
-        .tint(colors.accent)
-        .surface(.rect(cornerRadius: Radius.sheet), colors)
+        .tint(colors.text)
         .clipShape(.rect(cornerRadius: Radius.sheet))
-        .shadow(color: .black.opacity(colors.isDark ? 0.22 : 0.1), radius: 18, y: 6)
+        .modalSurface(colors)
         .task {
             await model.refresh(force: true)
             // macOS syncs Safari's copies in the background; pick up each write while the list is open.
@@ -150,7 +149,7 @@ struct DevicesDropdown: View {
                     Spacer(minLength: 4)
                     if hoveredGroup == group.id {
                         Button("Open All") { openAll(group) }.buttonStyle(.plain)
-                            .font(.system(size: 11, weight: .medium)).foregroundStyle(colors.accent)
+                            .font(.system(size: 11, weight: .medium)).foregroundStyle(colors.text)
                     } else {
                         Text("\(group.tabs.count)").font(.system(size: 11)).monospacedDigit().foregroundStyle(colors.tertiary)
                     }
@@ -220,7 +219,7 @@ struct DevicesDropdownOverlay: View {
             let y = below >= height ? bounds.maxY + 8 : max(12, bounds.minY - height - 8)
             ZStack(alignment: .topLeading) {
                 Color.clear.contentShape(Rectangle()).onTapGesture { dismiss() }
-                DevicesDropdown(state: state, colors: state.palette, close: dismiss)
+                DevicesDropdown(state: state, colors: state.palette.card, close: dismiss)
                     .frame(width: width, height: height).offset(x: x, y: y)
                     .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
             }

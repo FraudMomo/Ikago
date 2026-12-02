@@ -102,16 +102,16 @@ private struct LayoutPreview: View {
     }
 }
 
-/// Light- and dark-mode color pickers for the active Space.
+/// Light- and dark-mode color pickers for the Space being edited (`EditedSpaceMenu`).
 struct SpaceColorEditor: View {
     let state: BrowserState
 
     private var selectedSpace: SpaceProfile { state.spaces.first { $0.id == state.themeEditingSpaceID } ?? state.activeSpace }
 
     var body: some View {
-        PageRow(title: "Custom colors", subtitle: "Set light and dark colors for a Space") {
+        PageRow(title: "Custom colors", subtitle: "Light and dark colors for \(selectedSpace.name)") {
             VStack(alignment: .trailing, spacing: 8) {
-                SettingsMenu(selection: Binding(get: { selectedSpace.id }, set: { state.themeEditingSpaceID = $0 }), options: state.spaces.map { space in (space.id, space.name) })
+                EditedSpaceMenu(state: state)
                 HStack(spacing: 8) {
                     SpaceColorPopover(title: "Light", color: binding(\.light))
                     SpaceColorPopover(title: "Dark", color: binding(\.dark))
@@ -120,7 +120,7 @@ struct SpaceColorEditor: View {
                 }
             }.fixedSize()
         }
-        .onAppear { if state.themeEditingSpaceID == nil { state.themeEditingSpaceID = state.activeSpaceID } }
+        .onAppear { state.themeEditingSpaceID = nil }  // opening Settings shows the window's own Space
     }
 
     private func binding(_ key: WritableKeyPath<SpaceColors, UInt32>) -> Binding<Color> {
@@ -133,7 +133,7 @@ struct SpaceColorEditor: View {
     }
 }
 
-private struct SpaceColorPopover: View {
+struct SpaceColorPopover: View {
     let title: String
     @Binding var color: Color
     @State private var showing = false

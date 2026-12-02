@@ -47,7 +47,7 @@ struct SiteExtensionRow: View {
                 Spacer()
                 if let badge = tabAction?.badgeText, !badge.isEmpty {
                     Text(badge).font(.system(size: 10, weight: .bold)).padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(Capsule().fill(Color.accentColor.opacity(0.2)))
+                        .background(Capsule().fill(Color.primary.opacity(0.08)))
                 }
             }
             .padding(.horizontal, 10).frame(minHeight: 44)

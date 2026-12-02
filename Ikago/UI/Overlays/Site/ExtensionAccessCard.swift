@@ -118,36 +118,19 @@ struct ExtensionAccessCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 10) {
-                if let only { ExtensionIcon(image: only.icon, size: 28).frame(width: 32, height: 32) }
-                else {
-                    Image(systemName: "puzzlepiece.extension.fill").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
-                        .frame(width: 32, height: 32).background(Circle().fill(colors.accent.gradient))
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.system(size: 13, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
-                    Text(subtitle).font(.system(size: 11)).foregroundStyle(colors.secondary).fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 4)
-                ChromeButton(symbol: "xmark", help: "Not Now", colors: colors, size: 22, glass: false, action: finish)
+            CardHeader(title: title, subtitle: subtitle, colors: colors, close: finish, closeLabel: "Not Now") {
+                if let only { ExtensionIcon(image: only.icon, size: 20) } else { CardSymbol(name: "puzzlepiece.extension", colors: colors) }
             }
             if let only {
-                HStack(spacing: 8) {
-                    Spacer(minLength: 0)
-                    Button("Don’t Allow") { choose(.never, only) }.buttonStyle(SettingsButtonStyle()).fixedSize()
-                    Button("Allow for One Day") { choose(.oneDay, only) }.buttonStyle(SettingsButtonStyle()).fixedSize()
-                    Button("Always Allow") { choose(.always, only) }.buttonStyle(SettingsButtonStyle(prominent: true)).fixedSize()
+                CardActions {
+                    Button("Don’t Allow") { choose(.never, only) }.buttonStyle(InkButtonStyle(colors: colors))
+                    Button("For One Day") { choose(.oneDay, only) }.buttonStyle(InkButtonStyle(colors: colors))
+                        .help("Allow it on this website until tomorrow")
+                    Button("Always Allow") { choose(.always, only) }.buttonStyle(InkButtonStyle(colors: colors, prominent: true))
                 }
-                .controlSize(.small)
-                // A real button like the others (it read as a caption before), on its own row under them.
-                HStack {
-                    Spacer(minLength: 0)
-                    Button { choose(.everySite, only) } label: {
-                        Label("Allow on Every Website", systemImage: "globe")
-                    }
-                    .buttonStyle(SettingsButtonStyle()).fixedSize()
-                }
-                .controlSize(.small)
+                CardActions {
+                    Button("Allow on every website") { choose(.everySite, only) }.buttonStyle(CardLinkButtonStyle(colors: colors))
+                } trailing: { EmptyView() }
             } else {
                 VStack(spacing: 0) {
                     ForEach(Array(offer.extensions.enumerated()), id: \.element.id) { index, ext in
@@ -162,17 +145,14 @@ struct ExtensionAccessCard: View {
                         .padding(.horizontal, 10).frame(height: 38)
                     }
                 }
-                .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(colors.hover))
-                HStack {
-                    Spacer()
-                    Button("Done", action: finish).buttonStyle(SettingsButtonStyle(prominent: true)).controlSize(.small)
-                }
+                .modalInset(colors)
+                CardActions { Button("Done", action: finish).buttonStyle(InkButtonStyle(colors: colors, prominent: true)) }
             }
         }
-        .padding(14)
-        .frame(width: 420)
+        .padding(ModalMetrics.padding)
+        .frame(width: ModalMetrics.promptWidth)
         .foregroundStyle(colors.text)
-        .modalSurface(colors, radius: Radius.card)
+        .modalSurface(colors)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(title)
         .onDisappear { ExtensionAccessPresenter.shared.offerClosed(offer) }

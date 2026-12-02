@@ -65,30 +65,21 @@ struct PasswordExportReminderCard: View {
     weak var commands: BrowserCommands?
 
     var body: some View {
-        let colors = state.palette
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top, spacing: 10) {
-                Image(systemName: "key.icloud").font(.system(size: 18)).foregroundStyle(Color.settingsAccent)
-                    .frame(width: 26)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("\(reminder.count) password\(reminder.count == 1 ? " is" : "s are") only in Ikago")
-                        .font(.system(size: 13, weight: .semibold))
-                    Text("Export them to Apple Passwords to keep them in iCloud Keychain and on your other devices.")
-                        .font(.system(size: 12)).foregroundStyle(colors.secondary).fixedSize(horizontal: false, vertical: true)
-                }
+        let colors = state.palette.card
+        VStack(alignment: .leading, spacing: 12) {
+            CardHeader("\(reminder.count) password\(reminder.count == 1 ? " is" : "s are") only in Ikago",
+                       subtitle: "Export them to Apple Passwords to keep them in iCloud Keychain and on your other devices.",
+                       symbol: "key.icloud", colors: colors) { reminder.notNow() }
+            CardActions {
+                Button("Don’t Remind Me") { reminder.neverRemind() }.buttonStyle(CardLinkButtonStyle(colors: colors))
+            } trailing: {
+                Button("Not Now") { reminder.notNow() }.buttonStyle(InkButtonStyle(colors: colors))
+                Button("Export…") { reminder.openExport(state, commands: commands) }.buttonStyle(InkButtonStyle(colors: colors, prominent: true))
             }
-            HStack(spacing: 8) {
-                Button("Don’t Remind Me") { reminder.neverRemind() }.buttonStyle(.plain)
-                    .font(.system(size: 12)).foregroundStyle(colors.secondary)
-                Spacer()
-                Button("Not Now") { reminder.notNow() }.buttonStyle(SettingsButtonStyle())
-                Button("Export…") { reminder.openExport(state, commands: commands) }.buttonStyle(SettingsButtonStyle(prominent: true))
-            }
-            .controlSize(.small)
         }
-        .padding(14)
-        .frame(width: 360)
+        .padding(ModalMetrics.padding)
+        .frame(width: ModalMetrics.promptWidth)
         .foregroundStyle(colors.text)
-        .modalSurface(colors, radius: Radius.card)
+        .modalSurface(colors)
     }
 }

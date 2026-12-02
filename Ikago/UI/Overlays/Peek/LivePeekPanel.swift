@@ -37,7 +37,6 @@ struct LivePeekPanel: View {
                 PeekContent(view: page, radius: expanding ? Radius.card : Radius.sheet, fixedSize: expanding ? finalPageSize : nil)
                     .background(colors.pageBackground)
                     .clipShape(card)
-                    .overlay(card.strokeBorder(colors.separator, lineWidth: 0.5).opacity(expanding ? 0 : 1).allowsHitTesting(false))
                     .background(CardShadow(shape: card, color: .black.opacity(expanding ? 0 : 0.3), radius: 28, y: 10))
             }
             controls.opacity(expanding ? 0 : 1)

@@ -216,13 +216,14 @@ private struct HistoryRow: View {
         .background(Color.primary.opacity(hovering ? 0.04 : 0))
         .onHover { hovering = $0 }
         .contextMenu {
-            Button("Open in New Tab", action: open)
-            Button("Copy Address") {
+            MenuButton("Open in New Tab", MenuSymbol.openInTab, action: open)
+            Divider()
+            MenuButton("Copy Link", MenuSymbol.copyLink) {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(visit.url, forType: .string)
             }
             Divider()
-            Button("Remove from History", action: remove)
+            MenuButton("Remove from History", MenuSymbol.delete, role: .destructive, action: remove)
         }
     }
 }
