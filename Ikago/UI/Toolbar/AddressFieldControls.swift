@@ -2,7 +2,8 @@ import SwiftUI
 
 /// The controls placed inside the address field (Settings ▸ Customize ▸ In the address field), after the address, in
 /// every layout. Reload and Site & Extensions stay quiet until the pointer is over the field (Reload also while a page
-/// loads, Site & Extensions while a site asks for something); the others always show, as plain icons.
+/// loads, Site & Extensions while a site asks for something); the others always show, as plain icons. Last comes the
+/// bookmark star (`BookmarkStarButton`).
 struct AddressFieldControls: View {
     let state: BrowserState
     let colors: Palette
@@ -29,6 +30,10 @@ struct AddressFieldControls: View {
                 default:
                     ChromeItemView(item: item, state: state, colors: colors, commands: commands, size: size)
                 }
+            }
+            if let tab, BookmarkStarButton.isShown(state, tab: tab, hovering: hovering) {
+                BookmarkStarButton(state: state, tab: tab, colors: colors)
+                    .transition(.opacity.combined(with: .scale(scale: 0.7)))
             }
         }
         .environment(\.inGlassGroup, true)

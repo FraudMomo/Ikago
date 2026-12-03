@@ -75,33 +75,75 @@ struct BookmarkFolderMenu: View {
 }
 
 // MARK: - Bookmark drop
+/// A bookmark dragged out of the Bookmarks Bar or the sidebar's bookmarks. Home and the Bookmarks page move their own
+/// items in place (`BookmarkReorder`) and take these, and tabs, as drops.
 struct BookmarkDrag: Codable, Transferable {
     let id: String
     static var transferRepresentation: some TransferRepresentation { CodableRepresentation(contentType: .ikagoBookmark) }
 }
 
-extension UTType { static let ikagoBookmark = UTType(exportedAs: "app.ikago.bookmark") }
+// Declared in Info.plist (UTExportedTypeDeclarations): an undeclared type matches no drop target.
+extension UTType {
+    static let ikagoBookmark = UTType(exportedAs: "app.ikago.bookmark")
+}
 
-extension View {
-    /// Saving an open tab here keeps the tab alive.
-    func bookmarkDrop(state: BrowserState, chrome: ChromeModel?, folderID: String?) -> some View {
-        onDrop(of: [.ikagoBookmark, .ikagoTab], isTargeted: nil) { providers in
-            guard let provider = providers.first else { return false }
-            if provider.hasItemConformingToTypeIdentifier(UTType.ikagoTab.identifier) {
-                TabDrag.load(provider, into: nil) { id in
-                    chrome?.endTabDrag()
-                    guard let tab = state.tab(id), AddressResolver.isWebURL(tab.url) else { return }
-                    state.addBookmark(tab)
-                    if let bookmark = state.bookmarks.first(where: { $0.url == tab.url }) { state.moveBookmark(bookmark.id, to: folderID) }
-                }
-            } else {
-                provider.loadDataRepresentation(forTypeIdentifier: UTType.ikagoBookmark.identifier) { data, _ in
-                    guard let data, let drag = try? JSONDecoder().decode(BookmarkDrag.self, from: data) else { return }
-                    Task { @MainActor in state.moveBookmark(drag.id, to: folderID) }
+/// Where a drop puts what is dragged: into `folderID` (nil: the Bookmarks Bar), just before the bookmark `before`, else
+/// last. Saving an open tab here keeps the tab alive.
+struct BookmarkPlacement {
+    var folderID: String?
+    var before: String? = nil
+
+    static let types: [UTType] = [.ikagoBookmark, .ikagoTab]
+
+    func perform(_ providers: [NSItemProvider], state: BrowserState, chrome: ChromeModel?) -> Bool {
+        guard let provider = providers.first else { return false }
+        if provider.hasItemConformingToTypeIdentifier(UTType.ikagoTab.identifier) {
+            TabDrag.load(provider, into: nil) { id in
+                chrome?.endTabDrag()
+                guard let tab = state.tab(id), AddressResolver.isWebURL(tab.url) else { return }
+                state.addBookmark(tab)
+                if let bookmark = state.bookmarks.first(where: { $0.url == tab.url }) {
+                    withAnimation(.ikago) { state.placeBookmark(bookmark.id, in: folderID, before: before) }
                 }
             }
             return true
         }
+        provider.loadDataRepresentation(forTypeIdentifier: UTType.ikagoBookmark.identifier) { data, _ in
+            guard let data, let drag = try? JSONDecoder().decode(BookmarkDrag.self, from: data) else { return }
+            Task { @MainActor in withAnimation(.ikago) { state.placeBookmark(drag.id, in: folderID, before: before) } }
+        }
+        return true
+    }
+}
+
+extension View {
+    /// A drop anywhere on a list or a grid of bookmarks: last in `folderID` (nil: the Bookmarks Bar).
+    func bookmarkDrop(state: BrowserState, chrome: ChromeModel?, folderID: String?) -> some View {
+        onDrop(of: BookmarkPlacement.types, isTargeted: nil) { providers in
+            BookmarkPlacement(folderID: folderID).perform(providers, state: state, chrome: chrome)
+        }
+    }
+
+    /// A drop that puts what is dragged into `folderID` (a folder, a Back button), lit while the drag is over it.
+    func bookmarkDropInto(state: BrowserState, folderID: String?, radius: CGFloat = Radius.card, color: Color) -> some View {
+        modifier(BookmarkDropInto(state: state, folderID: folderID, radius: radius, color: color))
+    }
+}
+
+private struct BookmarkDropInto: ViewModifier {
+    let state: BrowserState
+    let folderID: String?
+    let radius: CGFloat
+    let color: Color
+    @State private var targeted = false
+
+    func body(content: Content) -> some View {
+        content
+            .onDrop(of: BookmarkPlacement.types, isTargeted: $targeted) { providers in
+                BookmarkPlacement(folderID: folderID).perform(providers, state: state, chrome: nil)
+            }
+            .overlay { if targeted { BookmarkDropHighlight(radius: radius, color: color).transition(.opacity) } }
+            .animation(.ikagoQuick, value: targeted)
     }
 }
 

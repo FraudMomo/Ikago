@@ -11,43 +11,70 @@ struct HomePage: View {
     var tabID: String? = nil
     /// The bookmark folder shown, nil for the top level.
     @State private var folderID: String?
+    /// The last folder move went into a folder (tiles slide in from the right) rather than back out.
+    @State private var folderDeeper = true
     /// Bumped when the background image is replaced.
     @State private var imageVersion = 0
+    /// Moving bookmarks and folders around the grid.
+    @State private var reorder = BookmarkReorder(layout: .grid)
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let colors = state.palette
+        // Over the photo of the day the page's ink is light, whatever the mode: the photo is under a dark wash.
+        let photo = photoOn ? HomePhoto.shared : nil
+        let showsPhoto = photo?.image != nil
+        // Over a colour of the person's the ink is whatever reads on that colour, not the window's mode: white text on a
+        // white Home in dark mode left only the favicons showing.
+        let colors = showsPhoto ? state.palette.overPhoto
+            : backgroundColor.map { Palette(state.palette, over: NSColor(hex: $0)) } ?? state.palette
+        // Over a picture the field, the tiles and the names are frosted, so a busy photo never washes them out.
+        let frost: ColorScheme? = showsPhoto ? .dark : pictured ? (colors.isDark ? .dark : .light) : nil
         GeometryReader { geometry in
             let width = max(0, min(760, geometry.size.width - 64))
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: 40) {
                     search(colors)
                         .zIndex(1)
-                    if showsFavorites { favorites(colors) }
-                    if showsFrequent, !frequent.isEmpty {
-                        HomeSection(title: "Frequently Visited", colors: colors) {
-                            HomeGrid {
-                                ForEach(frequent, id: \.url) { visit in
-                                    HomeTile(title: visit.title.isEmpty ? AddressResolver.hostname(visit.url) : visit.title, colors: colors) {
-                                        FaviconView(pageURL: visit.url, size: 28)
-                                    } open: { open(visit.url) }
-                                    .contextMenu { pageMenu(visit.url) }
+                    if showsFavorites || (showsFrequent && !frequent.isEmpty) {
+                        VStack(alignment: .leading, spacing: 32) {
+                            ForEach(sectionOrder, id: \.self) { kind in
+                                switch kind {
+                                case .favorites: if showsFavorites { favorites(colors).zIndex(1) }  // a dragged tile passes over the other
+                                case .frequent: if showsFrequent, !frequent.isEmpty { frequentSection(colors) }
                                 }
                             }
                         }
+                        .homePanel(colors)
                     }
                 }
                 .frame(width: width, alignment: .leading)
                 .padding(.top, max(48, geometry.size.height * 0.18)).padding(.bottom, 72)
-                .frame(width: geometry.size.width)
+                .frame(maxWidth: .infinity)  // the scroll view's width, so a scroll bar that takes room stays on the page
             }
-            .overlay(alignment: .bottomTrailing) { customize(colors).padding(16) }
+            .dragAutoscroll(reorder.autoscroll)
+            .environment(\.homeFrost, frost)
+            .overlay(alignment: .bottomTrailing) { customize(colors).padding(16).environment(\.homeFrost, frost) }
+            .overlay(alignment: .bottomLeading) {
+                if showsPhoto, let credit = photo?.credit {
+                    HomePhotoCredit(credit: credit) { commands?.openInNewTab($0.absoluteString) }
+                        .frame(maxWidth: max(0, geometry.size.width - 96), alignment: .leading)
+                        .padding(.leading, 18).padding(.bottom, 25)
+                        .transition(.opacity)
+                }
+            }
             // A click on the page away from the search and the tiles ends the search.
             .background(HomeBackdrop(state: state, version: imageVersion).contentShape(Rectangle())
                 .onTapGesture { docked?.onDismiss() })
         }
+        .animation(reduceMotion ? nil : .homePhoto, value: photoOn ? HomePhoto.shared.version : -1)
         .onChange(of: state.bookmarkFolders) { if let folderID, !state.bookmarkFolders.contains(where: { $0.id == folderID }) { self.folderID = nil } }
+        // A private window shows the photo that is there; only a regular window may fetch one.
+        .onAppear { if !state.isPrivate { HomePhoto.shared.attach() } }
+        .onDisappear { if !state.isPrivate { HomePhoto.shared.detach() } }
+        .task(id: photoOn) { if photoOn { HomePhoto.shared.update(enabled: true, mayFetch: !state.isPrivate) } }
     }
 
+    private var photoOn: Bool { state.browserPreferences.homePhoto == true }
     private var showsFavorites: Bool { state.browserPreferences.homeShowsFavorites ?? true }
     private var showsFrequent: Bool { state.browserPreferences.homeShowsFrequent ?? true }
 
@@ -95,7 +122,7 @@ struct HomePage: View {
             }
             .foregroundStyle(colors.secondary)
             .padding(.leading, 18).padding(.trailing, 16).frame(height: CommandPaletteView.fieldHeight)
-            .background(RoundedRectangle(cornerRadius: Radius.bar, style: .continuous).fill(colors.text.opacity(0.06)))
+            .homeFrosted(RoundedRectangle(cornerRadius: Radius.bar, style: .continuous), colors: colors, tint: 0.06)
             .contentShape(RoundedRectangle(cornerRadius: Radius.bar, style: .continuous))
         }
         .buttonStyle(.plain)
@@ -103,61 +130,136 @@ struct HomePage: View {
         .frame(maxWidth: .infinity)
     }
 
-    @ViewBuilder private func favorites(_ colors: Palette) -> some View {
-        let folders = state.bookmarkChildren(of: folderID)
-        let marks = state.bookmarks(in: folderID)
-        let folder = folderID.flatMap { id in state.bookmarkFolders.first { $0.id == id } }
-        HomeSection(title: folder?.name ?? "Favorites", colors: colors, back: folder.map { current in
-            { withAnimation(.ikagoQuick) { folderID = current.parentID } }
-        }) {
-            if folders.isEmpty && marks.isEmpty {
-                HStack(spacing: 6) {
-                    Text(folderID == nil ? "Bookmarks you save show here." : "This folder is empty.")
-                        .foregroundStyle(colors.tertiary)
-                    if folderID == nil {
-                        Button("Import Bookmarks…") {
-                            state.pendingSettingsSection = "Import"
-                            commands?.openPage(.settings)
-                        }
-                        .buttonStyle(.plain).foregroundStyle(colors.secondary)
-                    }
-                }
-                .font(.system(size: 13))
-                .frame(maxWidth: .infinity, alignment: .leading)
-            } else {
-                HomeGrid {
-                    ForEach(folders) { child in
-                        HomeTile(title: child.name, colors: colors) {
-                            FolderPreview(icons: state.bookmarks(in: child.id).prefix(4).map { ($0.url, $0.favicon) }, colors: colors)
-                        } open: {
-                            withAnimation(.ikagoQuick) { folderID = child.id }
-                        }
-                        .contextMenu {
-                            MenuButton("Open All in New Tabs", MenuSymbol.openInTab) { for mark in state.bookmarks(in: child.id) { commands?.openInNewTab(mark.url) } }
-                            Divider()
-                            MenuButton("Edit Bookmarks…", MenuSymbol.rename) { commands?.openPage(.bookmarks) }
-                        }
-                    }
-                    ForEach(marks) { mark in
-                        HomeTile(title: mark.title.isEmpty ? AddressResolver.hostname(mark.url) : mark.title, colors: colors) {
-                            FaviconView(pageURL: mark.url, iconURL: mark.favicon, size: 28)
-                        } open: { open(mark.url) }
-                        .contextMenu {
-                            pageMenu(mark.url)
-                            Divider()
-                            MenuButton("Edit Bookmarks…", MenuSymbol.rename) { commands?.openPage(.bookmarks) }
-                        }
-                    }
+    private func frequentSection(_ colors: Palette) -> some View {
+        HomeSection(kind: .frequent, title: "Frequently Visited", colors: colors, order: sectionMove,
+                    frequentFirst: sectionOrder.first == .frequent) {
+            TileGrid {
+                ForEach(frequent, id: \.url) { visit in
+                    HomeTile(title: visit.title.isEmpty ? AddressResolver.hostname(visit.url) : visit.title, colors: colors) {
+                        FaviconView(pageURL: visit.url, size: 28)
+                    } open: { open(visit.url) }
+                    .contextMenu { pageMenu(visit.url) }
                 }
             }
         }
     }
 
+    @ViewBuilder private func favorites(_ colors: Palette) -> some View {
+        let folders = state.bookmarkChildren(of: folderID)
+        let marks = state.bookmarks(in: folderID)
+        let folder = folderID.flatMap { id in state.bookmarkFolders.first { $0.id == id } }
+        HomeSection(kind: .favorites, title: folder?.name ?? "Favorites", colors: colors, order: sectionMove,
+                    frequentFirst: sectionOrder.first == .frequent,
+                    back: folder.map { current in { show(current.parentID, deeper: false) } },
+                    backDrop: (state, folder?.parentID), reorder: reorder) {
+            // The folder's tiles slide in from the side they come from, over the ones leaving.
+            ZStack(alignment: .topLeading) {
+                Group {
+                    if folders.isEmpty && marks.isEmpty {
+                        HStack(spacing: 6) {
+                            Text(folderID == nil ? "Bookmarks you save show here." : "This folder is empty.")
+                                .foregroundStyle(pictured ? colors.secondary : colors.tertiary)
+                            if folderID == nil {
+                                Button("Import Bookmarks…") {
+                                    state.pendingSettingsSection = "Import"
+                                    commands?.openPage(.settings)
+                                }
+                                .buttonStyle(.plain).foregroundStyle(colors.secondary)
+                            }
+                        }
+                        .font(.system(size: 13))
+                        .homeLegible()
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    } else {
+                        // Drag a tile to a new place, onto a folder to put it inside, or onto the heading to move it up.
+                        TileGrid {
+                            ForEach(folders) { child in
+                                HomeTile(title: child.name, colors: colors) {
+                                    FolderPreview(icons: state.bookmarks(in: child.id).prefix(4).map { ($0.url, $0.favicon) }, colors: colors)
+                                } open: {
+                                    show(child.id, deeper: true)
+                                }
+                                .contextMenu {
+                                    MenuButton("Open All in New Tabs", MenuSymbol.openInTab) { for mark in state.bookmarks(in: child.id) { commands?.openInNewTab(mark.url) } }
+                                    Divider()
+                                    MenuButton("Edit Bookmarks…", MenuSymbol.rename) { commands?.openPage(.bookmarks) }
+                                }
+                                .bookmarkDropInto(state: state, folderID: child.id, radius: homeTileRadius, color: colors.accent)
+                                .bookmarkReorder(.folder(child.id), in: reorder, radius: homeTileRadius, color: colors.accent)
+                            }
+                            ForEach(marks) { mark in
+                                HomeTile(title: mark.title.isEmpty ? AddressResolver.hostname(mark.url) : mark.title, colors: colors) {
+                                    FaviconView(pageURL: mark.url, iconURL: mark.favicon, size: 28)
+                                } open: { open(mark.url) }
+                                .contextMenu {
+                                    pageMenu(mark.url)
+                                    Divider()
+                                    MenuButton("Edit Bookmarks…", MenuSymbol.rename) { commands?.openPage(.bookmarks) }
+                                }
+                                .bookmarkReorder(.bookmark(mark.id), in: reorder, radius: homeTileRadius, color: colors.accent)
+                            }
+                        }
+                    }
+                }
+                .id(folderID ?? "")
+                .transition(folderTransition)
+            }
+            // A tab or a bookmark from the Bookmarks Bar dropped on the grid goes last here.
+            .bookmarkDrop(state: state, chrome: nil, folderID: folderID)
+        }
+        .bookmarkReorderSpace(reorder, state: state, folderID: folderID,
+                              items: folders.map { .folder($0.id) } + marks.map { .bookmark($0.id) },
+                              parent: folder.map { $0.parentID })
+    }
+
+    /// Opens a folder (`deeper`) or goes back up, sliding the tiles the way the person moves.
+    private func show(_ folder: String?, deeper: Bool) {
+        folderDeeper = deeper
+        withAnimation(.ikago) { folderID = folder }
+    }
+
+    private var folderTransition: AnyTransition {
+        guard !reduceMotion else { return .opacity }
+        let shift: CGFloat = folderDeeper ? 36 : -36
+        return .asymmetric(insertion: .offset(x: shift).combined(with: .opacity),
+                           removal: .offset(x: -shift).combined(with: .opacity))
+    }
+
+    // MARK: Section order
+
+    private var sectionOrder: [HomeSectionKind] {
+        state.browserPreferences.homeFrequentFirst == true ? [.frequent, .favorites] : [.favorites, .frequent]
+    }
+
+    /// Puts `kind` first or last (a header dragged onto the other section, or its menu).
+    private func sectionMove(_ kind: HomeSectionKind, first: Bool) {
+        let frequentFirst = (kind == .frequent) == first
+        guard (state.browserPreferences.homeFrequentFirst == true) != frequentFirst else { return }
+        withAnimation(.ikago) { state.browserPreferences.homeFrequentFirst = frequentFirst ? true : nil }
+    }
+
+    /// A picture behind Ikago Home (the photo of the day, a built-in background or the person's image), not a colour.
+    private var pictured: Bool {
+        let prefs = state.browserPreferences
+        if photoOn { return HomePhoto.shared.image != nil }
+        return prefs.homeBackgroundPreset != nil || (prefs.homeBackgroundImage == true && prefs.homeBackgroundColor == nil)
+    }
+
+    /// The person's own colour behind Ikago Home, when it's what shows (a picture or the photo of the day wins over it).
+    private var backgroundColor: UInt32? {
+        let prefs = state.browserPreferences
+        guard !photoOn, prefs.homeBackgroundPreset == nil, prefs.homeBackgroundImage != true else { return nil }
+        return prefs.homeBackgroundColor
+    }
+
     /// Anything other than the page colour behind Ikago Home.
     private var customBackground: Bool {
         let prefs = state.browserPreferences
-        return prefs.homeBackgroundImage == true || prefs.homeBackgroundColor != nil || prefs.homeBackgroundPreset != nil
+        return prefs.homeBackgroundImage == true || prefs.homeBackgroundColor != nil || prefs.homeBackgroundPreset != nil || photoOn
     }
+
+    /// Any other background replaces the photo of the day, as a colour replaces an image.
+    private func leavePhoto() { if photoOn { HomePhoto.shared.setEnabled(false, in: state) } }
 
     /// Customize, quietly in the page's corner: the background, the sections, and what new tabs open.
     private func customize(_ colors: Palette) -> some View {
@@ -167,14 +269,17 @@ struct HomePage: View {
                     Toggle(preset.name, isOn: Binding(
                         get: { state.browserPreferences.homeBackgroundPreset == preset.rawValue },
                         set: { _ in
+                            leavePhoto()
                             state.browserPreferences.homeBackgroundPreset = preset.rawValue
                             state.browserPreferences.homeBackgroundColor = nil
                         }))
                 }
+                Toggle("Photo of the Day", isOn: Binding(get: { photoOn }, set: { HomePhoto.shared.setEnabled($0, in: state) }))
                 Button("Color…") {
                     SystemColorPanel.shared.show(current: state.browserPreferences.homeBackgroundColor.map { Color(hex: $0) }
                                                ?? colors.pageBackground) { color in
                         // A colour of the person's choosing replaces an image or a preset.
+                        leavePhoto()
                         state.browserPreferences.homeBackgroundColor = color.hexValue
                         state.browserPreferences.homeBackgroundImage = nil
                         state.browserPreferences.homeBackgroundPreset = nil
@@ -182,6 +287,7 @@ struct HomePage: View {
                 }
                 Button("Image…") {
                     if HomeBackground.choose() {
+                        leavePhoto()
                         state.browserPreferences.homeBackgroundImage = true
                         state.browserPreferences.homeBackgroundPreset = nil
                         imageVersion += 1
@@ -191,6 +297,7 @@ struct HomePage: View {
                                              set: { state.browserPreferences.homeBackgroundBlur = $0 ? true : nil }))
                     .disabled(!customBackground)
                 Button("Plain") {
+                    leavePhoto()
                     state.browserPreferences.homeBackgroundColor = nil
                     state.browserPreferences.homeBackgroundImage = nil
                     state.browserPreferences.homeBackgroundPreset = nil
@@ -233,40 +340,132 @@ struct HomePage: View {
     }
 }
 
-/// A heading over a group of tiles; inside a folder, a back chevron before it.
+/// Home's two sections, in the order the person put them.
+enum HomeSectionKind: String { case favorites, frequent }
+
+/// A heading over a group of tiles. Inside a folder the heading, chevron and name together, goes back up (and takes a
+/// dropped bookmark up a level). The heading drags onto the other section to swap their order; its menu does too.
 private struct HomeSection<Content: View>: View {
+    let kind: HomeSectionKind
     let title: String
     let colors: Palette
+    let order: (HomeSectionKind, Bool) -> Void
+    /// Shown above the other section.
+    var first: Bool { (kind == .frequent) == frequentFirst }
+    var frequentFirst = false
     var back: (() -> Void)? = nil
+    /// Where a bookmark dropped on the back heading goes: the state, and the parent folder (nil: the top level).
+    var backDrop: (BrowserState, String?)? = nil
+    /// Moves the section's tiles; a tile let go over the back heading goes up a level.
+    var reorder: BookmarkReorder? = nil
     @ViewBuilder let content: Content
+    @State private var hovering = false
+
+    private static var dragPrefix: String { "ikago-home-section:" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 6) {
-                if let back {
-                    Button(action: back) {
-                        Image(systemName: "chevron.left").font(.system(size: 13, weight: .semibold)).frame(width: 22, height: 22)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain).foregroundStyle(colors.secondary).help("Back")
+            heading
+                .draggable(Self.dragPrefix + kind.rawValue)
+                .contextMenu {
+                    if first { MenuButton("Move Down", MenuSymbol.moveDown) { order(kind, false) } }
+                    else { MenuButton("Move Up", MenuSymbol.moveUp) { order(kind, true) } }
                 }
-                Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(colors.secondary)
+                .accessibilityAddTraits(.isHeader)
+            content
+        }
+        // The other section's heading dropped here puts that section first.
+        .dropDestination(for: String.self) { items, _ in
+            guard let raw = items.first, raw.hasPrefix(Self.dragPrefix),
+                  let dragged = HomeSectionKind(rawValue: String(raw.dropFirst(Self.dragPrefix.count))), dragged != kind else { return false }
+            order(dragged, true)
+            return true
+        }
+    }
+
+    @ViewBuilder private var heading: some View {
+        let label = HStack(spacing: 4) {
+            if back != nil {
+                Image(systemName: "chevron.left").font(.system(size: 12, weight: .semibold)).frame(width: 14)
             }
-            .accessibilityAddTraits(.isHeader)
+            Text(title).font(.system(size: 13, weight: .semibold)).homeLegible()
+        }
+        .foregroundStyle(back != nil && hovering ? colors.text : colors.secondary)
+        if let back {
+            Button(action: back) {
+                label.padding(.horizontal, 8).padding(.vertical, 4)
+                    .background(Capsule().fill(hovering ? colors.text.opacity(0.08) : .clear))
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .padding(.leading, -8)
+            .onHover { hovering = $0 }
+            .animation(.ikagoQuick, value: hovering)
+            .help("Back")
+            .modifier(BackDrop(target: backDrop, reorder: reorder, color: colors.accent))
+        } else {
+            label
+        }
+    }
+}
+
+/// A tile dragged onto the back heading, or a bookmark dropped there, moves up a level.
+private struct BackDrop: ViewModifier {
+    let target: (BrowserState, String?)?
+    let reorder: BookmarkReorder?
+    let color: Color
+    func body(content: Content) -> some View {
+        if let target, let reorder {
+            content.bookmarkDropInto(state: target.0, folderID: target.1, radius: 12, color: color)
+                .bookmarkReorderUp(reorder, color: color)
+        } else {
             content
         }
     }
 }
 
-/// Tiles in rows that fill the width, like Safari's Favorites.
-private struct HomeGrid<Content: View>: View {
-    @ViewBuilder let content: Content
-    var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 88, maximum: 104), spacing: 14, alignment: .top)], alignment: .leading, spacing: 18) {
-            content
+/// Tiles in rows that fill the width: as many columns as fit at the narrowest, each as wide as the room allows up to the
+/// widest, tiles centred in them and rows as tall as their tallest name. Every tile is laid out (not lazily), so a drag
+/// knows every tile's place.
+private struct TileGrid: Layout {
+    private let minimum: CGFloat = 88, maximum: CGFloat = 104, spacing: CGFloat = 14, rowSpacing: CGFloat = 18
+
+    private func columns(_ width: CGFloat) -> (count: Int, width: CGFloat) {
+        let width = width.isFinite ? max(width, minimum) : minimum * 6 + spacing * 5
+        let count = max(1, Int((width + spacing) / (minimum + spacing)))
+        return (count, min(maximum, (width - spacing * CGFloat(count - 1)) / CGFloat(count)))
+    }
+
+    /// Each row's top, and the height of the whole grid.
+    private func rows(_ subviews: Subviews, columns: (count: Int, width: CGFloat)) -> (tops: [CGFloat], height: CGFloat) {
+        var tops: [CGFloat] = [], y: CGFloat = 0
+        for start in stride(from: 0, to: subviews.count, by: columns.count) {
+            let row = subviews[start..<min(start + columns.count, subviews.count)]
+            let height = row.map { $0.sizeThatFits(ProposedViewSize(width: columns.width, height: nil)).height }.max() ?? 0
+            tops.append(y)
+            y += height + rowSpacing
+        }
+        return (tops, max(0, y - rowSpacing))
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? minimum * 6 + spacing * 5
+        return CGSize(width: width.isFinite ? width : minimum * 6 + spacing * 5, height: rows(subviews, columns: columns(width)).height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let columns = columns(bounds.width), tops = rows(subviews, columns: columns).tops
+        for (index, subview) in subviews.enumerated() {
+            let column = CGFloat(index % columns.count)
+            subview.place(at: CGPoint(x: bounds.minX + column * (columns.width + spacing) + columns.width / 2,
+                                      y: bounds.minY + tops[index / columns.count]),
+                          anchor: .top, proposal: ProposedViewSize(width: columns.width, height: nil))
         }
     }
 }
+
+/// A tile's corners, and those of the light that shows where a dragged tile goes.
+private let homeTileRadius = Radius.card + 2
 
 /// An icon on a rounded tile with its name under it; the tile lifts a little under the pointer.
 private struct HomeTile<Icon: View>: View {
@@ -281,11 +480,13 @@ private struct HomeTile<Icon: View>: View {
             VStack(spacing: 8) {
                 icon
                     .frame(width: 64, height: 64)
-                    .background(RoundedRectangle(cornerRadius: Radius.card + 2, style: .continuous)
-                        .fill(colors.text.opacity(hovering ? 0.09 : 0.05)))
+                    .homeFrosted(RoundedRectangle(cornerRadius: homeTileRadius, style: .continuous), colors: colors,
+                                 tint: hovering ? 0.09 : 0.05)
                     .scaleEffect(hovering ? 1.04 : 1)
-                Text(title).font(.system(size: 11.5)).foregroundStyle(colors.text)
-                    .lineLimit(2).multilineTextAlignment(.center)
+                // A long name fades out at the end of its second line.
+                TwoLineFadingText(text: title, size: 11.5).foregroundStyle(colors.text)
+                    .multilineTextAlignment(.center)
+                    .homeLegible()
                     .frame(maxWidth: 92)
             }
             .contentShape(Rectangle())
@@ -327,9 +528,85 @@ private struct HomeCornerButtonLabel: View {
         Image(systemName: "slider.horizontal.3").font(.system(size: 13, weight: .medium))
             .foregroundStyle(hovering ? colors.text : colors.secondary)
             .frame(width: 32, height: 32)
-            .background(Circle().fill(colors.text.opacity(hovering ? 0.1 : 0.05)))
+            .homeFrosted(Circle(), colors: colors, tint: hovering ? 0.1 : 0.05)
             .contentShape(Circle())
             .onHover { hovering = $0 }
             .animation(.ikagoQuick, value: hovering)
+    }
+}
+
+extension EnvironmentValues {
+    /// A picture lies behind Ikago Home: the scheme its frost takes (dark over the photo of the day, whose ink is light),
+    /// or nil over a plain colour.
+    @Entry var homeFrost: ColorScheme? = nil
+}
+
+extension View {
+    /// Home's surfaces (the search field, the tiles, the corner button): a quiet tint over a colour; over a picture, a
+    /// blurred material under the tint, so the photo behind never washes out an icon or a word.
+    fileprivate func homeFrosted<S: Shape>(_ shape: S, colors: Palette, tint: Double) -> some View {
+        modifier(HomeFrosted(shape: shape, colors: colors, tint: tint))
+    }
+
+    /// Text straight on Home: over a picture a soft shadow in the frost's dark (or a glow in its light) keeps it legible.
+    fileprivate func homeLegible() -> some View { modifier(HomeLegible()) }
+
+    /// Home's sections over a picture: one frosted panel, like a widget, so every header, name and tile reads on calm
+    /// frost instead of the photo. Inside it they are drawn as on a plain colour. Over a colour nothing changes.
+    fileprivate func homePanel(_ colors: Palette) -> some View { modifier(HomePanel(colors: colors)) }
+}
+
+private struct HomePanel: ViewModifier {
+    let colors: Palette
+    @Environment(\.homeFrost) private var frost
+
+    func body(content: Content) -> some View {
+        if let frost {
+            let shape = RoundedRectangle(cornerRadius: Radius.bar, style: .continuous)
+            content
+                .environment(\.homeFrost, nil)
+                .padding(.horizontal, 24).padding(.top, 20).padding(.bottom, 24)
+                .background {
+                    // Thin, so the picture still shows through the panel.
+                    shape.fill(.ultraThinMaterial)
+                        .overlay(shape.fill(colors.pageBackground.opacity(frost == .dark ? 0.06 : 0.1)))
+                        .environment(\.colorScheme, frost)
+                        .shadow(color: .black.opacity(frost == .dark ? 0.22 : 0.1), radius: 18, y: 6)
+                }
+        } else {
+            content
+        }
+    }
+}
+
+private struct HomeFrosted<S: Shape>: ViewModifier {
+    let shape: S
+    let colors: Palette
+    let tint: Double
+    @Environment(\.homeFrost) private var frost
+
+    func body(content: Content) -> some View {
+        content.background {
+            if let frost {
+                shape.fill(.regularMaterial)
+                    .overlay(shape.fill(colors.text.opacity(tint)))
+                    .environment(\.colorScheme, frost)
+                    .shadow(color: .black.opacity(frost == .dark ? 0.18 : 0.08), radius: 8, y: 2)
+            } else {
+                shape.fill(colors.text.opacity(tint))
+            }
+        }
+    }
+}
+
+private struct HomeLegible: ViewModifier {
+    @Environment(\.homeFrost) private var frost
+
+    func body(content: Content) -> some View {
+        switch frost {
+        case .dark?: content.shadow(color: .black.opacity(0.55), radius: 3, y: 1)
+        case .light?: content.shadow(color: .white.opacity(0.7), radius: 3)
+        default: content
+        }
     }
 }

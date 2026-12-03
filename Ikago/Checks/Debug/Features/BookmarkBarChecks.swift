@@ -1,5 +1,6 @@
 #if DEBUG
 import AppKit
+import UniformTypeIdentifiers
 
 /// Folder persistence and the geometry of the two bookmark surfaces, using disposable state.
 @MainActor
@@ -58,6 +59,37 @@ enum BookmarkBarChecks {
         check((try? invalid.validate()) == nil, "cyclic folder trees cannot be persisted")
         var old = model.snapshot(); old.bookmarkFolders = nil
         check((try? old.validate()) != nil, "old sessions without bookmark folder metadata remain valid")
+        // Dragging: a bookmark lands before another one in a folder or last in it; a folder goes inside another, but
+        // never into itself or one of its own.
+        let a = Bookmark(url: "https://a.example", title: "A"), b = Bookmark(url: "https://b.example", title: "B"),
+            c = Bookmark(url: "https://c.example", title: "C")
+        model.bookmarks += [a, b, c]
+        model.placeBookmark(c.id, in: nil, before: a.id)
+        check(model.bookmarks(in: nil).map(\.title).suffix(3) == ["C", "A", "B"], "a dragged bookmark lands before the one it's dropped on")
+        model.placeBookmark(c.id, in: nil)
+        check(model.bookmarks(in: nil).last?.id == c.id, "dropped on the list itself, it goes last")
+        model.placeBookmark(a.id, in: parent.id)
+        check(model.bookmarks(in: parent.id).last?.id == a.id && !model.bookmarks(in: nil).contains { $0.id == a.id },
+              "dropped on a folder, it moves inside")
+        let inner = model.createBookmarkFolder(named: "Inner", parentID: parent.id)!
+        model.placeBookmarkFolder(parent.id, in: inner.id)
+        check(model.bookmarkFolders.first { $0.id == parent.id }?.parentID == nil, "a folder never moves into its own folder")
+        model.placeBookmarkFolder(parent.id, in: parent.id)
+        check(model.bookmarkFolders.first { $0.id == parent.id }?.parentID == nil, "nor into itself")
+        let side = model.createBookmarkFolder(named: "Side")!
+        model.placeBookmarkFolder(inner.id, in: side.id)
+        check(model.bookmarkChildren(of: side.id).map(\.id) == [inner.id], "a folder moves into another folder")
+        model.placeBookmarkFolder(side.id, in: nil, before: parent.id)
+        check(model.bookmarkChildren(of: nil).first?.id == side.id, "and before another folder")
+        // A drop from the Bookmarks Bar carries the bookmark in an item provider: its type must be declared in
+        // Info.plist (an undeclared one matches no drop target), and the bookmark lands where the drop says.
+        check(UTType.ikagoBookmark.isDeclared, "bookmark drags have a declared type")
+        let provider = NSItemProvider()
+        provider.register(BookmarkDrag(id: c.id))
+        check(provider.hasItemConformingToTypeIdentifier(UTType.ikagoBookmark.identifier), "a bookmark drag carries its type")
+        _ = BookmarkPlacement(folderID: nil, before: b.id).perform([provider], state: model, chrome: nil)
+        try? await Task.sleep(for: .milliseconds(400))
+        check(model.bookmarks(in: nil).map(\.title).suffix(2) == ["C", "B"], "a dropped bookmark lands before the one after the drop")
 
         let original = browser.state.snapshot(), size = browser.window?.contentView?.frame.size
         defer {
@@ -72,7 +104,34 @@ enum BookmarkBarChecks {
         try? await Task.sleep(for: .milliseconds(500))
         check(LayoutChecks.frames["bookmarks-drawer"].map { $0.maxY <= 751 && $0.width <= state.sidebarWidth } == true,
               "expanded sidebar bookmarks stay inside the sidebar")
+        // On the Bookmarks page a row dragged to a new place moves there, and one let go over a folder goes inside it.
+        if let reorder = BookmarkReorder.latest, let wikipedia = state.bookmarks.first(where: { $0.title == "Wikipedia" }),
+           let webkit = state.bookmarks.first(where: { $0.title == "WebKit" }),
+           let reading = state.bookmarkFolders.first(where: { $0.name == "Reading" }),
+           let top = reorder.frame(of: .bookmark(state.bookmarks(in: nil)[0].id)), let from = reorder.frame(of: .bookmark(wikipedia.id)),
+           let folder = reorder.frame(of: .folder(reading.id)) {
+            await drag(.bookmark(wikipedia.id), in: reorder, from: CGPoint(x: from.midX, y: from.midY), to: CGPoint(x: top.midX, y: top.midY + 4))
+            check(state.bookmarks(in: nil).first?.id == wikipedia.id, "a row dragged up takes the first place")
+            if let row = reorder.frame(of: .bookmark(webkit.id)) {
+                await drag(.bookmark(webkit.id), in: reorder, from: CGPoint(x: row.midX, y: row.midY), to: CGPoint(x: folder.midX, y: folder.midY))
+            }
+            check(state.bookmarks(in: reading.id).contains { $0.id == webkit.id }, "a row let go over a folder goes inside it")
+        } else {
+            check(false, "the Bookmarks page shows its rows")
+        }
         print("IKTEST bookmarkbarchecks \(failures == 0 ? "PASS" : "FAIL") failures=\(failures)")
+    }
+
+    /// Drags `item` as a pointer would, in steps, and lets go once it has landed.
+    private static func drag(_ item: BookmarkItem, in reorder: BookmarkReorder, from: CGPoint, to: CGPoint) async {
+        reorder.begin(item, at: from)
+        for step in 1...12 {
+            let t = CGFloat(step) / 12
+            reorder.move(to: CGPoint(x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t))
+            try? await Task.sleep(for: .milliseconds(16))
+        }
+        reorder.end()
+        try? await Task.sleep(for: .milliseconds(700))
     }
 }
 #endif

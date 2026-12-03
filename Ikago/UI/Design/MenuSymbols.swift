@@ -20,6 +20,8 @@ enum MenuSymbol {
     static let moveToWindow = "macwindow.on.rectangle"
     static let privateWindow = "eyeglasses"
     static let moveToSpace = "arrow.right.square"
+    static let moveUp = "arrow.up"
+    static let moveDown = "arrow.down"
     static let newSpace = "plus.square.on.square"
     static let manageSpaces = "square.stack"
     // Split view

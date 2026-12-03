@@ -19,12 +19,65 @@ A map of the features around the page. Each one works on both engines unless it 
   `UNUserNotificationCenter` delivers.
 - **Web apps** (`WebApp`, `WebAppLauncher`): a launcher in ~/Applications that opens a sidebar-less Ikago window.
 - **Downloads.** `DownloadCenter` owns progress and cancellation; `DownloadHistoryStore` saves history with a backup.
-- **Media island** (`SidebarMediaPlayer`): the playing tab's controls in the sidebar.
+- **Media island** (`SidebarMediaPlayer`): the playing tab's controls in the sidebar. It stays while its media plays;
+  only media left paused puts it away after 30 s. A tab's sound (`isPlayingAudio`, `playback`) belongs to its current
+  page: `TabController.attach` clears it for the page coming in (an engine switch parks the old page with its delegate
+  gone, so it can't report the stop), and closing clears it.
 - **Memory.** `TabMemoryManagement` unloads background tabs after a time (Conservative, Balanced or Responsive), never
   by RAM quota.
 - **Performance tools:** View ▸ Performance Stats (`PerformanceOverlay`) and `ikago://performance`.
 - **Notes** (`ikago://notes`) and **page assistance** (`PageAssistantView`, Apple Foundation Models, off by default).
 - **Home** (`ikago://home`, `HomePage`): the new-tab page.
+- **Home's order.** Favorites tiles and the Bookmarks page's rows move in place (`BookmarkReorder`, not system drag):
+  the dragged item follows the pointer by offset and the others of its kind slide into the places they would take;
+  over a folder (a dragged folder: its middle only) it goes in, over the folder heading or Back (`bookmarkReorderUp`)
+  up a level. Items keep their layout during a drag, so the places measured at its start stay true: Home's grid is a
+  non-lazy `TileGrid` for that reason, and the page's panel doesn't clip (`PageSection(clips: false)`) so a row can
+  reach Back. Near the scroll view's edges `DragAutoscroll` scrolls; `scrollTo(y:)` counts from the content's top while
+  `ScrollGeometry.contentOffset` includes the toolbar's inset. Search results only go into folders. Drops from outside
+  (Bookmarks Bar items as `BookmarkDrag`, tabs) go last, or into a folder (`bookmarkDropInto`); their types must be
+  declared in Info.plist's `UTExportedTypeDeclarations`, or they match no drop target. The sections swap by heading drag
+  or menu (`homeFrequentFirst`).
+  `placeBookmark`/`placeBookmarkFolder` order `bookmarks`/`bookmarkFolders` in place, the order every list shows, and
+  never move a folder into itself. Tiles ask `FaviconView` without an icon
+  address: the site's remembered icon wins over the guessed `/favicon.ico`, which is fetched only when none is saved.
+- **Bookmark star** (`BookmarkStarButton`): last in the address field in every layout, gold when the page is bookmarked,
+  shown on hover otherwise.
+- **Home over a picture** (the photo of the day, a built-in background or the person's image): the search field is frosted and the sections sit on one frosted panel (`homeFrost`, `homePanel`), so a busy picture never washes out a name. Over a plain colour Home draws as before.
+- **Home photo of the day** (`Browser/Home/`, off by default, Settings ▸ Tabs & Links ▸ New Tab and Customize ▸ Background,
+  `BrowserPreferences.homePhoto`). Source: Commons' featured landscape pictures. `HomePhotoSource` builds the request and
+  reads the answer, `HomePhotoNetwork` is the polite client, `HomePhotoStore` owns the cache and the day, `HomePhoto` is
+  the one decoded image every Home tab draws, `HomePhotoViews` the layer and the credit.
+  - *Request budget.* One API call returns 50 files and yields about 20 to 30 usable photos, one per day, so a call comes
+    about every three to four weeks, plus one image download a day (tomorrow's is fetched ahead, background priority, not
+    on an expensive network). Turning the switch on costs one call and two downloads.
+  - *Requests.* Own ephemeral session: no cookies, credentials or cache, no Low Data Mode, one connection, redirects only
+    to allowed origins, a User-Agent `Ikago/<version> (https://github.com/FraudMomo/Ikago)`, `maxlag=5`. Only
+    `commons.wikimedia.org` (API), `thumb.wikimedia.org` (scaled thumbnails) and `upload.wikimedia.org` (a photo narrower
+    than the width asked for comes unscaled from there) are contacted, over HTTPS; every address in an answer is checked.
+    The thumbnail address is always the one the API returned (Wikimedia serves only standard widths);
+    1920 is asked for when the biggest screen is up to 1920 px wide, else 3840.
+  - *Cache* (`HomePhoto/` beside the session, plain files, public data): `state.json` with the candidates left, the API's
+    continuation (sent back whole, with `continue`), today's and tomorrow's photo and the backoff, plus those two photos.
+    Candidates are shuffled when a batch arrives; the very first batch starts at a random letter
+    (`gcmstartsortkeyprefix`, one request, no skipping). At the category's end the next batch starts from the top. Anything
+    else in the folder is deleted. Turning the switch off deletes the whole folder.
+  - *Filter.* JPEG or PNG, width at least 1920, ratio 1.3 to 2.4, a non-empty artist that isn't a credit table, and a file
+    page on Commons; a photo served unscaled has to be 12 MB or less; a download is capped at 24 MB, and must decode as a
+    JPEG or PNG. Every number from the answer goes through `HomePhotoSource.integer` before it is an `Int`.
+  - *Rotation.* The day is the local calendar day. The first Home view of a day (or the day-change notification while one
+    is open) promotes tomorrow's photo and fetches the next; nothing is fetched while no Home page was opened. Whatever
+    fails, the last good photo stays; with none, Home looks as without the feature.
+  - *Backoff.* A refusal (429, 5xx, maxlag, no answer) waits 5 s, doubling to an hour, or the longer `Retry-After`
+    (bounded to a day); kept in `state.json`. A missing photo (404) is skipped without waiting.
+  - *Decoding.* ImageIO scales the file to the biggest screen's long side (at most 3840) off the main thread; one image is
+    shared by all tabs and windows. Private windows show it but never fetch.
+  - *Credit.* "Photo: artist · licence" at Home's bottom left: the artist part opens the Commons page in a new tab, the
+    licence its text (known hosts only). Artist HTML is turned into plain text by `HomePhotoSource.plainText` (never the
+    system's HTML import, which starts WebKit). Over the photo Home's ink is light in both modes (`Palette.overPhoto`).
+  - *Checks:* `homephotochecks:<fixture base>/home-photo` (fixture server `scripts/home_photo_fixture.py`); the debug
+    build reads `IKAGO_HOME_PHOTO_BASE` to point everything at it. `parserfuzzchecks` covers the answer, the HTML and
+    `Retry-After`.
 
 ## Agent tools
 

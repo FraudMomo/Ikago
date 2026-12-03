@@ -40,6 +40,8 @@ struct PageScaffold<Content: View>: View {
     var settingsCategory: SettingsCategory? = nil
     /// Behind the page; the palette's page color when nil.
     var background: Color? = nil
+    /// Scrolls the page while something is dragged near its top or bottom.
+    var autoscroll: DragAutoscroll? = nil
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -69,8 +71,14 @@ struct PageScaffold<Content: View>: View {
                     }
                     .frame(width: width, alignment: .leading)
                     .padding(.top, 36).padding(.bottom, 48)
-                    .frame(width: geometry.size.width, alignment: .top)
+                    // The width the scroll view leaves, not the page's: a scroll bar that takes room (a mouse connected)
+                    // otherwise widened the scroll view past the page, and half the bar was cut off at its edge.
+                    .frame(maxWidth: .infinity, alignment: .top)
                 }
+                // The page's bottom corner is rounded (the window's own in Top Tabs, the card's in the Sidebar layout):
+                // the scroll bar ends above it instead of being cut by it.
+                .contentMargins(.bottom, Radius.window * 0.6, for: .scrollIndicators)
+                .dragAutoscroll(autoscroll)
                 .onAppear { reveal(proxy) }
                 .onChange(of: scrollTarget) { reveal(proxy) }
             }
@@ -90,6 +98,8 @@ struct PageSection<Content: View>: View {
     let title: String
     var symbol: String? = nil
     var footer: String? = nil
+    /// Rows stay inside the panel's rounded corners; off for rows that are dragged out of it.
+    var clips = true
     @ViewBuilder let content: Content
     @Environment(\.settingsHighlight) private var highlight
     @Environment(\.settingsSurface) private var settingsSurface
@@ -144,7 +154,7 @@ struct PageSection<Content: View>: View {
             .foregroundStyle(.secondary).padding(.leading, 4)
             VStack(spacing: 0) { content }
                 .background(shape.fill(Color.primary.opacity(0.045)))
-                .clipShape(shape)
+                .modifier(PanelClip(shape: shape, clips: clips))
                 .overlay(shape.strokeBorder(Color.accentColor, lineWidth: 2).opacity(highlight == title ? 1 : 0))
                 .animation(.easeOut(duration: 0.6), value: highlight == title)
             if let footer {
@@ -249,6 +259,15 @@ struct SliderRow: View {
                 }
             }
         }
+    }
+}
+
+/// A panel's rounded clip, when it clips.
+private struct PanelClip: ViewModifier {
+    let shape: RoundedRectangle
+    let clips: Bool
+    func body(content: Content) -> some View {
+        if clips { content.clipShape(shape) } else { content }
     }
 }
 

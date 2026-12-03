@@ -17,6 +17,8 @@ struct BookmarksPage: View {
     @State private var anchor: String?
     @State private var selecting = false
     @State private var confirmingDelete = false
+    /// Moving bookmarks and folders around the list.
+    @State private var reorder = BookmarkReorder(layout: .list)
 
     private var folder: BookmarkFolder? { state.bookmarkFolders.first { $0.id == folderID } }
     private var matches: [Bookmark] {
@@ -32,73 +34,48 @@ struct BookmarksPage: View {
     var body: some View {
         // Worked out once per update: the filters run over every bookmark.
         let matches = matches, folders = folders
+        let shown = matches.prefix(limit)
         return PageScaffold(title: "Bookmarks", colors: state.palette, trailing: AnyView(
-            TextField("Search bookmarks", text: $query).textFieldStyle(.roundedBorder).frame(maxWidth: 240))) {
-            if selecting || !selection.isEmpty {
-                selectionBar(matches)
-            } else {
-                ViewThatFits(in: .horizontal) {
-                    HStack { navigation; Spacer(minLength: 12); selectButton(matches); newFolder }
-                    VStack(alignment: .leading, spacing: 12) { navigation; HStack { selectButton(matches); newFolder } }
-                }
-            }
-            if matches.isEmpty && folders.isEmpty {
-                EmptyNote(symbol: "bookmark", text: query.isEmpty ? "Press ⌘D on a page to bookmark it, or drop a tab here" : "No matches")
-            }
-            PageSection(title: query.isEmpty ? (folder?.name ?? "Bookmarks Bar") : "Search Results",
-                        footer: "Shared across Spaces. Drag bookmarks into folders, or right-click to move, edit and organize them. Shift-click or ⌘-click to pick several.") {
-                ForEach(folders) { child in
-                    Button { withAnimation(.ikago) { folderID = child.id; query = "" } } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: "folder").frame(width: 16).foregroundStyle(state.palette.secondary)
-                            Text(child.name).lineLimit(1)
-                            Spacer(minLength: 4)
-                            Image(systemName: "chevron.right").font(.system(size: 10)).foregroundStyle(.tertiary)
-                        }.padding(16).contentShape(Rectangle())
+            TextField("Search bookmarks", text: $query).textFieldStyle(.roundedBorder).frame(maxWidth: 240)),
+                            autoscroll: reorder.autoscroll) {
+            VStack(alignment: .leading, spacing: 28) {
+                if selecting || !selection.isEmpty {
+                    selectionBar(matches)
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        HStack { navigation; Spacer(minLength: 12); selectButton(matches); newFolder }
+                        VStack(alignment: .leading, spacing: 12) { navigation; HStack { selectButton(matches); newFolder } }
                     }
-                    .buttonStyle(.plain)
-                    .contextMenu { BookmarkFolderContextMenu(folder: child, state: state, commands: commands) }
-                    .bookmarkDrop(state: state, chrome: nil, folderID: child.id)
-                    PageDivider()
                 }
-                ForEach(matches.prefix(limit)) { bookmark in
-                    let picked = selection.contains(bookmark.id)
-                    Button { click(bookmark, in: matches) } label: {
-                        HStack(spacing: 12) {
-                            if selecting || !selection.isEmpty {
-                                Image(systemName: picked ? "checkmark.circle.fill" : "circle")
-                                    .font(.system(size: 15))
-                                    .foregroundStyle(picked ? state.palette.accent : state.palette.tertiary)
-                                    .transition(.opacity.combined(with: .scale(scale: 0.8)))
-                            }
-                            FaviconView(pageURL: bookmark.url, iconURL: bookmark.favicon)
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(bookmark.title).lineLimit(1)
-                                Text(bookmark.url).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                            }
-                            Spacer(minLength: 4)
-                        }.padding(16).contentShape(Rectangle())
+                if matches.isEmpty && folders.isEmpty {
+                    EmptyNote(symbol: "bookmark", text: query.isEmpty ? "Press ⌘D on a page to bookmark it, or drop a tab here" : "No matches")
+                }
+                PageSection(title: query.isEmpty ? (folder?.name ?? "Bookmarks Bar") : "Search Results",
+                            footer: "Shared across Spaces. Drag bookmarks and folders to reorder them, onto a folder to put them inside, or onto Back to move them up. Right-click to move, edit and organize them. Shift-click or ⌘-click to pick several.",
+                            clips: false) {
+                    ForEach(folders) { child in
+                        folderRow(child)
                     }
-                    .buttonStyle(.plain)
-                    .tabSelectionTint(picked, colors: state.palette)
-                    .contextMenu {
-                        if picked && selection.count > 1 { batchMenu } else {
-                            BookmarkContextMenu(bookmark: bookmark, state: state, commands: commands)
+                    ForEach(shown) { bookmark in
+                        bookmarkRow(bookmark, in: matches)
+                    }
+                    if matches.count > limit {
+                        Button { limit += Self.pageSize } label: {
+                            Text("Show \(min(Self.pageSize, matches.count - limit)) More of \(matches.count - limit)")
+                                .frame(maxWidth: .infinity).padding(14).contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain).foregroundStyle(state.palette.secondary)
                     }
-                    .draggable(BookmarkDrag(id: bookmark.id))
-                    PageDivider()
+                    if matches.isEmpty && folders.isEmpty { Color.clear.frame(height: 40) }
                 }
-                if matches.count > limit {
-                    Button { limit += Self.pageSize } label: {
-                        Text("Show \(min(Self.pageSize, matches.count - limit)) More of \(matches.count - limit)")
-                            .frame(maxWidth: .infinity).padding(14).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain).foregroundStyle(state.palette.secondary)
-                }
-                if matches.isEmpty && folders.isEmpty { Color.clear.frame(height: 40) }
+                // A tab or a bookmark from the Bookmarks Bar dropped on the list goes last here.
+                .bookmarkDrop(state: state, chrome: nil, folderID: folderID)
             }
-            .bookmarkDrop(state: state, chrome: nil, folderID: folderID)
+            // While searching, rows come from every folder: they only go into a folder, never between rows.
+            .bookmarkReorderSpace(reorder, state: state, folderID: folderID,
+                                  items: folders.map { .folder($0.id) } + shown.map { .bookmark($0.id) },
+                                  following: matches.dropFirst(limit).first.map { .bookmark($0.id) },
+                                  parent: query.isEmpty ? folder.map { $0.parentID } : .none, reorders: query.isEmpty)
         }
         .onChange(of: query) { _, _ in limit = Self.pageSize }
         .onChange(of: folderID) { _, _ in limit = Self.pageSize; selection = []; anchor = nil }
@@ -116,6 +93,57 @@ struct BookmarksPage: View {
         } message: {
             Text("This can't be undone. It changes only Ikago: imported bookmarks are copies, so Safari and other browsers keep theirs. Folders and open tabs stay.")
         }
+    }
+
+    // MARK: Rows
+
+    private func folderRow(_ child: BookmarkFolder) -> some View {
+        VStack(spacing: 0) {
+            Button { withAnimation(.ikago) { folderID = child.id; query = "" } } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "folder").frame(width: 16).foregroundStyle(state.palette.secondary)
+                    Text(child.name).fadeTruncated()
+                    Spacer(minLength: 4)
+                    Image(systemName: "chevron.right").font(.system(size: 10)).foregroundStyle(.tertiary)
+                }.padding(16).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .bookmarkDropInto(state: state, folderID: child.id, radius: Radius.row, color: state.palette.accent)
+            PageDivider()
+        }
+        .contextMenu { BookmarkFolderContextMenu(folder: child, state: state, commands: commands) }
+        .bookmarkReorder(.folder(child.id), in: reorder, radius: Radius.row, color: state.palette.accent, lifted: state.palette.pageBackground)
+    }
+
+    private func bookmarkRow(_ bookmark: Bookmark, in matches: [Bookmark]) -> some View {
+        let picked = selection.contains(bookmark.id)
+        return VStack(spacing: 0) {
+            Button { click(bookmark, in: matches) } label: {
+                HStack(spacing: 12) {
+                    if selecting || !selection.isEmpty {
+                        Image(systemName: picked ? "checkmark.circle.fill" : "circle")
+                            .font(.system(size: 15))
+                            .foregroundStyle(picked ? state.palette.accent : state.palette.tertiary)
+                            .transition(.opacity.combined(with: .scale(scale: 0.8)))
+                    }
+                    FaviconView(pageURL: bookmark.url, iconURL: bookmark.favicon)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(bookmark.title).fadeTruncated()
+                        Text(bookmark.url).font(.caption).foregroundStyle(.secondary).fadeTruncated()
+                    }
+                    Spacer(minLength: 4)
+                }.padding(16).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .tabSelectionTint(picked, colors: state.palette)
+            PageDivider()
+        }
+        .contextMenu {
+            if picked && selection.count > 1 { batchMenu } else {
+                BookmarkContextMenu(bookmark: bookmark, state: state, commands: commands)
+            }
+        }
+        .bookmarkReorder(.bookmark(bookmark.id), in: reorder, radius: Radius.row, color: state.palette.accent, lifted: state.palette.pageBackground)
     }
 
     // MARK: Selection
@@ -203,6 +231,9 @@ struct BookmarksPage: View {
                 Button { withAnimation(.ikago) { folderID = folder?.parentID; query = "" } } label: {
                     Label("Back", systemImage: "chevron.left")
                 }.controlSize(.small)
+                // A row dragged onto Back, or a bookmark dropped there, moves up a level.
+                .bookmarkDropInto(state: state, folderID: folder?.parentID, radius: 8, color: state.palette.accent)
+                .bookmarkReorderUp(reorder, color: state.palette.accent)
                 Button("All Bookmarks") { folderID = nil; query = "" }.controlSize(.small)
             } else { Text("Organize your saved pages").font(.system(size: 13)).foregroundStyle(.secondary) }
         }
