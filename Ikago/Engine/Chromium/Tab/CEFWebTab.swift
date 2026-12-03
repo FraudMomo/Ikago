@@ -28,6 +28,8 @@ final class CEFWebTab: WebTab {
     var pagePictureInPictureCounts: [Int: Int] = [:]
     var stateScriptInstalls = 0
     var nativeVideoRequested = false
+    /// The document that already reported media Chromium can't play (`UnplayableMedia`): once per document.
+    var unplayableMediaGeneration = -1
     /// Last theme color reported by the document observer.
     var lastPolledThemeColor: NSColor?
     /// The "ikago-browser" isolated world of the current document, reused by `evaluate`.

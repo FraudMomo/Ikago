@@ -39,6 +39,17 @@ struct EngineSettingsSection: View {
                         MediaTranslation.apply(on)
                     })).labelsHidden().toggleStyle(.switch).controlSize(.small)
                 }
+                PageRow(title: "Suggest WebKit for video that won’t play",
+                        subtitle: "A card offers to open the site in WebKit when Chromium can’t play its video or music. Nothing changes unless you choose it.") {
+                    HStack(spacing: 8) {
+                        if let off = state.browserPreferences.siteSuggestionsOff, !off.isEmpty {
+                            Button("Ask Again for \(off.count) \(off.count == 1 ? "Site" : "Sites")") { state.resetEngineSuggestions() }
+                                .controlSize(.small)
+                        }
+                        Toggle("", isOn: Binding(get: { state.browserPreferences.suggestsWebKit ?? true }, set: { state.browserPreferences.suggestsWebKit = $0 }))
+                            .labelsHidden().toggleStyle(.switch).controlSize(.small)
+                    }
+                }
                 ChromiumRemovalRow(state: state)
             }
         }

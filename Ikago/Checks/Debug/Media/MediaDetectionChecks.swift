@@ -61,6 +61,22 @@ enum MediaDetectionChecks {
             check(!tab.isPlayingAudio, "the speaker turns off when sound stops after an in-page address change")
             browser.closeTab(tab.id)
         } else { check(false, "stop fixture starts") }
+        // A playing tab handed a new page (an engine switch parks the old one, which stops reporting as it goes): the
+        // speaker and the player turn off with it instead of staying on from the page that left.
+        browser.open(file.absoluteString, inNewTab: true)
+        try? await Task.sleep(for: .milliseconds(700))
+        if let controller = browser.activeController, let page = controller.page,
+           let fresh = try? controller.makePage(page.engine, extensionContext: nil) {
+            let tab = controller.tab
+            _ = try? await page.callAsync("const a=document.querySelector('audio');a.volume=0.01;await a.play();return true;")
+            await wait { tab.isPlayingAudio }
+            check(tab.isPlayingAudio, "the handoff fixture plays")
+            page.delegate = nil
+            page.tearDown()
+            controller.attach(fresh)
+            check(!tab.isPlayingAudio && !tab.playback.playing, "a page handed over while playing leaves no speaker or player behind")
+            browser.closeTab(tab.id)
+        } else { check(false, "handoff fixture starts") }
         print("IKTEST mediadetectionchecks \(failures == 0 ? "PASS" : "FAIL") failures=\(failures)")
     }
 }

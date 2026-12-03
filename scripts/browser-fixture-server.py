@@ -8,6 +8,7 @@ import time
 import urllib.parse
 
 import cookie_fixture
+import home_photo_fixture
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -25,6 +26,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         path = urllib.parse.urlsplit(self.path).path
         if cookie_fixture.respond(self, path):
+            return
+        if home_photo_fixture.respond(self, path, urllib.parse.urlsplit(self.path).query):
             return
         if path == '/security-post-count':
             body = str(getattr(self.server, 'security_post_hits', 0)).encode()

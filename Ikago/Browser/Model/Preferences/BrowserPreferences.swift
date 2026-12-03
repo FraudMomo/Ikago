@@ -20,6 +20,10 @@ struct BrowserPreferences: Codable, Equatable {
     var siteEngines: [String: String]? = nil
     /// Ready-made lists (`SiteEngineList.id`) → engine raw value. A list without an entry follows the default engine.
     var siteEngineLists: [String: String]? = nil
+    /// Sites whose "video may not play in Chromium" suggestion the person turned off (`EngineSuggestions`). Unset: none.
+    var siteSuggestionsOff: [String]? = nil
+    /// Suggest WebKit when a Chromium page has video or audio it can't play. Unset: on.
+    var suggestsWebKit: Bool? = nil
 
     var showPinnedGrid: Bool? = nil
     /// The empty Essentials' "Drag tabs here" box was closed: no box until a tab is pinned there or it's shown again.
@@ -34,6 +38,9 @@ struct BrowserPreferences: Codable, Equatable {
     var sidebarCompact: Bool? = nil
     /// Top Tabs: where tab groups show (`GroupPlacement`). Unset: the tab row.
     var groupPlacement: GroupPlacement? = nil
+    /// Top Tabs, groups in the tab row: pinned at its start or end, or placed among the tabs (`TabRowGroupOrder`). Unset: among
+    /// the tabs, where each was put.
+    var tabRowGroups: TabRowGroupOrder? = nil
     /// The Sidebar layout shows ungrouped tabs as tabs above the page instead of sidebar rows. Unset: off.
     var sidebarTopTabs: Bool? = nil
     /// Retired: the sidebar's shortcut rows (on, which rows, and the essentials grid above them). Read once from an older
@@ -66,6 +73,8 @@ struct BrowserPreferences: Codable, Equatable {
     /// Ikago Home's sections (Customize on the page). Unset: shown.
     var homeShowsFavorites: Bool? = nil
     var homeShowsFrequent: Bool? = nil
+    /// Frequently Visited above Favorites on Ikago Home (a section's header dragged, or its menu). Unset: Favorites first.
+    var homeFrequentFirst: Bool? = nil
     /// Ikago Home's background (`HomeBackground`): a picked colour (0xRRGGBB), the person's own image (saved beside the
     /// session), and blur. Unset: the page colour, no blur.
     var homeBackgroundColor: UInt32? = nil
@@ -73,6 +82,8 @@ struct BrowserPreferences: Codable, Equatable {
     var homeBackgroundBlur: Bool? = nil
     /// One of Ikago's own pictures for Ikago Home (`HomeBackground.Preset`), in place of a colour or image. Unset: none.
     var homeBackgroundPreset: String? = nil
+    /// Ikago Home's background is a new photo from Wikimedia Commons each day (`HomePhoto`), in place of the above. Unset: off.
+    var homePhoto: Bool? = nil
     /// A hidden sidebar slides in when the pointer reaches the window's edge. Unset: on.
     var sidebarEdgePeek: Bool? = nil
     /// How the icon sidebar responds to the pointer (`RailHoverEffect`). Unset: no effect.

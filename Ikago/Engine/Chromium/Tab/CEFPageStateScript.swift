@@ -24,6 +24,17 @@ enum CEFPageStateScript {
       };
       const changed = () => { if (!queued) { queued = true; queueMicrotask(report); } };
       window.__ikagoMediaChanged = changed;
+      // Media this engine can't play, once per kind in each document: an `encrypted` event means protected media (DRM),
+      // an `error` of "not supported" or "decode" means a stream it can't decode (H.264). Frames report too: an embedded
+      // player counts toward the page's site.
+      const problems = new Set();
+      window.__ikagoMediaProblem = (type, media) => {
+        const code = media.error?.code;
+        const kind = type === 'encrypted' ? 'protected' : (code === 3 || code === 4) && (media.currentSrc || media.srcObject) ? 'undecodable' : '';
+        if (!kind || problems.has(kind)) return;
+        problems.add(kind);
+        try { window.__ikagoStateChanged(JSON.stringify({mediaProblem: kind})); } catch (error) {}
+      };
       // The page asked for Picture in Picture (YouTube's button): Ikago takes it into its own panel.
       document.addEventListener('enterpictureinpicture', () => { pip += 1; changed(); }, true);
       const observeHead = () => {

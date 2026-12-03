@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Media that cannot play</title>
+<style>body { font: 15px -apple-system, sans-serif; margin: 40px; } video { background: #111; width: 360px; height: 200px; display: block; margin-top: 16px; }</style>
+<h1>Media that cannot play</h1>
+<p id="what">Waiting…</p>
+<video id="video" muted></video>
+<script>
+// ?kind=encrypted (default): the page's player asks for a license, like a protected stream.
+// ?kind=error: a video source the engine can't decode.
+const kind = new URLSearchParams(location.search).get('kind') || 'encrypted';
+const video = document.getElementById('video');
+document.getElementById('what').textContent = kind === 'error' ? 'A video the engine can’t decode.' : 'Protected media (an encrypted event).';
+setTimeout(() => {
+  if (kind === 'error') { video.src = 'data:video/mp4;base64,AAAAGGZ0eXBtcDQyAAAAAGlzb21tcDQy'; video.load(); }
+  else video.dispatchEvent(new Event('encrypted'));
+}, 500);
+</script>

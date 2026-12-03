@@ -107,6 +107,10 @@ final class TabController: NSObject, WebTabDelegate {
         self.page = page
         page.setMuted(tab.isMuted)
         page.delegate = self
+        // The page coming in reports its own sound and capture as they change, starting silent (a fresh page, or one
+        // parked for Back, which was paused as it left). What the page before it last said no longer applies: a page
+        // parked for an engine switch stops reporting the moment it goes, so its "playing" stayed on the tab.
+        webTab(page, didChangeMedia: false, camera: .none, microphone: .none)
         page.contentView.frame = hostView.bounds
         hostView.addSubview(page.contentView)
     }
@@ -245,6 +249,9 @@ final class TabController: NSObject, WebTabDelegate {
         page?.tearDown()
         page = nil
         tab.hasLivePage = false
+        // No page, no sound: a tab still drawn while it leaves (or kept for reopening) never shows a speaker or player.
+        tab.isPlayingAudio = false
+        tab.playback = MediaPlaybackState()
         tearDownParked()
         hostView.removeFromSuperview()
         host?.tabControllerDidClose(self)
@@ -270,6 +277,7 @@ final class TabController: NSObject, WebTabDelegate {
             AutofillSuggestionsPresenter.shared.dismiss()
         }
         state?.recordVisit(tabID: tab.id, url: url)
+        state?.engineSuggestionPageCommitted(tabID: tab.id, url: url)
         // Allow Once lasts while the tab stays on its site.
         state?.endVisitGrant(tabID: tab.id, unless: URL(string: url)?.host)
         ExtensionAccessPresenter.shared.pageCommitted(url, engine: tab.engine ?? BrowserRuntime.engine, in: self)

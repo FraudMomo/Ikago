@@ -36,6 +36,13 @@ extension EngineCookieSync {
         await moveSiteLogins(profiles: profiles)
     }
 
+    /// One tab opens a site in another engine without a rule (a suggestion's Open in WebKit): its sign-ins follow first.
+    static func siteOpensOnce(_ site: String, in engine: BrowserEngine, profile: String) async {
+        guard usesRealStores else { return }
+        pendingMoves = pendingMoves.filter { $0.site != site } + [Move(site: site, to: engine.rawValue)]
+        await moveSiteLogins(profiles: [profile])
+    }
+
     /// The person gave a Space another engine: queue its logins, and move them now if possible.
     static func spaceEngineChanged(profile: String, to engine: BrowserEngine, profiles: Set<String>) async {
         guard usesRealStores else { return }

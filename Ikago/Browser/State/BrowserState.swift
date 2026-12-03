@@ -32,9 +32,6 @@ final class BrowserState {
     var sidebarWidth: Double = BrowserState.defaultSidebarWidth { didSet { scheduleSave() } }
     /// Liquid Glass on floating surfaces; off draws flat panels.
     var useGlass = true { didSet { scheduleSave() } }
-    /// Gap between the window edge and the sidebar/page, in points (0 = edge to edge).
-    /// The margin around the window's panels, fixed: a hairline frame.
-    var frameInset: Double { 1 }
     /// Space between the sidebar and the page (the resize handle lives in it).
     /// The gap between the sidebar and the page, fixed: none (the resize handle straddles the seam).
     var sidebarGap: Double { 0 }
@@ -105,6 +102,8 @@ final class BrowserState {
     @ObservationIgnored private(set) var isPrivate = false
     /// This window is a web app's (`WebApps`): one page, no sidebar or tabs, and never part of the saved session.
     var webApp: WebApp?
+    /// "Video here may not play in Chromium": the suggestion to open the site in WebKit (`EngineSuggestions`).
+    var engineSuggestions = EngineSuggestions()
     let privateProfileID = "Private-" + UUID().uuidString
 
     init(store: SessionStore = .standard) {

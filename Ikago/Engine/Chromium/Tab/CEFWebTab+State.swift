@@ -89,6 +89,14 @@ extension CEFWebTab {
             if context == pageStateRoot { delegate?.webTab(self, notification: notification) }
             return
         }
+        if let raw = state["mediaProblem"] as? String {
+            // A frame counts toward the page's site: one report for the document, whichever frame sent it.
+            if let kind = UnplayableMedia(rawValue: raw), unplayableMediaGeneration != documentGeneration {
+                unplayableMediaGeneration = documentGeneration
+                delegate?.webTab(self, foundUnplayableMedia: kind)
+            }
+            return
+        }
         guard let media = state["media"] as? [String: Any] else { return }
         pageFrameReports[context] = media
         // A page started Chromium's own Picture in Picture, whose window Ikago never shows: float it in Ikago's panel.

@@ -55,6 +55,21 @@ extension TabController {
         Self.isWebsite(url.absoluteString) && targetEngine(for: url.absoluteString) != page.engine
     }
 
+    /// A Chromium page found media it can't play: suggest WebKit for the site. Popups keep their engine (`window.opener`).
+    func webTab(_ page: WebTab, foundUnplayableMedia kind: UnplayableMedia) {
+        guard page === self.page, page.engine == .chromium, !isPopup, let state, state.webApp == nil else { return }
+        state.reportUnplayableMedia(tabID: tab.id, url: tab.url, kind: kind)
+    }
+
+    /// The suggestion's Open in WebKit: this tab only, with the site's sign-ins following first.
+    func openInWebKit() {
+        let url = tab.url, site = BrowserState.siteForRule(url), profile = profileID, signedIn = !isPrivate
+        Task { @MainActor [weak self] in
+            if signedIn, let site { await EngineCookieSync.siteOpensOnce(site, in: .webkit, profile: profile) }
+            self?.switchEngine(to: .webkit, url: url)
+        }
+    }
+
     static func isWebsite(_ url: String) -> Bool {
         ["http", "https"].contains(URL(string: url)?.scheme?.lowercased() ?? "")
     }

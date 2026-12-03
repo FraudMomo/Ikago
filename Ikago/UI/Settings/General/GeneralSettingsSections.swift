@@ -22,12 +22,14 @@ struct LayoutCard: View {
     let choice: LayoutChoice
     let selected: Bool
     let colors: Palette
+    /// Top Tabs' address style, which its drawing shows.
+    var tabsStyle: TabsAddressStyle = .wide
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             VStack(spacing: 9) {
-                LayoutPreview(choice: choice, colors: colors)
+                LayoutPreview(choice: choice, tabsStyle: tabsStyle, colors: colors)
                     .frame(height: 92)
                     .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
@@ -49,6 +51,7 @@ struct LayoutCard: View {
 
 private struct LayoutPreview: View {
     let choice: LayoutChoice
+    let tabsStyle: TabsAddressStyle
     let colors: Palette
 
     var body: some View {
@@ -69,28 +72,20 @@ private struct LayoutPreview: View {
                 }
                 .padding(7)
             case .sidebarTabs:
+                // The tab row on the window's surface, the rail and the page's card under it.
                 VStack(alignment: .leading, spacing: 0) {
-                    HStack(alignment: .bottom, spacing: 4) {
-                        lights.frame(height: 9)
-                        UnevenRoundedRectangle(topLeadingRadius: 3, topTrailingRadius: 3).fill(colors.pageBackground)
-                            .frame(width: 26, height: 9)
-                        ForEach(0..<2, id: \.self) { _ in
-                            RoundedRectangle(cornerRadius: 1.5).fill(line).frame(width: 16, height: 3).padding(.bottom, 3)
-                        }
-                    }
+                    FigureTabRow(colors: colors, height: 12)
                     HStack(alignment: .top, spacing: 5) {
                         VStack(spacing: 4) {
                             ForEach(0..<3, id: \.self) { _ in RoundedRectangle(cornerRadius: 2).fill(line).frame(width: 7, height: 7) }
                         }
                         .padding(.top, 4)
-                        UnevenRoundedRectangle(bottomLeadingRadius: 5, bottomTrailingRadius: 5, topTrailingRadius: 5)
-                            .fill(colors.pageBackground)
-                            .overlay(alignment: .top) {
-                                Capsule().fill(line).frame(width: 46, height: 5).padding(.top, 4)
-                            }
+                        FigureCard(style: tabsStyle, colors: colors, barHeight: 13, controls: false, flush: true) {
+                            Capsule().fill(line).frame(width: 46, height: 5).padding(8)
+                        }
                     }
                 }
-                .padding(7)
+                .padding([.leading, .top], 7)
             }
         }
     }
@@ -189,6 +184,13 @@ struct NewTabSection: View {
             PageRow(title: "Focus address bar on new tabs") {
                 Toggle("Focus address bar on new tabs", isOn: Binding(get: { state.focusAddressBarOnNewTab },
                                                                      set: { state.focusAddressBarOnNewTab = $0 }))
+                    .labelsHidden().toggleStyle(.switch)
+            }
+            PageDivider()
+            PageRow(title: "Photo of the day on Ikago Home",
+                    subtitle: "Photos come from Wikimedia Commons, fetched about once a day.") {
+                Toggle("Photo of the day on Ikago Home", isOn: Binding(get: { state.browserPreferences.homePhoto == true },
+                                                                      set: { HomePhoto.shared.setEnabled($0, in: state) }))
                     .labelsHidden().toggleStyle(.switch)
             }
             if state.newTabMode == .homepage {

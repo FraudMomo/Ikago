@@ -24,20 +24,20 @@ enum SiteEngines {
     }
 
     static func rule(forHost host: String, preferences: BrowserPreferences) -> BrowserEngine? {
-        var best: (length: Int, own: Bool, engine: BrowserEngine)?
-        func consider(_ site: String, _ engine: BrowserEngine, own: Bool) {
-            guard host == site || host.hasSuffix("." + site) else { return }
-            if let best, best.length > site.count || (best.length == site.count && best.own) { return }
-            best = (site.count, own, engine)
+        // From the host itself up through its parent domains: the first, most specific site with a rule wins, the
+        // person's own before a list's (music.apple.com over apple.com; a site of theirs over its list).
+        let own = preferences.siteEngines ?? [:], lists = preferences.siteEngineLists ?? [:]
+        var site = Substring(host)
+        while !site.isEmpty {
+            let key = String(site)
+            if let engine = own[key].flatMap(BrowserEngine.init(rawValue:)) { return engine }
+            for id in (SiteEngineList.index[key] ?? []).reversed() {
+                if let engine = lists[id].flatMap(BrowserEngine.init(rawValue:)) { return engine }
+            }
+            guard let dot = site.firstIndex(of: ".") else { break }
+            site = site[site.index(after: dot)...]
         }
-        for list in SiteEngineList.all {
-            guard let engine = preferences.siteEngineLists?[list.id].flatMap(BrowserEngine.init(rawValue:)) else { continue }
-            for site in list.sites { consider(site, engine, own: false) }
-        }
-        for (site, raw) in preferences.siteEngines ?? [:] {
-            if let engine = BrowserEngine(rawValue: raw) { consider(site, engine, own: true) }
-        }
-        return best?.engine
+        return nil
     }
 
     /// "https://www.Example.com/path" or "example.com" → "example.com"; nil when it isn't a host name.
@@ -81,16 +81,19 @@ struct SiteEngineList: Identifiable, Sendable {
     let reason: String
     let sites: [String]
 
+    /// The big names only: a list is a quick choice for what most people use, not a directory. The person's own sites
+    /// (Settings ▸ Engine by Site ▸ Your Sites, or a site's card) cover the rest.
     static let all: [SiteEngineList] = [
         SiteEngineList(id: "social", title: "Social", symbol: "bubble.left.and.bubble.right", suggested: .webkit,
                        reason: "Their videos use H.264, which Chromium here can’t play.",
                        sites: ["x.com", "twitter.com", "instagram.com", "facebook.com", "threads.com", "threads.net", "tiktok.com",
                                "linkedin.com", "reddit.com", "bsky.app", "pinterest.com", "tumblr.com", "snapchat.com", "mastodon.social"]),
         SiteEngineList(id: "video", title: "Movies & TV", symbol: "film", suggested: .webkit,
-                       reason: "Protected video (FairPlay) plays only in WebKit.",
-                       sites: ["netflix.com", "primevideo.com", "disneyplus.com", "max.com", "hbomax.com", "hulu.com", "tv.apple.com",
-                               "paramountplus.com", "peacocktv.com", "crunchyroll.com", "twitch.tv", "vimeo.com", "dailymotion.com",
-                               "plex.tv", "mubi.com", "dazn.com", "skyshowtime.com", "viaplay.com"]),
+                       reason: "Protected video (DRM) and H.264 streams play only in WebKit.",
+                       sites: ["youtube.com", "youtu.be", "netflix.com", "primevideo.com", "disneyplus.com", "max.com", "hbomax.com",
+                               "hulu.com", "tv.apple.com", "paramountplus.com", "peacocktv.com", "crunchyroll.com", "twitch.tv",
+                               "vimeo.com", "dailymotion.com", "plex.tv", "mubi.com", "dazn.com", "skyshowtime.com", "viaplay.com",
+                               "viaplay.se", "svtplay.se", "tv4play.se", "tv.nrk.no", "bbc.co.uk"]),
         SiteEngineList(id: "music", title: "Music", symbol: "music.note", suggested: .webkit,
                        reason: "Streaming services protect their audio, which needs WebKit.",
                        sites: ["spotify.com", "music.apple.com", "tidal.com", "deezer.com", "soundcloud.com", "music.amazon.com",
@@ -101,9 +104,21 @@ struct SiteEngineList: Identifiable, Sendable {
                                "webex.com", "around.co", "slack.com"]),
         SiteEngineList(id: "google", title: "Google", symbol: "globe", suggested: .chromium,
                        reason: "Google builds its apps for Chrome first.",
-                       sites: ["google.com", "youtube.com", "gmail.com", "googleusercontent.com", "gstatic.com"]),
+                       sites: ["google.com", "gmail.com", "googleusercontent.com", "gstatic.com"]),
         SiteEngineList(id: "shopping", title: "Shopping & Banking", symbol: "creditcard", suggested: .webkit,
                        reason: "Apple Passwords fill here.",
                        sites: ["amazon.com", "ebay.com", "etsy.com", "paypal.com", "apple.com", "shopify.com", "stripe.com", "klarna.com"]),
     ]
+
+    /// Each listed site and the lists it is in, for the rule lookup: a host is matched label by label, never by scanning.
+    static let index: [String: [String]] = all.reduce(into: [:]) { index, list in
+        for site in list.sites { index[site, default: []].append(list.id) }
+    }
+
+    /// The lists' sites that contain `text` (a site or part of one), each with its list: for the search in Settings.
+    static func sites(matching text: String) -> [(site: String, list: SiteEngineList)] {
+        let query = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !query.isEmpty else { return [] }
+        return all.flatMap { list in list.sites.filter { $0.contains(query) }.map { ($0, list) } }
+    }
 }

@@ -23,6 +23,21 @@
 - **Media.** Chromium here can't decode H.264, AAC or DRM video. On X, `MediaTranslationShim` (X's page world) reroutes
   Media Source appends to `IKCEFMediaBridge`, and `MediaTranslator` turns them into AV1 and FLAC (VideoToolbox,
   SVT-AV1, AudioToolbox). `NativeVideoOverlay` plays with AVFoundation when that fails. DRM sites belong on WebKit.
+- **Site lists** (`SiteEngineList.all`): ids are saved in preferences, so never rename or reuse one; a new list is just
+  unset. A host is registrable and appears in one list only (`siteenginelistchecks`). Settings ▸ Engine by Site shows
+  each list open to its sites; favicons come from the cache only, because listing sites must never contact them,
+  asked once per site after the glyph appears (`SiteGlyph`). Lists hold the big names only; the person's own sites
+  cover the rest. A rule is found label by label up the host (`SiteEngineList.index`), never by scanning every list:
+  page loads and the Settings chips both ask it.
+- **"Play it in WebKit?"** (`EngineSuggestions`, `EngineSuggestionCard`). `MediaPlaybackScript` calls
+  `__ikagoMediaProblem` on `encrypted` (protected media) and on an `error` of code 3 or 4 with a source; the page state
+  script (Chromium only) reports `{mediaProblem}` once per kind per frame, `CEFWebTab` once per document, and
+  `TabController` turns it into a per-window suggestion for the top site (frames count toward it). It never switches
+  anything: Open Once moves one tab (`EngineCookieSync.siteOpensOnce` first), Always is a site rule, the card's ×
+  (always shown) is saved in `siteSuggestionsOff` (private windows remember nothing; `hide` is for the window). It skips X, popups,
+  web apps, and any site with a rule (a site set to Chromium is respected). Limits: a direct 404 media file also errors with
+  code 4; a stalled H.264 stream that never errors is not detected. `enginesuggestionchecks` runs the real flow against
+  `scripts/fixtures/media-problem.html` (Chromium launch).
 - **Page state on Chromium** (media, theme, passwords) reports through per-document isolated worlds and
   `Runtime.addBinding`, never polling.
 - **Picture in Picture.** On WebKit it's macOS's own, turned on by SPI. On Chromium, `ChromiumPictureInPicture` moves

@@ -51,12 +51,15 @@ protocol WebTabDelegate: AnyObject {
     func webTab(_ page: WebTab, didHoverLink url: String?)
     /// A page's Notification message (`NotificationShim`), as JSON.
     func webTab(_ page: WebTab, notification json: String)
+    /// A Chromium page has media it can't play (protected, or a format it can't decode), once per document.
+    func webTab(_ page: WebTab, foundUnplayableMedia kind: UnplayableMedia)
 }
 
 
 extension WebTabDelegate {
     func webTab(_ page: WebTab, perform action: PageContextAction) {}
     func webTab(_ page: WebTab, notification json: String) {}
+    func webTab(_ page: WebTab, foundUnplayableMedia kind: UnplayableMedia) {}
 }
 
 /// What a find in page found: whether anything matched and, when the engine says, how many and which one is selected
