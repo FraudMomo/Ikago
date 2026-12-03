@@ -89,6 +89,7 @@ extension TestDriver {
             } catch { print("IKTEST groupdemo FAIL \(error)") }
         case "importchecks": await BrowserImportChecks.run(c)
         case "mediaparserchecks": MediaParserChecks.run(iterations: Int(arg) ?? 4000)
+        case "homephotochecks": await HomePhotoChecks.run(base: arg)
         case "parserfuzzchecks": ParserFuzzChecks.run(iterations: Int(arg) ?? 3000)
         case "newtabfocuschecks": await NewTabFocusChecks.run(c, base: arg)
         case "bookmarkdemo": BookmarkBarChecks.seed(c)
@@ -128,10 +129,19 @@ extension TestDriver {
         case "sidebarrapid": await SidebarMotionProbe.rapid(c)
         case "sidebarshots": await SidebarMotionProbe.shots(c, arg: arg)  // <folder>[,<ms>…]: window images mid-motion
         case "chromiumremovalchecks": await ChromiumRemovalChecks.run()
+        case "siteenginespreview":  // <open list ids, comma separated>|<search text>: how the next settingsshot of Engine by Site looks
+            let parts = arg.components(separatedBy: "|")
+            SiteEnginesSection.previewOpen = Set(parts[0].split(separator: ",").map(String.init))
+            SiteEnginesSection.previewQuery = parts.count > 1 ? parts[1] : ""
+        case "siteenginelistchecks": await SiteEngineListChecks.run()
+        case "enginesuggestionchecks": await SiteEngineListChecks.suggestions(c, base: arg)
         case "findchecks": await FindChecks.run(c, base: arg)
         case "tabscrollprobe": await TabRowScrollChecks.scrollProbe(c)
         case "panebarchecks": await PaneBarChecks.run(c)
         case "railhoverchecks": await RailHoverChecks.run(c)
+        case "railseed": RailHoverShots.seed(Int(arg) ?? 8, c)  // <tabs>: tabs with cached sharp icons
+        case "tooltipprobe": await RailHoverShots.tooltip(arg, c)  // <layout name>: the help tip a pointer resting on it opens
+        case "railhoverat": await RailHoverShots.point(arg, c)  // <points from the rail's top>|off[,<png>]: window + effects, one picture
         case "tabrowscrollchecks": await TabRowScrollChecks.run(c)
         case "findtrailprobe": await FindChecks.trailProbe(c, base: arg)
         case "importexportchecks": await ImportExportChecks.run()

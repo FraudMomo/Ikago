@@ -38,6 +38,37 @@ enum TestDriver {
         let state = c.state
         print("IKTEST action \(action)")
         switch parts[0] {
+        case "mainlatency":  // <seconds>: how long the main thread takes to answer, every 20 ms, worst per half second
+            let seconds = Double(arg) ?? 8
+            let worst = await withCheckedContinuation { (done: CheckedContinuation<[Double], Never>) in
+                Thread.detachNewThread {
+                    let start = Date()
+                    var buckets = [Double](repeating: 0, count: Int(seconds * 2) + 1)
+                    while Date().timeIntervalSince(start) < seconds {
+                        let sent = Date(), answered = DispatchSemaphore(value: 0)
+                        DispatchQueue.main.async { answered.signal() }
+                        answered.wait()
+                        let bucket = min(buckets.count - 1, Int(sent.timeIntervalSince(start) * 2))
+                        buckets[bucket] = max(buckets[bucket], Date().timeIntervalSince(sent) * 1000)
+                        Thread.sleep(forTimeInterval: 0.02)
+                    }
+                    done.resume(returning: buckets)
+                }
+            }
+            print("IKTEST mainlatency ms " + worst.map { String(Int($0)) }.joined(separator: " "))
+        case "eventlog":  // <seconds>: the pointer events the app receives (moves, enters, exits), and its activation
+            print("IKTEST eventlog active=\(NSApp.isActive) key=\(c.window?.isKeyWindow == true) main=\(c.window?.isMainWindow == true)")
+            var moves = 0, last = Date.distantPast
+            let monitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .mouseEntered, .mouseExited, .cursorUpdate]) { event in
+                MainActor.assumeIsolated {
+                    if event.type == .mouseMoved { moves += 1; if Date().timeIntervalSince(last) < 0.5 { return } ; last = Date() }
+                    print("IKTEST eventlog \(event.type.rawValue) window=\(event.window.map { "\(type(of: $0))" } ?? "nil") moves=\(moves) active=\(NSApp.isActive) key=\(c.window?.isKeyWindow == true)")
+                }
+                return event
+            }
+            try? await Task.sleep(for: .seconds(Double(arg) ?? 10))
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            print("IKTEST eventlog end moves=\(moves) active=\(NSApp.isActive) key=\(c.window?.isKeyWindow == true) windows=\(NSApp.orderedWindows.map { "\(type(of: $0))@\($0.level.rawValue)/\($0.ignoresMouseEvents)" })")
         case "wait": try? await Task.sleep(for: .seconds(Double(arg) ?? 1))
         case "savecard": DemoSetup.saveCard(arg, c)  // strong | nousername | update | regular | off
         case "autofillcard": DemoSetup.autofillCard(arg, c)  // address | card | off
@@ -307,6 +338,10 @@ enum TestDriver {
         case "peek": c.chrome.peek()
         case "movetowindow": if let id = state.activeTabID { c.moveToNewWindow(id) }  // Move Tab to New Window
         case "closewindow": BrowserWindows.others.last?.window?.close()  // the most recent window after the first
+        case "keywindow":  // which window is key and main, and every window on screen (focus after launch)
+            func name(_ w: NSWindow?) -> String { w.map { "\(type(of: $0))#\($0.windowNumber)" } ?? "nil" }
+            print("IKTEST keywindow key=\(name(NSApp.keyWindow)) main=\(name(NSApp.mainWindow)) active=\(NSApp.isActive) " +
+                  "visible=\(NSApp.windows.filter(\.isVisible).map { "\(name($0)) canKey=\($0.canBecomeKey) level=\($0.level.rawValue)" })")
         case "windows":  // every regular window: its tabs and frame
             for (i, w) in BrowserWindows.all.enumerated() {
                 print("IKTEST window \(i) tabs=\(w.state.tabs.map(\.url)) active=\(w.state.activeTab?.url ?? "-") frame=\(w.window.map { NSStringFromRect($0.frame) } ?? "-")")
@@ -382,25 +417,31 @@ enum TestDriver {
             let grant = arg == "allow" ? .always : PermissionGrant(rawValue: arg)
             c.finishPermission(grant.map { .allow($0) } ?? (arg == "block" ? .block : .dismiss))
         case "snapshot": snapshot(c.window, to: arg)
-        case "updatecard":  // security | features | download | downloading | installing | uptodate | off, then ",ready" for one downloaded
+        case "updatecard":  // security | features | both | download | downloading | installing | uptodate | off, then ",ready" for one downloaded,
+                            // ",host" to show it as in the window that was frontmost last, ",nohost" as in any other
             let kind = arg.split(separator: ",").first.map(String.init) ?? ""
-            let notes = kind == "security" ? ["**Chromium 157.0.8123.45:** the latest security and stability fixes from the Chromium project."]
+            let chromiumNote = "**Chromium 157.0.8123.45:** the latest security and stability fixes from the Chromium project."
+            let security = kind == "security" || kind == "both"
+            let notes = kind == "security" ? [chromiumNote]
                 : kind == "download" ? ["**Download needed:** copies before 0.5.1 can't install this update by themselves. [Download Ikago 0.5.1 from GitHub](https://github.com/FraudMomo/Ikago/releases/latest), open the DMG and drag Ikago to Applications to replace your copy."]
                 : ["**Top Tabs:** the toolbar has its own controls, and the bar's height is yours to choose.",
-                   "**Downloads:** Download Image and Download Linked File work in every page's menu."]
-            let summary = UpdateSummary(version: kind == "security" ? "0.4.2" : "0.5.0", security: kind == "security",
-                                        chromium: kind == "security" ? "157.0.8123.45" : nil, notes: notes,
+                   "**Downloads:** Download Image and Download Linked File work in every page's menu."] + (kind == "both" ? [chromiumNote] : [])
+            let summary = UpdateSummary(version: security ? "0.4.2" : "0.5.0", security: security,
+                                        chromium: security ? "157.0.8123.45" : nil, notes: notes,
                                         downloadPage: kind == "download" ? URL(string: "https://github.com/FraudMomo/Ikago/releases/latest") : nil)
-            UpdatePrompt.presentsInBackground = true  // shots are taken with the window behind others
+            // Shots are taken with the window behind others; host / nohost show what an inactive Ikago does.
+            let host = arg.hasSuffix(",host"), live = host || arg.hasSuffix(",nohost")
+            UpdatePrompt.presentsInBackground = !live
+            AppUpdates.shared.prompt.host = host ? ObjectIdentifier(c.chrome) : nil
             AppUpdates.shared.prompt.phase = switch kind {
             case "off": nil
             case "downloading": .downloading(summary, fraction: 0.42)
             case "installing": .installing(summary)
             case "uptodate": .upToDate
-            default: .found(summary, downloaded: arg.hasSuffix(",ready"))
+            default: .found(summary, downloaded: arg.contains(",ready"))
             }
-            NSApp.activate(); c.window?.makeKeyAndOrderFront(nil)
-        case "updatedetails": c.chrome.showsUpdateDetails = arg != "off"  // the update card, opened in place
+            if !live { NSApp.activate(); c.window?.makeKeyAndOrderFront(nil) }
+        case "updatenotes": c.chrome.showsUpdateNotes = arg != "off"  // the release notes of the update on offer
         case "agentlist": c.chrome.showsAgentList = arg != "off"  // the agent card, opened in place
         case "agentdismiss": c.chrome.dismissedAgents = AgentOverview(state: state, activity: .shared).signature  // closes the agent card
         case "whatsnew":  // pill | sheet | off: Ikago just updated, with sample notes
@@ -421,6 +462,17 @@ enum TestDriver {
         case "closeagents": if let id = state.agentsFolder?.id { c.hideGroup(id) }
         case "windowshot":  // <png>: the window as it appears on screen, glass and pages included
             if let window = c.window, let content = window.contentView { _ = PeekShot.measure(content, window: window, save: arg) }
+        case "windowfill":  // <png>: the window with a saturated color over all of it, so the window's own corner shape shows
+            if let window = c.window, let content = window.contentView {
+                let fill = NSView(frame: content.bounds)
+                fill.wantsLayer = true
+                fill.layer?.backgroundColor = NSColor.systemPink.cgColor
+                content.addSubview(fill)
+                try? await Task.sleep(for: .seconds(0.6))
+                _ = PeekShot.measure(content, window: window, save: arg)  // a name ending "@2x.png" is saved at the display's scale
+                print("IKTEST windowfill scale=\(window.backingScaleFactor) screen=\(window.screen?.backingScaleFactor ?? 0)")
+                fill.removeFromSuperview()
+            }
         case "corners": corners(c, to: arg)
         case "fullscreen":  // toggles window full screen, then reports every window of the app (arg "notch": on a notched screen)
             if arg == "notch", let screen = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }), let w = c.window {
@@ -439,7 +491,7 @@ enum TestDriver {
                 print("IKTEST pageshot \(arg) \(Int(image.size.width))x\(Int(image.size.height))")
             }
         case "settings": c.showSettings()
-        case "cleardata": c.showClearData()
+        case "cleardata": if arg == "off" { c.chrome.showClearData = false } else { c.showClearData() }
         case "back": c.goBack()
         case "scrollprobe":  // <seconds>: scrolls the page smoothly while sampling CPU (app + its WebKit processes)
             let seconds = Double(arg) ?? 8
@@ -819,6 +871,11 @@ enum TestDriver {
                 state.browserPreferences.homeBackgroundPreset = nil; HomeBackground.remove()
             }
             print("IKTEST homebg \(arg) image=\(HomeBackground.image != nil)")
+        case "homephoto":  // on | off: Ikago Home's photo of the day; on waits (up to a minute) until the picture is decoded
+            HomePhoto.shared.setEnabled(arg != "off", in: state)
+            for _ in 0..<600 where arg != "off" && HomePhoto.shared.image == nil { try? await Task.sleep(for: .milliseconds(100)) }
+            let image = HomePhoto.shared.image
+            print("IKTEST homephoto \(arg) image=\(image.map { "\(Int($0.size.width))x\(Int($0.size.height))" } ?? "none") credit=\(HomePhoto.shared.credit?.artist ?? "-")")
         case "railclick":  // <layout name>: a real click at the middle of a recorded rail control; prints what it hit
             if let frame = LayoutChecks.frames[arg], let window = c.window, let content = window.contentView {
                 let point = content.convert(NSPoint(x: frame.midX, y: content.isFlipped ? frame.midY : content.bounds.height - frame.midY), to: nil)
@@ -936,10 +993,19 @@ enum TestDriver {
             _ = group("Work", .blue, ["mail", "docs", "plan"])
             let reading = group("Reading", .orange, ["news", "blog"])
             state.toggleFolder(reading.id)
-            let old = group("Old", .green, ["archive"])
+            let old = group("Old", .green, ["archive", "notes"])
             for page in ["one", "two", "three"] { _ = state.newTab(url: "https://example.com/?\(page)", select: false) }
             c.hideGroup(old.id)
             if let first = state.tabs(in: state.folders.first { $0.name == "Work" }!).dropFirst().first { state.select(first.id) }
+        case "togglegroup":  // <name>: collapse or expand that group, as a click on its chip or header
+            if let folder = state.folders.first(where: { $0.name == arg }) { state.toggleFolder(folder.id) }
+        case "showgroup":  // <name>: Tab ▸ Show Hidden Group for that group
+            guard let folder = state.folders.first(where: { $0.name == arg }) else { break }
+            state.reopenFolder(folder.id)
+            var seen = Set<String>()
+            let row = TopRowEntry.row(state: state, seen: &seen).map(\.id)
+            let shown = state.tabs(inSubtree: folder).filter { row.contains($0.id) }.count
+            print("IKTEST showgroup open=\(state.folders.first { $0.id == folder.id }?.isOpen == true) shown=\(shown)")
         case "chipprobe":  // <seconds>: prints the Work chip's screen point (for a posted click), then whether it collapsed
             guard let work = state.folders.first(where: { $0.name == "Work" }), let w = c.window, let content = w.contentView,
                   let f = LayoutChecks.frames["top-chip-\(work.id)"] else { print("IKTEST chip none"); break }
@@ -969,7 +1035,31 @@ enum TestDriver {
                 let hit = view.hitTest(NSPoint(x: parts[0], y: view.bounds.height - parts[1]))
                 print("IKTEST hitat \(arg) \(hit.map { String(describing: type(of: $0)) } ?? "nil")")
             }
+        case "hitmap":  // x0,y0,x1,y1,step in window points from the top-left: a map of what takes a press (D drags the window)
+            let v = arg.split(separator: ",").compactMap { Double($0) }
+            if v.count == 5, v[4] > 0, let view = c.window?.contentView {
+                var y = v[1]
+                while y <= v[3] {
+                    var line = ""
+                    var x = v[0]
+                    while x <= v[2] {
+                        let hit = view.hitTest(NSPoint(x: x, y: view.bounds.height - y))
+                        let name = hit.map { String(describing: type(of: $0)) } ?? ""
+                        // t: the sidebar list's empty space (a press there moves the window), T: one of its rows.
+                        if let table = hit as? SidebarOutlineTable {
+                            line += table.row(at: table.convert(NSPoint(x: x, y: view.bounds.height - y), from: view)) < 0 ? "t" : "T"
+                            x += v[4]
+                            continue
+                        }
+                        line += name == "DragView" ? "D" : name.hasPrefix("NSHostingView") ? "H" : name.isEmpty ? "-" : "?"
+                        x += v[4]
+                    }
+                    print("IKTEST hitmap y=\(Int(y)) \(line)")
+                    y += v[4]
+                }
+            }
         case "tabsaddress": state.browserPreferences.tabsAddressStyle = TabsAddressStyle(rawValue: arg)  // wide | title
+        case "pagebarstyle": state.browserPreferences.pageBarStyle = TabsAddressStyle(rawValue: arg)  // wide | title: the bar above the page
         case "edgepeek": state.browserPreferences.sidebarEdgePeek = arg == "off" ? false : nil
         case "pingrid": state.browserPreferences.showPinnedGrid = arg != "off"
         case "essentialshint": state.browserPreferences.hidesEmptyEssentialsHint = arg == "off" ? true : nil  // on | off
@@ -1016,6 +1106,7 @@ enum TestDriver {
             await state.importer.importFile(URL(fileURLWithPath: arg), into: state)
             for item in state.importer.report?.items ?? [] { print("IKTEST importreport \(item.kind): \(item.summary)") }
             print("IKTEST importresult \(state.importer.result ?? "-")")
+        case "tabrowgroups": state.browserPreferences.tabRowGroups = TabRowGroupOrder(rawValue: arg).flatMap { $0 == .anywhere ? nil : $0 }  // anywhere | start | end
         case "groupplacement": state.browserPreferences.groupPlacement = GroupPlacement(rawValue: arg)  // both | topBar | sidebar
         case "folder": state.createFolder(named: arg, with: state.activeTabID)
         case "nestfolder":  // <child index>:<parent index> among the Space's groups
@@ -1073,6 +1164,35 @@ enum TestDriver {
                 print("IKTEST frame \(Int(w.frame.minX)) \(Int(screen.frame.maxY - w.frame.maxY)) \(Int(w.frame.width)) \(Int(w.frame.height))")
             }
         case "bookmark": c.bookmarkPage(nil)
+        case "seedbookmarks":  // two folders and seven bookmarks on the Bookmarks Bar, for dragging
+            for name in ["Work", "Reading"] { state.createBookmarkFolder(named: name) }
+            for site in ["apple.com", "github.com", "wikipedia.org", "example.com", "swift.org", "webkit.org"] {
+                state.bookmarks.append(Bookmark(url: "https://\(site)/", title: site))
+            }
+            // A name too long for a tile's two lines.
+            state.bookmarks.append(Bookmark(url: "https://duckduckgo.com/", title: "DuckDuckGo - Protection. Privacy. Peace of mind."))
+            // seedbookmarks:<n> adds n more, for a list longer than the window.
+            for index in 0..<min(Int(arg) ?? 0, 500) { state.bookmarks.append(Bookmark(url: "https://site\(index).example/", title: "Site \(index)")) }
+        case "bookmarkorder":  // the Bookmarks Bar's folders and bookmarks, in order
+            print("IKTEST bookmarkorder folders=\(state.bookmarkChildren(of: nil).map(\.name)) marks=\(state.bookmarks(in: nil).map(\.title))")
+        case "bookmarkdrag":  // <title>,<dx>,<dy>: picks up a bookmark or folder on the page shown and holds it that far away
+            let parts = arg.split(separator: ",").map(String.init)
+            if let reorder = BookmarkReorder.latest, parts.count == 3, let dx = Double(parts[1]), let dy = Double(parts[2]) {
+                let item = state.bookmarkFolders.first { $0.name == parts[0] }.map { BookmarkItem.folder($0.id) }
+                    ?? state.bookmarks.first { $0.title == parts[0] }.map { BookmarkItem.bookmark($0.id) }
+                if let item, let frame = reorder.frame(of: item) {
+                    let start = CGPoint(x: frame.midX, y: frame.midY)
+                    reorder.begin(item, at: start)
+                    // In small steps, as a pointer moves.
+                    for step in 1...10 {
+                        reorder.move(to: CGPoint(x: start.x + dx * Double(step) / 10, y: start.y + dy * Double(step) / 10))
+                        try? await Task.sleep(for: .milliseconds(16))
+                    }
+                    print("IKTEST bookmarkdrag \(parts[0]) target=\(reorder.target) dragging=\(reorder.dragging != nil)")
+                } else { print("IKTEST bookmarkdrag \(parts[0]) not found") }
+            }
+        case "bookmarkdrop":  // lets go of the drag `bookmarkdrag` holds
+            BookmarkReorder.latest?.end()
         case "pagescroll":
             if let scroll = c.activeController?.hostView.firstSubview(of: NSScrollView.self), let document = scroll.documentView {
                 let fraction = min(1, max(0, Double(arg) ?? 0))
