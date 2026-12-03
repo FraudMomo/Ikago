@@ -3,7 +3,8 @@ import AppKit
 
 /// The Agents group: found by role, an older "Agent" group in purple adopted, made on first use, saved with its role and
 /// read back from sessions that have none, reopened when an agent opens a tab while the person has it closed, closing it
-/// takes its tabs back from the agents, its tabs close for real, and the pill's words follow what the agents do.
+/// takes its tabs back from the agents while hiding it doesn't, its tabs close for real, and the pill's words follow
+/// what the agents do (`AgentLifecycleChecks` has the rest of a run).
 /// Run with the fixture server's address, as `agentchecks` does.
 @MainActor
 enum AgentGroupChecks {
@@ -86,11 +87,47 @@ enum AgentGroupChecks {
         state.showAgentsFolder()
         check(state.folders.first { $0.id == fresh }.map { $0.isClosed != true && $0.isOpen } == true, "Show agent tabs reopens the closed group, expanded")
 
+        // The Top Tabs chip's slot grows with what it draws: when shut, the tabs' icons and count.
+        if let group = state.folders.first(where: { $0.id == fresh }) {
+            let members = state.tabs(inSubtree: group)
+            var shut = group
+            shut.isOpen = false
+            var open = group
+            open.isOpen = true
+            check(shut.chipWidth(members: members) > open.chipWidth(members: members),
+                  "the Agents chip's slot is wider when shut, for its tabs' icons and count")
+        }
+
+        // Hide Agents Group is not Close: the agents keep driving, and nothing sleeps.
+        let kept = await AgentActivity.$current.withValue(claude) { try? await AgentBrowser.open(base + "/?agentgroup-3") }
+        state.hideAgentsFolder()
+        let hidden = state.folders.first { $0.id == fresh }
+        check(hidden?.isClosed == true && hidden?.runsHidden == true, "Hide Agents Group hides the group")
+        check(kept.map(activity.drives) == true && kept.flatMap { state.tab($0) }?.isHibernating == false,
+              "hiding the group keeps the agent driving and the page awake")
+        check(AgentPill.isShown(state: state, chrome: browser.chrome), "the status card stays while the group is hidden")
+        let more = await AgentActivity.$current.withValue(claude) { try? await AgentBrowser.open(base + "/?agentgroup-4") }
+        check(state.folders.first { $0.id == fresh }?.isClosed == true, "an agent opening a tab doesn't reopen a hidden Agents group")
+        check(more.flatMap { state.tab($0) }?.folderID == fresh && more.map(activity.drives) == true, "the new tab is in the hidden group, driven")
+        if let kept { state.select(kept) }
+        check(state.folders.first { $0.id == fresh }.map { $0.isClosed != true && $0.runsHidden == nil } == true,
+              "choosing one of its tabs shows the group again")
+        state.hideAgentsFolder()
+        browser.hideGroup(fresh)
+        check(state.folders.first { $0.id == fresh }.map { $0.isClosed == true && $0.runsHidden == nil } == true, "Close Agents Group clears the hidden-on-purpose mark")
+        check([kept, more].compactMap { $0 }.allSatisfy { !activity.drives($0) && state.tab($0)?.isHibernating == true },
+              "Close Agents Group still stops the agents and puts the pages to sleep")
+        let reopened = await AgentActivity.$current.withValue(claude) { try? await AgentBrowser.open(base + "/?agentgroup-5") }
+        check(state.folders.first { $0.id == fresh }?.isClosed != true && reopened != nil, "an agent opening a tab reopens a group that was closed")
+
         // Its tabs close for real, unlike a pinned group's, which only unload.
         if let second {
             state.closeTab(second)
             check(state.tab(second) == nil, "an agent's tab in the Agents group closes, it doesn't just unload")
         }
+
+        // The run's lifecycle: resting, done, and the group fading out.
+        await AgentLifecycleChecks.run(browser, base: base, check: check)
     }
 }
 #endif

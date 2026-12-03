@@ -1,5 +1,6 @@
-import Foundation
+import AppKit
 import Observation
+import SwiftUI
 
 /// What agents are doing, for the person to see and steer: the tabs an agent drives, what it is doing in each, Pause and
 /// Stop, approvals for actions that spend money, send or delete, and a log. The UI reads it (`AgentBar`, the agent badge on
@@ -50,16 +51,110 @@ final class AgentActivity {
     @ObservationIgnored private var waiting: [UUID: CheckedContinuation<Bool, Never>] = [:]
     @ObservationIgnored private var resumers: [String: [CheckedContinuation<Void, Never>]] = [:]
 
+    // MARK: Resting and done
+
+    /// How long an agent that drives tabs can go without a request before it rests: its cards (the bar over its tab and
+    /// the status chip) go away until it does something again, or something needs the person. A var so checks can
+    /// shorten it.
+    static var restAfter = Duration.seconds(20)
+    /// How long it can go without a request before it is done: its tabs are released and its group fades out
+    /// (`AgentWindDown`). Its session ending (`finish`) is done at once.
+    static var doneAfter = Duration.seconds(300)
+
+    /// The agents resting now: connected, quiet for `restAfter`, and with nothing in flight.
+    private(set) var resting: Set<AgentIdentity> = []
+    @ObservationIgnored private var quiet: [AgentIdentity: Task<Void, Never>] = [:]
+    /// Requests being answered, per agent: a long one (a page that settles, a person who is asked) isn't quiet.
+    @ObservationIgnored private var inFlight: [AgentIdentity: Int] = [:]
+
     func drives(_ tabID: String) -> Bool { tabs[tabID] != nil }
     var isActive: Bool { !tabs.isEmpty }
     /// An agent drives a tab of this window.
     func isDriving(in state: BrowserState) -> Bool { tabs.keys.contains { state.tab($0) != nil } }
 
-    func adopt(_ tabID: String) { if tabs[tabID] == nil { tabs[tabID] = TabState(agent: acting) } }
+    func adopt(_ tabID: String) {
+        if tabs[tabID] == nil { tabs[tabID] = TabState(agent: acting) }
+        touch(acting)
+    }
 
     func connected(_ identity: AgentIdentity) {
         agents.removeAll { $0.identity == identity }
         agents.insert((identity, Date()), at: 0)
+        touch(identity)
+    }
+
+    /// A request from an agent started (the server calls this for every MCP message of a session): it is not resting,
+    /// and is not done while the request is open. Returns who the request is for, to pass to `requestEnded`.
+    func requestStarted(_ identity: AgentIdentity?) -> AgentIdentity {
+        let who = identity ?? client ?? .unknown
+        inFlight[who, default: 0] += 1
+        touch(who)
+        return who
+    }
+
+    func requestEnded(_ who: AgentIdentity) {
+        inFlight[who] = (inFlight[who] ?? 1) > 1 ? (inFlight[who] ?? 1) - 1 : nil
+        touch(who)
+    }
+
+    /// The agent did something: its cards come back at once, and it has `restAfter` before they go again.
+    private func touch(_ identity: AgentIdentity) {
+        if let index = agents.firstIndex(where: { $0.identity == identity }) { agents[index].seen = Date() }
+        if resting.contains(identity) { Self.animate { resting.remove(identity) } }
+        quiet[identity]?.cancel()
+        quiet[identity] = Task { [weak self] in
+            try? await Task.sleep(for: Self.restAfter)
+            guard !Task.isCancelled, let self, self.inFlight[identity] == nil else { return }
+            Self.animate { self.resting.insert(identity) }
+            // Quiet for good means done, unless the person holds the agent (paused, or asked to allow something).
+            var remaining = Self.doneAfter - Self.restAfter
+            while true {
+                try? await Task.sleep(for: max(remaining, .zero))
+                guard !Task.isCancelled else { return }
+                if !self.isHeld(identity) { break }
+                remaining = Self.doneAfter
+            }
+            self.finish(identity)
+        }
+    }
+
+    /// The person is deciding about this agent: one of its tabs is paused or has an approval waiting.
+    private func isHeld(_ identity: AgentIdentity) -> Bool {
+        tabs.contains { $0.value.agent == identity && ($0.value.paused || approval(for: $0.key) != nil) }
+    }
+
+    /// Whether the cards on this tab give way: its agent rests, and the person isn't holding it or being asked.
+    func isResting(_ tabID: String) -> Bool {
+        guard let state = tabs[tabID], resting.contains(state.agent), !state.paused else { return false }
+        return approval(for: tabID) == nil
+    }
+
+    /// Every tab an agent drives in this window rests (and at least one is driven).
+    func allResting(in state: BrowserState) -> Bool {
+        let driven = state.tabs.map(\.id).filter { tabs[$0] != nil }
+        return !driven.isEmpty && driven.allSatisfy(isResting)
+    }
+
+    /// An agent is done: its session ended, or it sent nothing for `doneAfter`. Its tabs are released (not "stopped by
+    /// you": the person took nothing back), what it still waits to be allowed is denied, and each window's Agents group
+    /// may fade out (`AgentWindDown`).
+    func finish(_ identity: AgentIdentity) {
+        quiet.removeValue(forKey: identity)?.cancel()
+        Self.animate { _ = resting.remove(identity) }
+        let released = tabs(of: identity)
+        for id in released {
+            tabs[id] = nil
+            resumers.removeValue(forKey: id)?.forEach { $0.resume() }
+            for approval in approvals where approval.tabID == id { answer(approval.id, allow: false) }
+        }
+        guard !released.isEmpty else { return }
+        append(identity, "Finished")
+        AgentWindDown.released(released)
+    }
+
+    /// A change the person sees as a card coming or going: quick, and none with Reduce Motion.
+    static func animate(_ change: () -> Void) {
+        withAnimation(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : .ikago, change)
     }
 
     /// The tabs one agent drives.
@@ -72,15 +167,18 @@ final class AgentActivity {
     func begin(_ tabID: String?, _ status: String) {
         if let tabID, tabs[tabID] != nil { tabs[tabID]?.status = status; tabs[tabID]?.working = true }
         record(status)
+        touch(acting)
     }
 
     func end(_ tabID: String?) {
         guard let tabID, tabs[tabID] != nil else { return }
         tabs[tabID]?.working = false
+        touch(acting)
     }
 
-    func record(_ text: String, failed: Bool = false) {
-        let agent = acting
+    func record(_ text: String, failed: Bool = false) { append(acting, text, failed: failed) }
+
+    private func append(_ agent: AgentIdentity, _ text: String, failed: Bool = false) {
         if let index = agents.firstIndex(where: { $0.identity == agent }) { agents[index].seen = Date() }
         log.insert(Entry(agent: agent, text: text, failed: failed), at: 0)
         if log.count > 200 { log.removeLast(log.count - 200) }
@@ -96,7 +194,10 @@ final class AgentActivity {
     func setPaused(_ tabID: String, _ paused: Bool) {
         guard tabs[tabID] != nil else { return }
         tabs[tabID]?.paused = paused
-        if !paused { resumers.removeValue(forKey: tabID)?.forEach { $0.resume() } }
+        if !paused {
+            resumers.removeValue(forKey: tabID)?.forEach { $0.resume() }
+            if let agent = tabs[tabID]?.agent { touch(agent) }
+        }
     }
 
     /// Waits while the person has the tab paused. Returns false once they stopped the agent there.
@@ -118,6 +219,9 @@ final class AgentActivity {
     func stopAll() {
         for id in Array(tabs.keys) { stop(id) }
         allowedSites = []
+        quiet.values.forEach { $0.cancel() }
+        quiet = [:]
+        resting = []
     }
 
     func closed(_ tabID: String) {

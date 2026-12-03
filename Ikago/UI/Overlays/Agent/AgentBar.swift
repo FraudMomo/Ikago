@@ -23,7 +23,7 @@ struct AgentBar: View {
             if let approval { asking(approval, agent: agent) } else { working(state, agent: agent) }
         }
         .foregroundStyle(colors.text)
-        .modalSurface(colors, radius: approval == nil ? 22 : Radius.sheet)
+        .modalSurface(colors, radius: approval == nil ? 22 : ModalMetrics.radius)
         .frame(maxWidth: approval == nil ? 520 : 460)
         .animation(reduceMotion ? nil : .ikagoQuick, value: state)
         .animation(reduceMotion ? nil : .ikagoQuick, value: approval)

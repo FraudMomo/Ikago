@@ -72,6 +72,17 @@ struct Bridge: Sendable {
         }
     }
 
+    /// The agent is gone (its client closed our input, or stopped us): ends the session, so Ikago knows it is done and
+    /// need not wait for it to fall quiet. Nothing to end when the handshake never happened.
+    func end() async {
+        guard let token, !token.isEmpty, let id = await session.id else { return }
+        var request = URLRequest(url: endpoint, timeoutInterval: 3)
+        request.httpMethod = "DELETE"
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue(id, forHTTPHeaderField: "Mcp-Session-Id")
+        _ = try? await http.data(for: request)
+    }
+
     /// One reply as one line: whitespace trimmed, and a body spread over several lines made compact.
     private func write(_ body: Data) async {
         var text = String(decoding: body, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -117,6 +128,12 @@ guard let endpoint = URL(string: environment["IKAGO_URL"] ?? "http://127.0.0.1:4
 }
 let bridge = Bridge(endpoint: endpoint, token: environment["IKAGO_TOKEN"])
 
+// A client that stops the bridge instead of closing its input still ends the session.
+signal(SIGTERM, SIG_IGN)
+let stopped = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+stopped.setEventHandler { Task { await bridge.end(); exit(0) } }
+stopped.resume()
+
 // Messages go out together, so a long tool call never holds up a ping or a cancel. Only initialize is waited for.
 await withTaskGroup(of: Void.self) { group in
     do {
@@ -134,3 +151,4 @@ await withTaskGroup(of: Void.self) { group in
     }
     await group.waitForAll()
 }
+await bridge.end()

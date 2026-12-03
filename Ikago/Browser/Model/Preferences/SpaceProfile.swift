@@ -56,6 +56,10 @@ struct TabFolder: Codable, Identifiable, Equatable {
     /// What the group is for when it isn't a plain one (the Agents group, `agentsFolderID`). Optional so older sessions
     /// restore; nil is every group made by hand.
     var role: FolderRole? = nil
+    /// The person hid this group but wants what runs in it to keep running (Hide Agents Group): `isClosed` with its tabs
+    /// awake, and agents still driving them. Showing the group clears it. Nil is a group hidden the usual way (its tabs
+    /// asleep), and every group of an older session. Optional so older sessions restore.
+    var runsHidden: Bool? = nil
 }
 
 /// A group Ikago itself keeps for a purpose.

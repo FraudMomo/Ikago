@@ -118,10 +118,11 @@ struct PageAssistantView: View {
         .onDisappear { model.cancel() }
     }
 
-    // MARK: Placement: the same margins as the page card beside it.
+    // MARK: Placement: the page card's margin, and at least a little where the page has none (Top Tabs), with a corner
+    // concentric with the window's own.
 
-    private var inset: CGFloat { state.isFullScreen ? 0 : max(4, state.frameInset) }
-    private var radius: CGFloat { max(10, state.pageCornerRadius) }
+    private var inset: CGFloat { state.isFullScreen ? 0 : max(4, state.pageMargin) }
+    private var radius: CGFloat { state.isFullScreen ? Radius.row : Radius.window - inset }
     private var topInset: CGFloat { inset }
     private var bottomInset: CGFloat { inset }
 

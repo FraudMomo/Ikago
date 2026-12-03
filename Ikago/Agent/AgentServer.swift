@@ -4,7 +4,8 @@ import Network
 import Observation
 
 /// Ikago's MCP server for agents (Settings ▸ Agents): off by default, on this Mac only, and every request needs the
-/// token. Streamable HTTP without streaming: `POST /mcp` with JSON-RPC, answered with JSON.
+/// token. Streamable HTTP without streaming: `POST /mcp` with JSON-RPC, answered with JSON, and `DELETE /mcp` to end a
+/// session (the agent is done: its tabs are released and its group fades out, `AgentActivity.finish`).
 ///
 /// - Bound to 127.0.0.1 over the loopback interface: nothing on the network can reach it.
 /// - A browser page can't use it either: requests with an `Origin` are refused (pages always send one), and the `Host`
@@ -107,11 +108,14 @@ final class AgentServer {
         // Pages always send an Origin; MCP clients don't. A page reaching this server is refused outright.
         if let origin = request.headers["origin"], origin != "null" { return send(connection, status: "403 Forbidden") }
         guard request.path == "/mcp" || request.path == "/" else { return send(connection, status: "404 Not Found") }
-        guard request.method == "POST" else { return send(connection, status: "405 Method Not Allowed", headers: ["Allow": "POST"]) }
+        guard ["POST", "DELETE"].contains(request.method) else {
+            return send(connection, status: "405 Method Not Allowed", headers: ["Allow": "POST, DELETE"])
+        }
         guard AgentCredentials.matches(request.headers["authorization"]) else {
             AgentActivity.shared.record("Refused a request without the right token", failed: true)
             return send(connection, status: "401 Unauthorized", headers: ["WWW-Authenticate": "Bearer"])
         }
+        if request.method == "DELETE" { return endSession(request.headers["mcp-session-id"], on: connection) }
         guard let json = try? JSONSerialization.jsonObject(with: request.body) else {
             return reply(connection, [error(nil, -32700, "Parse error")], session: nil)
         }
@@ -121,6 +125,10 @@ final class AgentServer {
             var session: String?
             let server = AgentServer.shared
             let named = request.headers["mcp-session-id"].flatMap { server.sessions[$0] }
+            // Every message of a session counts as the agent being there (not the handshake: it names the agent itself).
+            let handshake = messages.contains { $0["method"] as? String == "initialize" }
+            let who = handshake ? nil : AgentActivity.shared.requestStarted(named)
+            defer { if let who { AgentActivity.shared.requestEnded(who) } }
             for message in messages {
                 if message["method"] as? String == "initialize" { session = UUID().uuidString }
                 let answer = await AgentActivity.$current.withValue(named) { await server.answer(message, session: session) }
@@ -129,6 +137,14 @@ final class AgentServer {
             if replies.isEmpty { return AgentServer.shared.send(connection, status: "202 Accepted") }
             AgentServer.shared.reply(connection, replies, single: !(json is [Any]), session: session)
         }
+    }
+
+    /// `DELETE /mcp`: the agent ends its session. When no other session belongs to the same agent, it is done.
+    private func endSession(_ id: String?, on connection: NWConnection) {
+        guard let id, let identity = sessions.removeValue(forKey: id) else { return send(connection, status: "404 Not Found") }
+        AgentActivity.$current.withValue(identity) { AgentActivity.shared.record("Disconnected") }
+        if !sessions.values.contains(identity) { AgentActivity.shared.finish(identity) }
+        send(connection, status: "200 OK")
     }
 
     private func reply(_ connection: NWConnection, _ replies: [[String: Any]], single: Bool = true, session: String?) {

@@ -20,9 +20,13 @@ struct AgentPill: View {
         self.floating = floating
     }
 
-    /// Agents drive tabs here and the person hasn't closed the card since the last new thing.
+    /// Agents drive tabs here and the person hasn't closed the card since the last new thing. Agents that rest give it
+    /// up while the Agents group shows them (its header or chip); with the group hidden, the card is the only sign of
+    /// them, so it stays.
     static func isShown(state: BrowserState, chrome: ChromeModel) -> Bool {
-        guard !state.isPrivate, AgentActivity.shared.isDriving(in: state) else { return false }
+        let activity = AgentActivity.shared
+        guard !state.isPrivate, activity.isDriving(in: state) else { return false }
+        if !chrome.showsAgentList, activity.allResting(in: state), state.agentsGroupShowsAgents(activity) { return false }
         guard let dismissed = chrome.dismissedAgents else { return true }
         return !AgentOverview(state: state, activity: .shared).signature.isSubset(of: dismissed)
     }
@@ -96,7 +100,7 @@ struct AgentPill: View {
 
         func body(content: Content) -> some View {
             if floating {
-                content.modalSurface(colors, radius: expanded ? Radius.sheet : 16)
+                content.modalSurface(colors)
             } else {
                 content.footerCard(colors, expanded: expanded)
             }
