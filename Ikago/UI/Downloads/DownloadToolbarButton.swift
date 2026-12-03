@@ -51,6 +51,7 @@ struct DownloadToolbarButton: View {
             }
             .frame(width: size, height: size)
             .background(Circle().fill(commands?.downloadsPresented == true ? colors.selected : .clear))
+            .chromeHover(Circle(), colors)
             .contentShape(Circle())
             .glassControl(Circle(), colors)
         }

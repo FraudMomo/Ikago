@@ -12,6 +12,8 @@ struct SpaceBar: View {
     @Namespace private var selection
     @State private var dropTarget: UUID?
     @State private var drag: SpaceDrag?
+    /// The dot under the pointer: another Space's lights up like the sidebar's other buttons.
+    @State private var hovered: UUID?
     @Environment(\.inGlassGroup) private var inGroup
     @Environment(\.spaceDotsFolded) private var folded
 
@@ -22,13 +24,16 @@ struct SpaceBar: View {
                 let index = state.spaces.firstIndex { $0.id == space.id } ?? 0
                 let active = space.id == state.activeSpaceID
                 Button { withAnimation(.ikago) { state.switchSpace(space.id) } } label: {
+                    let lit = !active && hovered == space.id
                     SpaceIcon(icon: space.symbol, size: 12, weight: active ? .semibold : .regular)
-                        .foregroundStyle(active ? colors.text : colors.tertiary)
+                        .foregroundStyle(active ? colors.text : lit ? colors.secondary : colors.tertiary)
                         .frame(width: 30, height: 30)
                         .background {
                             if active && (inGroup || !colors.glass) {
                                 Circle().fill(colors.selected)
                                     .matchedGeometryEffect(id: "active-space", in: selection)
+                            } else if lit {
+                                Circle().fill(colors.hover.opacity(1.6))
                             }
                         }
                         .contentShape(Circle())
@@ -39,8 +44,12 @@ struct SpaceBar: View {
                                 .scaleEffect(dropTarget == space.id ? 1.08 : 0.9)
                         }
                         .animation(.ikagoQuick, value: dropTarget)
+                        .animation(.ikagoQuick, value: lit)
                 }
                 .buttonStyle(.plain)
+                .onHover { inside in
+                    if inside { hovered = space.id } else if hovered == space.id { hovered = nil }
+                }
                 .onDrop(of: [.ikagoTab, .ikagoGroup], isTargeted: Binding(
                     get: { dropTarget == space.id },
                     set: { targeted in

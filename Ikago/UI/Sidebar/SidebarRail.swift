@@ -35,7 +35,7 @@ struct SidebarRail: View {
             // The sidebar button sits where the full sidebar has it: at the top when its top row holds it.
             if toggleOnTop {
                 sidebarToggle(colors)
-                    .modifier(RailButtonGrow(active: grows))
+                    .modifier(RailButtonGrow(model: model, active: grows))
                     .padding(.leading, Self.tileInset)
                     .opacity(magnified ? 0 : 1)
                     .modifier(RailButtonArea(key: "top", model: model, reports: !isCopy))
@@ -43,7 +43,7 @@ struct SidebarRail: View {
             // The controls placed at the top (Customize ▸ Icons-only sidebar, top), a column like the foot's.
             ForEach(topItems) { item in
                 railItem(item, colors: colors, place: "top")
-                    .modifier(RailButtonGrow(active: grows))
+                    .modifier(RailButtonGrow(model: model, active: grows))
                     .opacity(magnified ? 0 : 1)
                     .frame(width: BrowserState.sidebarRailWidth)
                     .modifier(RailButtonArea(key: "top-\(item.rawValue)", model: model, reports: !isCopy))
@@ -69,7 +69,7 @@ struct SidebarRail: View {
             // The foot stays a column of icons, wider or not.
             Group {
                 if state.spaces.count > 1 { spaces(colors) }
-                ForEach(footItems) { item in railItem(item, colors: colors, place: "foot").modifier(RailButtonGrow(active: grows)) }
+                ForEach(footItems) { item in railItem(item, colors: colors, place: "foot").modifier(RailButtonGrow(model: model, active: grows)) }
             }
             .opacity(magnified ? 0 : 1)
             .frame(width: BrowserState.sidebarRailWidth)
@@ -110,6 +110,10 @@ struct SidebarRail: View {
 
     /// Magnify's rows let go over the rail's own buttons so clicks reach them; the buttons grow on hover themselves.
     private var grows: Bool { effect == .magnify && !isCopy }
+
+    /// Magnify's islands and grown buttons are the hover state: a tile's own hover fill (a second source, kept by
+    /// SwiftUI's hover, which AppKit doesn't always end) stays out of the way.
+    private var quietHover: Bool { magnified || effect == .magnify }
 
     /// The hover effect in use: none under Reduce Motion.
     private var effect: RailHoverEffect? {
@@ -232,8 +236,7 @@ struct SidebarRail: View {
         let tabs = state.tabs(inSubtree: folder)
         let open = folder.isOpen
         return railIcon(folder.name, colors: colors) {
-            FolderIcon(folder: folder, colors: colors, size: 15)
-                .railMagnify(.folder(folder.id), iconSize: 15)
+            RailMagnifyIcon(kind: .folder(folder.id), iconSize: 15) { size in FolderIcon(folder: folder, colors: colors, size: size) }
                 .opacity(TabItem.allAsleep(tabs, activeID: state.activeTabID) && !open ? 0.45 : 1)
                 .frame(width: 36, height: 36)
         }
@@ -242,9 +245,10 @@ struct SidebarRail: View {
             // An active tab hidden in a closed group still shows where it is.
             TabSelectionHighlight(shape: RoundedRectangle(cornerRadius: Radius.row, style: .continuous),
                                   active: !open && !magnified && tabs.contains { $0.id == state.activeTabID }, color: colors.selected)
+                .railTileChrome(.folder(folder.id))
         }
         .contentShape(RoundedRectangle(cornerRadius: Radius.row, style: .continuous))
-        .modifier(RailTileHover(colors: colors, quiet: magnified))
+        .modifier(RailTileHover(colors: colors, quiet: quietHover))
         .help(effect != nil ? "" : "\(folder.name) · \(tabs.count) \(tabs.count == 1 ? "tab" : "tabs")")
         .contextMenu { FolderContextMenu(folder: folder, state: state, commands: commands) }
         .accessibilityElement(children: .combine)
@@ -260,8 +264,7 @@ struct SidebarRail: View {
     private func tabTile(_ tab: TabItem, colors: Palette, essential: Bool = false, listed: Bool = false) -> some View {
         let active = tab.id == state.activeTabID
         let face = railIcon(tab.displayTitle, colors: colors) {
-            FaviconView(tab: tab, size: essential ? 18 : 16)
-                .railMagnify(.tab(tab.id), iconSize: essential ? 18 : 16)
+            RailMagnifyIcon(kind: .tab(tab.id), iconSize: essential ? 18 : 16) { size in FaviconView(tab: tab, size: size) }
                 .opacity(tab.isUnloaded && !active ? 0.55 : 1)
                 .frame(width: 36, height: 36)
         }
@@ -277,19 +280,20 @@ struct SidebarRail: View {
                 TabSelectionHighlight(shape: RoundedRectangle(cornerRadius: Radius.row, style: .continuous), active: active && !magnified,
                                       color: colors.selected)
             }
+            .railTileChrome(.tab(tab.id))
             .contentShape(RoundedRectangle(cornerRadius: Radius.row, style: .continuous))
             .tabNumber(tab.id, state: state, chrome: chrome, colors: colors, alignment: .topTrailing,
                        padding: EdgeInsets(top: -3, leading: 0, bottom: 0, trailing: -3))
         if listed {
             face
-                .modifier(RailTileHover(colors: colors, quiet: magnified))
+                .modifier(RailTileHover(colors: colors, quiet: quietHover))
                 .modifier(RailTileExtras(tab: tab, colors: colors, magnified: magnified, state: state, commands: commands))
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(tab.displayTitle)
                 .accessibilityAddTraits(.isButton)
         } else {
             Button { if NSEvent.modifierFlags.contains(.option) { commands?.peekTab(tab.id) } else { state.select(tab.id) } } label: { face }
-                .buttonStyle(RailButtonStyle(colors: colors, quiet: magnified))
+                .buttonStyle(RailButtonStyle(colors: colors, quiet: quietHover))
                 .modifier(RailTileExtras(tab: tab, colors: colors, magnified: magnified, state: state, commands: commands))
                 // Essentials' drags: reorder among them, onto the page to split it, or out of the window into a new one.
                 .onDrag {
@@ -325,22 +329,38 @@ struct SidebarRail: View {
         }
     }
 
+    private func glyph(_ symbol: String, size: CGFloat, colors: Palette) -> some View {
+        Image(systemName: symbol).font(.system(size: size, weight: .medium)).foregroundStyle(colors.secondary)
+    }
+
     private func tile(symbol: String, label: String, colors: Palette, named: Bool = true, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             railIcon(named ? label : nil, colors: colors) {
-                Image(systemName: symbol)
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(colors.secondary)
-                    .modifier(RailNewTabMagnify(magnifies: named && symbol == "plus"))
-                    .frame(width: 36, height: 32)
+                Group {
+                    if named && symbol == "plus" {
+                        RailMagnifyIcon(kind: .newTab, iconSize: 14) { size in glyph(symbol, size: size, colors: colors) }
+                    } else {
+                        glyph(symbol, size: 14, colors: colors)
+                    }
+                }
+                .frame(width: 36, height: 32)
             }
                 .frame(height: 32)
                 .contentShape(RoundedRectangle(cornerRadius: Radius.row, style: .continuous))
                 .glassControl(RoundedRectangle(cornerRadius: Radius.row, style: .continuous), colors, active: !magnified)
+                .modifier(RailTileChromeIf(kind: named && symbol == "plus" ? .newTab : nil))
         }
-        .buttonStyle(RailButtonStyle(colors: colors, quiet: magnified))
+        .buttonStyle(RailButtonStyle(colors: colors, quiet: quietHover))
         .help(effect != nil && named ? "" : label)
         .accessibilityLabel(label)
+    }
+}
+
+/// `railTileChrome` for the tiles that may have no kind (a plain button).
+private struct RailTileChromeIf: ViewModifier {
+    let kind: RailItemKind?
+    func body(content: Content) -> some View {
+        if let kind { content.railTileChrome(kind) } else { content }
     }
 }
 
@@ -399,23 +419,25 @@ private struct RailButtonStyle: ButtonStyle {
 
 /// A rail button under Magnify: Magnify's overlay lets the pointer through over the buttons (a click there is the
 /// button's), so instead of a copy growing in the overlay the button itself grows in place while the pointer is on it,
-/// on Magnify's own curve.
+/// on Magnify's own curve. Whether it is on it comes from the model, which reads the pointer (`hoveredButton`): the
+/// button's own hover could stay on when the overlay covered it or the app went to the background.
 private struct RailButtonGrow: ViewModifier {
+    let model: RailHoverModel
     let active: Bool
-    @State private var hovering = false
-    func body(content: Content) -> some View {
-        content
-            .scaleEffect(active && hovering ? 1.25 : 1)
-            .animation(RailHover.glide, value: hovering)
-            .onHover { hovering = $0 }
-    }
-}
+    @State private var id = UUID()
 
-/// The new-tab tile grows and gets its row like the tabs under Magnify.
-private struct RailNewTabMagnify: ViewModifier {
-    let magnifies: Bool
     func body(content: Content) -> some View {
-        if magnifies { content.railMagnify(.newTab, iconSize: 14) } else { content }
+        let key = RailHoverModel.growPrefix + id.uuidString
+        let grown = active && model.hoveredButton == key
+        if active {
+            content
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.reportButton(key, frame: $0) }
+                .onDisappear { model.reportButton(key, frame: nil) }
+                .scaleEffect(grown ? RailHover.buttonScale : 1)
+                .animation(RailHover.glide, value: grown)
+        } else {
+            content
+        }
     }
 }
 

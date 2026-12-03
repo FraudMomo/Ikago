@@ -34,7 +34,9 @@ struct SidebarMediaPlayer: View {
     }
     private var shown: TabItem? { dismissed == nil ? current : nil }
     private var expanded: Bool { pinnedOpen || focusOpen }
-    private var inactivityID: String { "\(shown?.id ?? "")|\(expanded)" }
+    /// The island puts itself away only after a while paused, never while it plays: restarts whenever play or pause
+    /// changes.
+    private var inactivityID: String { "\(shown?.id ?? "")|\(expanded)|\(shown?.playback.playing ?? false)" }
     private var motion: Animation? { reduceMotion ? nil : .island }
 
     var body: some View {
@@ -66,10 +68,12 @@ struct SidebarMediaPlayer: View {
             if let selectedID, !ids.contains(selectedID) { self.selectedID = nil }
         }
         .task(id: inactivityID) {
-            guard shown != nil, !expanded else { return }
+            // Playing media keeps its island for as long as it plays; only one left paused goes after 30 seconds, and
+            // comes back when something plays again.
+            guard let tab = shown, !tab.playback.playing, !expanded else { return }
             do { try await Task.sleep(for: .seconds(30)) }
             catch { return }
-            guard !Task.isCancelled, shown != nil, !expanded else { return }
+            guard !Task.isCancelled, let tab = shown, !tab.playback.playing, !expanded else { return }
             withAnimation(motion) { dismissed = playingKeys }
         }
     }
@@ -88,13 +92,12 @@ struct SidebarMediaPlayer: View {
                         Text(tab.playback.title.isEmpty ? tab.displayTitle : tab.playback.title)
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(colors.text)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
+                            // Long names fade out at the end, as tabs do, never three dots.
+                            .fadeTruncated(fade: 14)
                         Text(tab.playback.artist.isEmpty ? tab.addressLabel : tab.playback.artist)
                             .font(.system(size: 11))
                             .foregroundStyle(colors.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
+                            .fadeTruncated(fade: 14)
                     }
                     .frame(maxWidth: .infinity, minHeight: expanded ? 40 : 30, alignment: .leading)
                     .contentShape(Rectangle())

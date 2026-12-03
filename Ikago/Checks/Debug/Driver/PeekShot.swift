@@ -11,7 +11,7 @@ enum PeekShot {
         guard let window, let content = window.contentView else { return "no-window" }
         typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
         guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else { return "no-capture-api" }
-        guard let image = unsafeBitCast(symbol, to: Capture.self)(.null, 8, UInt32(window.windowNumber), save?.hasSuffix("@2x.png") == true ? 1 : 1 | 16)?.takeRetainedValue()
+        guard let image = unsafeBitCast(symbol, to: Capture.self)(.null, 8, UInt32(window.windowNumber), save?.hasSuffix("@2x.png") == true ? 1 | 8 : 1 | 16)?.takeRetainedValue()
         else { return "no-image" }
         let bitmap = NSBitmapImageRep(cgImage: image)
         if let save { try? bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: save)) }

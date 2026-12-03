@@ -114,10 +114,12 @@ enum MediaPlaybackScript {
           }
           if (!flushTimer) flushTimer = setTimeout(flush, 250);
         }).observe(root, {childList: true, subtree: true});
-        for (const type of ['play','playing','pause','ended','emptied','volumechange','loadedmetadata','durationchange','error']) {
+        for (const type of ['play','playing','pause','ended','emptied','volumechange','loadedmetadata','durationchange','error','encrypted']) {
           root.addEventListener(type, event => {
             const media = event.composedPath()[0];
             if (!(media instanceof HTMLMediaElement)) return;
+            // Protected or undecodable media: the Chromium page state script listens (`__ikagoMediaProblem`, absent elsewhere).
+            if (type === 'error' || type === 'encrypted') window.__ikagoMediaProblem?.(type, media);
             // Remember a newly audible element before tab muting changes its volume.
             if (playing(media) && !media.muted && media.volume > 0) heard.add(media);
             if (tabMuted && type === 'play') mute(true);

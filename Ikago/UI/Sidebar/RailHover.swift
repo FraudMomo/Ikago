@@ -3,8 +3,8 @@ import SwiftUI
 
 /// The icon sidebar's hover effects (Settings ▸ Layout ▸ Sidebar ▸ Icon sidebar on hover).
 ///
-/// - Magnify: the icons near the pointer grow in place, like the Dock (`railMagnify`), and the tile under the pointer
-///   becomes a tab row over the page with its name (`RailMagnifyLayer`).
+/// - Magnify: the icons near the pointer grow in place, like the Dock (`RailMagnifyIcon`), each on a frosted island over
+///   the page with its name, the most frost for the item under the pointer (`RailMagnifyLayer`).
 /// - Expand: the full sidebar opens over the rail and the page, laid out exactly as when it is always shown, with its
 ///   controls, address field, essentials, groups and drags (`RailExpandPanel`).
 ///
@@ -15,12 +15,15 @@ import SwiftUI
 enum RailHover {
     /// Expand's width when the full sidebar's isn't known.
     static let expandedWidth: CGFloat = 240
-    /// The icon under the pointer at its largest (a 16 pt icon grows to 24 pt, inside its 36 pt tile), and the ones
-    /// just above and below it.
-    static let largest: CGFloat = 1.5
-    static let neighbour: CGFloat = 1.18
-    /// The carousel moving from tile to tile: the icons growing and shrinking and the rows gliding, on one spring.
-    static let glide = Animation.spring(response: 0.2, dampingFraction: 0.86)
+    /// The icon under the pointer at its largest (a 16 pt icon grows to about 18 pt, inside its 36 pt tile), and the
+    /// ones just above and below it: a restrained peak that barely touches its neighbours. Names never grow.
+    static let largest: CGFloat = 1.15
+    static let neighbour: CGFloat = 1.05
+    /// A rail button growing in place under the pointer.
+    static let buttonScale: CGFloat = 1.08
+    /// The carousel moving from tile to tile: the icons growing and shrinking and the islands gliding, on the app's own
+    /// quick spring (`Animation.ikago`).
+    static let glide = Animation.ikago
     /// Magnify easing in as the pointer arrives, and out as it leaves.
     static let grow = Animation.easeOut(duration: 0.15)
     static let shrink = Animation.easeInOut(duration: 0.16)
@@ -44,6 +47,18 @@ enum RailHover {
         case nil: 1
         }
         return 1 + (full - 1) * strength
+    }
+
+    /// The island behind an item (its row over the page) around its grown icon: the same room on every side, so the
+    /// icon, its name and the island all grow together.
+    static let islandInset: CGFloat = 6
+    static func islandHeight(iconSize: CGFloat, scale: CGFloat) -> CGFloat { iconSize * scale + 2 * islandInset }
+    /// The name's size: the sidebar's own, at every scale.
+    static let nameSize: CGFloat = 13
+    /// How much frost an island has: the most for the item under the pointer, less as the icon is less grown.
+    static func frost(scale: CGFloat) -> Double {
+        let grown = max(0, min(1, Double((scale - 1) / (largest - 1))))
+        return grown == 0 ? 0 : 0.25 + 0.75 * grown
     }
 }
 
@@ -115,11 +130,6 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// A rail icon under Magnify: it grows in place near the pointer (scaled, never laid out larger, so the tiles and
-    /// the pointer's measure of them stay put). The copy in the overlay draws it while Magnify shows; the rail's own
-    /// steps aside.
-    func railMagnify(_ kind: RailItemKind, iconSize: CGFloat) -> some View { modifier(RailMagnify(kind: kind, iconSize: iconSize)) }
-
     /// Makes this view a rail coordinate space: icons inside measure themselves against it.
     func railSpace(_ space: RailSpace, onScroll: (() -> Void)? = nil) -> some View {
         coordinateSpace(.named(space.name))
@@ -128,9 +138,15 @@ extension View {
     }
 }
 
-private struct RailMagnify: ViewModifier {
+/// A rail icon under Magnify. `icon` draws it at the size it is given: the rail's own icon at `iconSize`, the copy's in the
+/// overlay at the size its place in the carousel grows it to. It is laid out at that size, never scaled afterwards: a
+/// scaled bitmap is blurry, an icon drawn at its size is as sharp as one at rest. The tile around it (36 pt) never
+/// changes, so the tiles and the pointer's measure of them stay put. The copy in the overlay shows while Magnify shows;
+/// the rail's own steps aside.
+struct RailMagnifyIcon<Icon: View>: View {
     let kind: RailItemKind
     let iconSize: CGFloat
+    @ViewBuilder let icon: (CGFloat) -> Icon
     @Environment(\.railHover) private var model
     @Environment(\.railSpace) private var space
     @Environment(\.railItemsHidden) private var hidden
@@ -138,14 +154,14 @@ private struct RailMagnify: ViewModifier {
     @State private var frame: CGRect = .zero
     @State private var owner = UUID()
 
-    func body(content: Content) -> some View {
+    var body: some View {
         if let model, let space, let surface = space.surface {
             // The copy in the overlay grows the icons of the rail it copies, which is the one the pointer is measured
             // against; only that rail's icons register.
             let followed = copy ? model.surface ?? surface : surface
             let key = RailItemKey(surface: followed.id, kind: kind)
-            let scale = RailHover.scale(model.role(of: key), strength: model.strength)
-            content
+            let scale = copy ? RailHover.scale(model.role(of: key), strength: model.strength) : 1
+            icon(iconSize * scale)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(space.name)) } action: { new in
                     frame = new
                     if !copy, !hidden { model.register(key, owner: owner, space: space, frame: new, iconSize: iconSize) }
@@ -155,10 +171,34 @@ private struct RailMagnify: ViewModifier {
                     if now { model.unregister(key, owner: owner) } else { model.register(key, owner: owner, space: space, frame: frame, iconSize: iconSize) }
                 }
                 .onDisappear { if !copy { model.unregister(key, owner: owner) } }
-                .scaleEffect(scale)
                 .animation(RailHover.glide, value: scale)
-                // The rail's own icon steps aside while the copy's lies over it; not 0, or SwiftUI stops hit-testing.
-                .opacity(!copy && model.covered && model.surface === surface ? 0.001 : 1)
+                // The rail's own icon steps aside while the copy's lies over it, with the copy's growth: it is whole
+                // again once the copy has shrunk back onto it, before the overlay goes. Switched only at the end, the
+                // overlay left a frame before the icon came back, and the rail blinked. Not 0, or SwiftUI stops hit-testing.
+                .opacity(!copy && model.covered && model.surface === surface ? (model.effect == .magnify ? max(0.001, 1 - model.strength) : 0.001) : 1)
+        } else {
+            icon(iconSize)
+        }
+    }
+}
+
+extension View {
+    /// A rail tile's own chrome (its glass, its tint, the active highlight) steps aside while Magnify's island is over it:
+    /// seen through the island's frost it was a second outline around it.
+    func railTileChrome(_ kind: RailItemKind) -> some View { modifier(RailTileChrome(kind: kind)) }
+}
+
+private struct RailTileChrome: ViewModifier {
+    let kind: RailItemKind
+    @Environment(\.railHover) private var model
+    @Environment(\.railSpace) private var space
+    @Environment(\.railCopy) private var copy
+
+    func body(content: Content) -> some View {
+        if let model, let space, let surface = space.surface, !copy {
+            let covered = model.covered && model.surface === surface && model.role(of: RailItemKey(surface: surface.id, kind: kind)) != nil
+            // Not 0: SwiftUI stops hit-testing a view it no longer draws.
+            content.opacity(covered ? max(0.001, 1 - model.strength) : 1).animation(RailHover.glide, value: covered)
         } else {
             content
         }

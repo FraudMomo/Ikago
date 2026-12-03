@@ -121,6 +121,34 @@ enum RailHoverChecks {
         try? await Task.sleep(for: settled)
         check(RailHover.scale(.hovered, strength: 1) > RailHover.scale(.neighbour, strength: 1) && RailHover.scale(.neighbour, strength: 1) > 1
               && RailHover.scale(nil, strength: 1) == 1, "the hovered icon grows most, its neighbours a little, others not at all")
+        check(RailHover.largest <= 1.2 && RailHover.nameSize == 13, "the icon grows subtly and names stay at the sidebar's size")
+        // Frost follows the growth: most on the hovered island, less on a neighbour's, none at rest. The island is as tall
+        // as its icon grown plus the same room all round.
+        check(RailHover.frost(scale: RailHover.largest) == 1 && RailHover.frost(scale: RailHover.neighbour) < 1
+              && RailHover.frost(scale: RailHover.neighbour) > 0 && RailHover.frost(scale: 1) == 0, "frost is strongest on the hovered island")
+        check(RailHover.islandHeight(iconSize: 16, scale: RailHover.largest) == 16 * RailHover.largest + 2 * RailHover.islandInset,
+              "the island is as tall as the grown icon plus equal room")
+
+        // Magnify never stays open for the window's other controls (an address in use, the downloads list): its islands
+        // go with the pointer. (Expand's sidebar holds still for them, and that is its own business.)
+        state.browserPreferences.railHover = .magnify
+        try? await Task.sleep(for: .milliseconds(400))
+        chrome.showDownloads = true
+        point(onRail: true, effect: .magnify, fromTop: top + 50)
+        try? await Task.sleep(for: .milliseconds(300))
+        let opened = model.phase == .open && model.hovered != nil
+        point(onRail: false, effect: .magnify)
+        try? await Task.sleep(for: settled)
+        chrome.showDownloads = false
+        check(opened && model.phase == .idle && model.hovered == nil && model.neighbours.isEmpty && model.hoveredButton == nil,
+              "Magnify clears when the pointer leaves, even with the downloads list open")
+        // The app going to the background (no pointer on this window) clears it too.
+        point(onRail: true, effect: .magnify, fromTop: top + 50)
+        try? await Task.sleep(for: .milliseconds(300))
+        let again = model.phase == .open
+        model.pretendPointer = .some(nil)
+        try? await Task.sleep(for: settled)
+        check(again && model.phase == .idle && model.hovered == nil && !model.overlayOnScreen, "Magnify clears when the pointer is gone from the window")
 
         // Expand: out on the rail, always back to idle once the pointer leaves.
         state.browserPreferences.railHover = .expand
@@ -206,8 +234,12 @@ enum RailHoverChecks {
                     model.pretendPointer = .some(content.convert(NSPoint(x: frame.midX, y: content.isFlipped ? frame.midY : content.bounds.height - frame.midY), to: nil))
                     try? await Task.sleep(for: .milliseconds(100))
                     check(open && model.passingThrough == true, "\(effect): over \(name) the overlay lets the click through")
+                    // The button under the pointer grows (read from the pointer, never the button's own hover), and nothing
+                    // stays grown once the pointer is gone.
+                    let grown = model.hoveredButton != nil
                     point(onRail: false, effect: effect)
                     try? await Task.sleep(for: settled)
+                    check(grown && model.hoveredButton == nil, "\(effect): \(name) grows under the pointer and is back at rest after it")
                 }
             }
         }

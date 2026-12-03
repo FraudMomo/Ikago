@@ -15,7 +15,15 @@ enum FaviconScript {
             if (media.includes('prefers-color-scheme')) return media.includes('dark') === dark;
             try { return matchMedia(l.media).matches; } catch { return true; }
           };
-          const link = links.find(l => isIcon(l) && l.media && fits(l)) || links.find(l => isIcon(l) && fits(l))
+          // The sharpest icon the page offers: a vector one, else the largest declared size. Icons are drawn up to 28 pt
+          // (2x on screen, and grown under the icon sidebar's Magnify), so a 16 px one beside a 192 px one is blurry.
+          const area = l => {
+            const sizes = (l.getAttribute('sizes') || '').toLowerCase();
+            if (sizes.includes('any') || /\\.svg(\\?|#|$)/i.test(l.href)) return 1e6;
+            return Math.max(0, ...sizes.split(/\\s+/).map(s => parseInt(s, 10) || 0));
+          };
+          const best = list => list.reduce((a, l) => (a && area(a) >= area(l) ? a : l), null);
+          const link = best(links.filter(l => isIcon(l) && l.media && fits(l))) || best(links.filter(l => isIcon(l) && fits(l)))
             || links.find(fits);
           return link ? link.href : null;
         })(\(dark))

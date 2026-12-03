@@ -18,6 +18,9 @@ struct RailHoverLayers: View {
             case nil: EmptyView()
             }
         }
+        // The overlay is a borderless window the browser window's size, square at its corners: clipped to the window's
+        // own rounded shape, nothing it draws (Expand's sidebar sliding in from past the edge) squares the corner off.
+        .clipShape(RoundedRectangle(cornerRadius: state.isFullScreen ? 0 : Radius.window, style: .continuous))
         .environment(\.colorScheme, state.isDark ? .dark : .light)
     }
 }
@@ -92,22 +95,22 @@ private struct LightsHole: View {
 }
 
 /// Expand's backdrop: what the rail sits on, carried out over the page. The window's frost when the window is
-/// frosted, else the window's color; with Liquid Glass and a rail that is its own card, that card's glass over the
-/// color (glass alone would show the page through). A hairline rim and a shadow while it is out.
+/// frosted, else the window's color; with Liquid Glass, glass over the color (glass alone would show the page through).
+/// A hairline rim and a shadow while it is out.
 private struct RailExpandBackdrop: View {
     let state: BrowserState
     let raised: Bool
 
     var body: some View {
         let colors = state.palette
-        let joined = state.sidebarJoinsWindow
-        let shape = RoundedRectangle(cornerRadius: joined ? Radius.card : Radius.card + 4, style: .continuous)
+        let glass = state.windowIsGlass
+        let shape = RoundedRectangle(cornerRadius: glass ? Radius.card + 4 : Radius.card, style: .continuous)
         ZStack {
             if state.frostedChrome {
                 SidebarVisualEffect(tint: colors.nsTint).overlay(colors.tint.opacity(WindowBackgroundView.frostTint))
             } else {
                 colors.tint
-                if !joined { Color.clear.surface(shape, colors) }
+                if glass { Color.clear.surface(shape, colors) }
             }
         }
         .clipShape(shape)
@@ -146,10 +149,11 @@ private struct RailMagnifyLayer: View {
     }
 }
 
-/// The carousel's rows, like the Dock's icons: each stays on its own tile and only changes size. Under the pointer's tile
-/// a full row with its name; under the tiles just above and below it shorter, quieter rows. Moving to the next tile the
-/// rows reach out and draw back on one spring, a row that stops being a neighbour fades and a new one fades in; nothing
-/// slides, so rows and icons never part. All of them fade and grow in with Magnify itself (`strength`) and back out.
+/// The carousel's islands, like the Dock's icons: each stays on its own tile and only changes size. Under the pointer's
+/// tile a full island with the item's name; under the tiles just above and below it shorter, quieter ones. Every island is
+/// frosted, in proportion to how much its icon is grown: the most for the item under the pointer. Moving to the next tile
+/// the islands reach out and draw back on one spring, one that stops being a neighbour fades and a new one fades in;
+/// nothing slides, so islands and icons never part. All of them fade in with Magnify itself (`strength`) and back out.
 private struct RailMagnifyRow: View {
     let state: BrowserState
     let model: RailHoverModel
@@ -157,15 +161,14 @@ private struct RailMagnifyRow: View {
     weak var commands: BrowserCommands?
 
     var body: some View {
-        // Room for the longest row; each row is as wide as it shows.
-        let box: CGFloat = 300
+        // Room for the longest island; each is as wide as it shows.
+        let box: CGFloat = 340
         if let center = model.hovered {
             let rows = model.neighbours.map { ($0, false) } + [(center, true)]
-            let rail = flipped(center.tile, in: size)
             ZStack {
                 ForEach(rows, id: \.0.key) { item, main in
                     let tile = flipped(item.tile, in: size)
-                    RailRowContent(state: state, item: item, main: main, commands: commands) { width in
+                    RailRowContent(state: state, model: model, item: item, main: main, commands: commands) { width in
                         if main, abs(model.rowWidth - width) > 0.5 { model.rowWidth = width }
                     }
                     .frame(width: box, height: tile.height, alignment: .leading)
@@ -175,24 +178,41 @@ private struct RailMagnifyRow: View {
                 }
             }
             .frame(width: size.width, height: size.height)
-            .scaleEffect(0.94 + 0.06 * model.strength, anchor: UnitPoint(x: rail.minX / max(size.width, 1),
-                                                                            y: rail.midY / max(size.height, 1)))
-            .opacity(model.strength)
             .allowsHitTesting(model.shown)
         }
     }
 }
 
-/// One row: room for the tile's icon (drawn by the rail's copy above it) and the item's name, on the floating surface;
-/// the hovered tab's row also has its controls (sound, close).
-/// It is laid out at its full length always and shown to `width`, which the spring animates: the hovered row shows all
-/// of it, a neighbour at most `neighbourWidth`, its name fading where it is cut.
+/// An island's shadow: cast from a shape a point inside its outline and cut out under the island, so the frost stays clear
+/// and nothing shows around its edge (`CardShadow` cuts a point past the outline, which leaves a bright line between a
+/// frosted island and its shadow).
+private struct IslandShadow: View {
+    let shape: RoundedRectangle
+    let color: Color
+    let radius: CGFloat
+
+    var body: some View {
+        shape.inset(by: 1).fill(.black)
+            .shadow(color: color, radius: radius, y: 3)
+            .overlay { shape.fill(.black).compositingGroup().blendMode(.destinationOut) }
+            .compositingGroup()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+/// One island: room for the tile's icon (drawn by the rail's copy above it) and the item's name, on a frosted backing; the
+/// hovered tab's island also has its controls (sound, close). The name is laid out at the size its place in the carousel
+/// gives it (the icon's growth), never scaled, and the island is as tall as the grown icon plus the same room all round.
+/// It is laid out at its full length always and shown to `width`: the hovered island shows all of it, a neighbour at most
+/// `neighbourWidth`, its name fading where it is cut.
 private struct RailRowContent: View {
     let state: BrowserState
+    let model: RailHoverModel
     let item: RailHoveredItem
     let main: Bool
     weak var commands: BrowserCommands?
-    /// Reports the width the row shows.
+    /// Reports the width the island shows.
     let shows: (CGFloat) -> Void
     @State private var natural: CGFloat = 0
 
@@ -200,7 +220,10 @@ private struct RailRowContent: View {
 
     var body: some View {
         let colors = state.palette
+        let scale = RailHover.scale(main ? .hovered : .neighbour, strength: model.strength)
+        let height = RailHover.islandHeight(iconSize: item.iconSize, scale: scale)
         let shape = RoundedRectangle(cornerRadius: Radius.row, style: .continuous)
+        let frost = RailHover.frost(scale: scale) * model.strength
         let width = natural == 0 ? nil : main ? natural : min(natural, Self.neighbourWidth)
         let cut = !main && natural > Self.neighbourWidth
         let tab = main ? tabItem : nil
@@ -220,18 +243,20 @@ private struct RailRowContent: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { natural = $0 }
         .frame(width: width, alignment: .leading)
         .mask(alignment: .leading) {
-            // The name fades out where a neighbour's row cuts it.
+            // The name fades out where a neighbour's island cuts it.
             LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: cut ? 0.8 : 1),
                                    .init(color: .black.opacity(cut ? 0 : 1), location: 1)],
                            startPoint: .leading, endPoint: .trailing)
         }
-        .frame(height: main ? 36 : 30)
-        .background { if active { shape.fill(colors.selected) } }
+        .opacity(model.strength)
+        .frame(height: height)
+        .background { if active { shape.fill(colors.selected.opacity(model.strength)) } }
+        // No outline: the frost alone says where the island is, and a soft shadow lifts it off the page.
+        .background { FrostedBacking(shape: shape, colors: colors, amount: frost) }
+        .background(IslandShadow(shape: shape, color: .black.opacity((colors.isDark ? 0.28 : 0.1) * frost), radius: 6 + 8 * scale))
         .contentShape(shape)
-        .surface(shape, colors, tintOpacity: 0.85)
-        .background(CardShadow(shape: shape, color: .black.opacity((colors.isDark ? 0.3 : 0.12) * (main ? 1 : 0.6)), radius: main ? 10 : 6, x: 0, y: 2))
-        // The rows beside it step back, so the one under the pointer stands out.
-        .opacity(main ? 1 : 0.6)
+        // Hidden until measured: an island of unknown width drew full length for a frame before it was cut.
+        .opacity(natural == 0 ? 0 : 1)
         .contextMenu { menu }
         .onChange(of: width, initial: true) { _, now in shows(now ?? 0) }
     }
@@ -251,7 +276,11 @@ private struct RailRowContent: View {
 
     private func title(_ colors: Palette) -> some View {
         HStack(spacing: 6) {
-            Text(name).font(.system(size: 13, weight: main ? .semibold : .regular)).foregroundStyle(main ? colors.text : colors.secondary).lineLimit(1)
+            // The sidebar's own text size and one weight, never scaled: only the icon grows. The island's emphasis is
+            // its frost and the ink, which animate, never a size or weight that reflows from one name to the next.
+            Text(name).font(.system(size: RailHover.nameSize, weight: .medium)).foregroundStyle(main ? colors.text : colors.secondary)
+                // A long name fades out at its end, as tabs do in Top Tabs, never three dots.
+                .fadeTruncated()
             if let detail { Text(detail).font(.system(size: 11)).foregroundStyle(colors.secondary).lineLimit(1) }
         }
         .frame(maxWidth: 220, alignment: .leading)

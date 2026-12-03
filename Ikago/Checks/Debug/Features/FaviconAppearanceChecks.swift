@@ -49,6 +49,23 @@ enum FaviconAppearanceChecks {
             if let id = browser.state.activeTabID { browser.closeTab(id) }
         } else { check(false, "fixture page opens") }
 
+        // A site offering several sizes: the sharpest one is picked (icons are drawn up to 28 pt, 2x), a vector one first.
+        let sizesFile = SessionStore.testDirectory.appending(path: "favicon-sizes.html")
+        let sizes = """
+        <!doctype html><title>Sizes</title>
+        <link rel="icon" href="https://sizes.invalid/16.png" sizes="16x16">
+        <link rel="icon" href="https://sizes.invalid/192.png" sizes="192x192">
+        <link rel="icon" href="https://sizes.invalid/32.png" sizes="32x32">
+        """
+        try? sizes.write(to: sizesFile, atomically: true, encoding: .utf8)
+        browser.open(sizesFile.absoluteString, inNewTab: true)
+        try? await Task.sleep(for: .milliseconds(700))
+        if let page = browser.activeController?.page {
+            let pick = try? await page.evaluate(FaviconScript.pick(dark: false)) as? String
+            check(pick == "https://sizes.invalid/192.png", "the page's largest icon is picked")
+            if let id = browser.state.activeTabID { browser.closeTab(id) }
+        } else { check(false, "sizes fixture page opens") }
+
         // Remembered icons are kept per mode, so switching modes never shows the other mode's icon.
         let page = "https://mode-cache.invalid/\(UUID())"
         func icon(_ color: NSColor) -> (NSImage, Data) {

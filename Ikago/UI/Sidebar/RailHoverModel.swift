@@ -53,6 +53,10 @@ final class RailHoverModel {
     private(set) var hovered: RailHoveredItem?
     /// Magnify: the items just above and below it, grown a little with smaller rows.
     private(set) var neighbours: [RailHoveredItem] = []
+    /// Magnify: the rail's own button under the pointer (the key it reported with `reportButton`), grown in place. It is
+    /// read from the pointer like everything else here, never from a button's own hover, which AppKit doesn't end when
+    /// a window covers the button or the app goes to the background.
+    private(set) var hoveredButton: String?
     /// The overlay window is on screen (set by its owner). The rail's own items step aside only then, so Expand's sidebar
     /// that failed to show can never leave the rail blank.
     var overlayOnScreen = false
@@ -122,6 +126,9 @@ final class RailHoverModel {
     /// is for the button, and the overlay window (which the window server routes the pointer to) swallowed it.
     @ObservationIgnored private var buttons: [String: CGRect] = [:]
     func reportButton(_ key: String, frame: CGRect?) { buttons[key] = frame }
+    /// The key a button that grows under Magnify reports with (`RailButtonGrow`); areas that only let clicks through
+    /// (a column of controls) never grow.
+    static let growPrefix = "grow-"
 
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var lastRail: CGRect?
@@ -149,6 +156,7 @@ final class RailHoverModel {
     func reset() {
         phase = .idle
         effect = nil
+        hoveredButton = nil
     }
 
     /// A rail came on screen. Style switches mount the next rail before the last one goes, so the newest is the one to
@@ -275,6 +283,7 @@ final class RailHoverModel {
         timer?.invalidate()
         timer = nil
         lastRail = nil
+        hoveredButton = nil
     }
 
     /// One step: read the pointer and the rail, then move along at most one edge of the graph.
@@ -290,10 +299,12 @@ final class RailHoverModel {
         let onRail = point.map(rail.contains) ?? false
         // Expand opens from anywhere on the rail: the full sidebar it brings has the same controls as the rail's foot.
         // Magnify's rows never cover the rail's own buttons: over them it lets go at once and lets the click through.
-        let overButtons = effect == .magnify && (point.map { point in
-            let height = window.contentView?.bounds.height ?? 0
-            return buttons.values.contains { CGRect(x: $0.minX, y: height - $0.maxY, width: $0.width, height: $0.height).contains(point) }
-        } ?? false)
+        var under: [String: CGRect] = [:]
+        if effect == .magnify, let point { under = buttons(at: point, in: window) }
+        let overButtons = !under.isEmpty
+        // The smallest button there: a grown button is the one the pointer is on, never the column around it.
+        let button = Self.smallestGrower(in: under)
+        if hoveredButton != button { hoveredButton = button }
         let onTiles = !overButtons && (effect == .magnify || onRail)
         let inZone = !overButtons && (onRail || (point.map { zone(rail)?.contains($0) ?? false } ?? false))
         let dragging = isDragging()
@@ -302,6 +313,7 @@ final class RailHoverModel {
         if effect == .magnify && dragging {
             if passingThrough != true { passingThrough = true; onPassThrough?(true) }
             if phase != .idle { phase = .idle }
+            if hoveredButton != nil { hoveredButton = nil }
             return
         }
         // A drag that began on the carousel's own tiles is over: its copy of the rail, kept while its list was the drag's
@@ -313,6 +325,9 @@ final class RailHoverModel {
         // The carousel holds still during a drag: its springs on every tile crossed made dragging stutter.
         if effect == .magnify, inZone, let point, shown, !dragging { follow(point, rail: rail) }
         let now = ContinuousClock.now
+        // Expand's sidebar holds still while the window's own controls are in use (an address being typed in it). Magnify
+        // has nothing of the kind to keep: its rows go with the pointer, whatever else the window is doing.
+        let holds = effect == .expand && holdsChrome()
 
         switch phase {
         case .idle:
@@ -325,9 +340,9 @@ final class RailHoverModel {
                 if effect == .magnify, let point { follow(point, rail: rail) }
             }
         case .open:
-            if !inZone, !holdsChrome() { phase = .leaving(since: now) }
+            if !inZone, !holds { phase = .leaving(since: now) }
         case .leaving(let since):
-            if inZone || holdsChrome() { phase = .open }
+            if inZone || holds { phase = .open }
             else if now - since >= RailHover.leaveGrace { phase = .closing(since: now) }
         case .closing(let since):
             if onRail, onTiles, still { phase = .open }
@@ -370,6 +385,17 @@ final class RailHoverModel {
             onOverlay?(isShown)
         }
         if new == .idle, old != .idle { onRelease?() }
+    }
+
+    private static func smallestGrower(in found: [String: CGRect]) -> String? {
+        let growers = found.filter { $0.key.hasPrefix(growPrefix) }
+        return growers.min { $0.value.width * $0.value.height < $1.value.width * $1.value.height }?.key
+    }
+
+    /// The rail's buttons under a point (window coordinates, from the bottom), by key.
+    private func buttons(at point: NSPoint, in window: NSWindow) -> [String: CGRect] {
+        let height = window.contentView?.bounds.height ?? 0
+        return buttons.filter { CGRect(x: $0.value.minX, y: height - $0.value.maxY, width: $0.value.width, height: $0.value.height).contains(point) }
     }
 
     /// Where the pointer keeps the effect: Expand's sidebar, or the tab row; both grow from the window's left edge.

@@ -55,7 +55,7 @@ struct SidebarView: View {
             }
         }
         .padding(.horizontal, 10)
-        .padding(.top, max(0, 8 - state.frameInset))  // top row stays level with the traffic lights
+        .padding(.top, state.sidebarRowTop)  // top row stays level with the traffic lights
         .padding(.bottom, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background {
@@ -128,7 +128,7 @@ struct SidebarView: View {
     /// Room the traffic lights take at the start of the sidebar's top row. None in full screen, where they are in the
     /// titlebar macOS slides down from the top: the controls beside them move to the row's start.
     static func lightsReserve(state: BrowserState) -> CGFloat {
-        state.isFullScreen ? 0 : max(0, 79 + 8 - CGFloat(state.frameInset) - 10)
+        state.isFullScreen ? 0 : 79 + 8 - 10
     }
 
     /// A group of controls. With `reorder`, each control but the Space dots (which reorder the Spaces themselves) can be
@@ -215,11 +215,6 @@ struct ChromeButton: View {
     /// Off for small buttons inside lists, where glass on every row would be noise.
     var glass = true
     let action: () -> Void
-    @State private var hovering = false
-    @Environment(\.inGlassGroup) private var inGroup
-
-    /// This button is its own piece of glass, which answers the pointer without a separate hover fill.
-    private var isGlass: Bool { glass && colors.glass && !inGroup }
 
     var body: some View {
         Button(action: action) {
@@ -229,14 +224,12 @@ struct ChromeButton: View {
                 // The icon dims when disabled, not the glass under it.
                 .opacity(enabled ? 1 : 0.35)
                 .frame(width: size, height: size)
-                .background(Circle().fill(hovering && enabled && !isGlass ? colors.hover.opacity(1.6) : .clear))
+                .chromeHover(Circle(), colors, glass: glass, enabled: enabled)
                 .contentShape(Circle())
                 .glassControl(Circle(), colors, active: glass, reacts: enabled)
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
-        .onHover { hovering = $0 }
-        .animation(.ikagoQuick, value: hovering)
         .help(help)
     }
 }

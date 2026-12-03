@@ -24,6 +24,31 @@ extension View {
     func glassControl<S: Shape>(_ shape: S, _ colors: Palette, active: Bool = true, reacts: Bool = true) -> some View {
         modifier(GlassControl(shape: shape, colors: colors, active: active, reacts: reacts))
     }
+
+    /// Every chrome control answers the pointer the same way: a control that is its own glass brightens by itself
+    /// (`glassControl`); otherwise (glass off, or inside a glass group) a quiet fill comes up behind it. A menu's label
+    /// passes `glass: false`: the glass under a menu never sees the pointer. Put it before `glassControl`, on the label,
+    /// so the fill sits under the icon.
+    func chromeHover<S: Shape>(_ shape: S, _ colors: Palette, glass: Bool = true, enabled: Bool = true) -> some View {
+        modifier(ChromeHover(shape: shape, colors: colors, glass: glass, enabled: enabled))
+    }
+}
+
+private struct ChromeHover<S: Shape>: ViewModifier {
+    let shape: S
+    let colors: Palette
+    let glass: Bool
+    let enabled: Bool
+    @State private var hovering = false
+    @Environment(\.inGlassGroup) private var inGroup
+
+    func body(content: Content) -> some View {
+        let ownGlass = glass && colors.glass && !inGroup
+        content
+            .background(shape.fill(hovering && enabled && !ownGlass ? colors.hover.opacity(1.6) : .clear))
+            .onHover { hovering = $0 }
+            .animation(.ikagoQuick, value: hovering)
+    }
 }
 
 struct IkagoButtonStyle: PrimitiveButtonStyle {
