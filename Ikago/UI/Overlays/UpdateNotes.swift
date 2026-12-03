@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// What an update changes, one bullet each, from BUILDS.md: on the update card, in the sidebar's update card when it
-/// opens, and in What's New.
+/// What an update changes, one bullet each, from BUILDS.md: on the update card and in the release notes sheets.
 struct UpdateNotesList: View {
     let notes: [String]
     let colors: Palette
@@ -47,10 +46,11 @@ struct KindLabel: View {
     }
 }
 
-/// A 2 pt line: filled to `fraction`, or (unknown) a short piece sliding along it, still under Reduce Motion.
+/// A thin line: filled to `fraction`, or (unknown) a short piece sliding along it, still under Reduce Motion.
 struct UpdateProgressLine: View {
     let fraction: Double?
     let colors: Palette
+    var height: CGFloat = 2
     @State private var slide = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -71,36 +71,99 @@ struct UpdateProgressLine: View {
             }
             .clipShape(Capsule())
         }
-        .frame(height: 2)
+        .frame(height: height)
         .accessibilityHidden(true)
     }
 }
 
-/// What's New in Ikago: the notes of the update that brought the running version, over the window.
+/// A release's notes over the window, roomy enough for a big release: the version, what kind of update it is, every
+/// note, and the actions. What's New and the notes of an update on offer both use it.
+struct ReleaseNotesSheet<Footer: View>: View {
+    let title: String
+    let subtitle: String
+    let summary: UpdateSummary
+    let palette: Palette
+    let close: () -> Void
+    @ViewBuilder let footer: () -> Footer
+    private var colors: Palette { palette.card }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            CardHeader(title: title, subtitle: subtitle, colors: colors, close: close) {
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 26, height: 26)
+            }
+            KindLabel(summary: summary, colors: colors)
+            if summary.notes.isEmpty {
+                Text("This update brings fixes and improvements.").font(.system(size: 12)).foregroundStyle(colors.secondary)
+            } else {
+                UpdateNotesList(notes: summary.notes, colors: colors, maxHeight: 420)
+            }
+            footer()
+        }
+        .padding(20)
+        .frame(width: 480)
+        .modalSurface(colors)
+        .onExitCommand(perform: close)
+    }
+}
+
+/// What's New in Ikago: the notes of the update that brought the running version.
 struct WhatsNewSheet: View {
     let notes: WhatsNew.Notes
+    let palette: Palette
+    let close: () -> Void
+
+    var body: some View {
+        ReleaseNotesSheet(title: "What’s new in Ikago \(notes.version)", subtitle: "Ikago updated itself to this version",
+                          summary: notes.summary, palette: palette, close: close) {
+            CardActions {
+                Button("Done", action: close).buttonStyle(InkButtonStyle(colors: palette.card, prominent: true)).keyboardShortcut(.defaultAction)
+            }
+        }
+    }
+}
+
+/// The notes of the update on offer, from its card in the sidebar's footer, with what can be done with it now: Update
+/// (downloads in the background), Restart once it is ready, or Later.
+struct UpdateNotesSheet: View {
+    let prompt: UpdatePrompt
+    let phase: UpdatePrompt.Phase
+    let summary: UpdateSummary
     let palette: Palette
     let close: () -> Void
     private var colors: Palette { palette.card }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            CardHeader(title: "What’s new in Ikago \(notes.version)", subtitle: "Ikago updated itself to this version", colors: colors, close: close) {
-                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 26, height: 26)
-            }
-            KindLabel(summary: notes.summary, colors: colors)
-            if notes.notes.isEmpty {
-                Text("This update brings fixes and improvements.").font(.system(size: 12)).foregroundStyle(colors.secondary)
-            } else {
-                UpdateNotesList(notes: notes.notes, colors: colors, maxHeight: 360)
-            }
-            CardActions {
-                Button("Done", action: close).buttonStyle(InkButtonStyle(colors: colors, prominent: true)).keyboardShortcut(.defaultAction)
+        ReleaseNotesSheet(title: "Ikago \(summary.version)", subtitle: subtitle, summary: summary, palette: palette, close: close) {
+            switch phase {
+            case .found(_, let ready):
+                CardActions {
+                    if !summary.security && !ready {
+                        Button("Skip This Version") { close(); prompt.skip() }.buttonStyle(CardLinkButtonStyle(colors: colors))
+                    }
+                } trailing: {
+                    Button("Later") { close(); withAnimation(.ikago) { prompt.later() } }.buttonStyle(InkButtonStyle(colors: colors))
+                    Button(ready ? "Restart" : "Update") { close(); prompt.install() }
+                        .buttonStyle(InkButtonStyle(colors: colors, prominent: true)).keyboardShortcut(.defaultAction)
+                }
+            case .downloading(_, let fraction):
+                HStack(spacing: 12) {
+                    UpdateProgressLine(fraction: fraction, colors: colors, height: 4)
+                    Button("Cancel Download") { close(); withAnimation(.ikago) { prompt.later() } }.buttonStyle(InkButtonStyle(colors: colors))
+                }
+            default:
+                UpdateProgressLine(fraction: nil, colors: colors, height: 4)
             }
         }
-        .padding(20)
-        .frame(width: 440)
-        .modalSurface(colors)
-        .onExitCommand(perform: close)
+    }
+
+    private var subtitle: String {
+        switch phase {
+        case .found(_, true): "Downloaded. Restart Ikago to install it, or it installs when you quit."
+        case .found: "Downloads in the background. Nothing closes until you restart."
+        case .downloading(_, let fraction?): "Downloading… \(Int((fraction * 100).rounded()))%"
+        case .downloading: "Downloading…"
+        default: "Installing…"
+        }
     }
 }

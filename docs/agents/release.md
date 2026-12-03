@@ -19,6 +19,10 @@
 - **Updates in the app.** `AppUpdates` runs Sparkle only when Info.plist has a feed and key, never in test mode.
   - The feed is signed, and release notes travel inside it.
   - Ikago draws its own update UI (`AppUpdateDriver`, `UpdateCard`, `SidebarUpdatePill`). Security updates can't be skipped.
+  - Update only downloads and unpacks: `showReadyToInstallAndRelaunch`'s reply waits for Restart, and unanswered (or
+    dismissed with Later) Sparkle installs the update when Ikago quits, so nobody loses open work to an update.
+  - The update shows in one window: the frontmost, or the last frontmost while Ikago is in the background
+    (`UpdatePrompt.presents(in:appearsActive:)`, `host`), so it doesn't vanish when the person switches apps.
   - Sparkle is pinned in `CEF/sparkle-lock.json`.
 - **Secrets** are kept in two places:
   - On the Mac, in the login keychain: the Developer ID certificate, the `ikago-notary` profile and the EdDSA update

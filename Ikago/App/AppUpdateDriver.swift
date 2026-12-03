@@ -39,12 +39,23 @@ struct UpdateSummary: Equatable {
 
     /// What kind of update it is, for the card's label.
     var kind: String {
-        switch (security, notes.contains { !$0.contains("Chromium") }) {
-        case (true, true): "Security update and new features"
+        switch (security, hasFeatures) {
+        case (true, true): "Security update & new features"
         case (true, false): "Security update"
         default: "New in Ikago"
         }
     }
+
+    /// The same, short enough for the sidebar's card.
+    var shortKind: String {
+        switch (security, hasFeatures) {
+        case (true, true): "Security & features"
+        case (true, false): "Security update"
+        default: "New features"
+        }
+    }
+
+    private var hasFeatures: Bool { notes.contains { !$0.contains("Chromium") } }
 }
 
 /// The update card's state (`UpdateCard`), shown in the frontmost window. Each phase keeps the reply Sparkle waits for.
@@ -65,13 +76,17 @@ final class UpdatePrompt {
     static var presentsInBackground = false
     #endif
 
-    /// The update shows in the frontmost window only.
-    func presents(appearsActive: Bool) -> Bool {
+    /// The window that was frontmost last (its `ChromeModel`).
+    @ObservationIgnored var host: ObjectIdentifier?
+
+    /// The update shows in one window: the frontmost, or while Ikago is in the background, the one that was frontmost
+    /// last, so the card stays where it was when the person switches to another app and back.
+    func presents(in chrome: ChromeModel, appearsActive: Bool) -> Bool {
         let hasPhase = phase != nil  // read first, so a view that calls this always follows the phase
         #if DEBUG
         if Self.presentsInBackground { return hasPhase }
         #endif
-        return appearsActive && hasPhase
+        return hasPhase && (appearsActive || (!NSApp.isActive && host == ObjectIdentifier(chrome)))
     }
     /// An update that was found and not installed (Later on the card): Settings ▸ About keeps offering it.
     var available: UpdateSummary?
@@ -79,19 +94,24 @@ final class UpdatePrompt {
     @ObservationIgnored fileprivate var cancel: (() -> Void)?
     @ObservationIgnored fileprivate var acknowledge: (() -> Void)?
     @ObservationIgnored fileprivate var relaunch: ((SPUUserUpdateChoice) -> Void)?
-    @ObservationIgnored fileprivate var installChosen = false
+    /// Restart was chosen on an update already downloaded: it installs as soon as it is unpacked.
+    @ObservationIgnored fileprivate var restartChosen = false
     @ObservationIgnored fileprivate var summary: UpdateSummary?
 
-    /// Update and Relaunch, from the card: the download (if needed) and the install go on by themselves.
+    /// Update downloads the update in the background and waits, so nothing open is lost: Restart installs it, and so
+    /// does quitting Ikago. Restart on an update already downloaded installs and relaunches straight away.
     func install() {
-        installChosen = true
         if let summary = summary ?? available { WhatsNew.shared.remember(summary) }
         if let relaunch { self.relaunch = nil; return relaunch(.install) }
+        if case .found(_, downloaded: true) = phase { restartChosen = true }
         choose?(.install)
         choose = nil
     }
 
-    /// Later: Sparkle reminds again at a later check.
+    /// The update is downloaded and waits for Restart, or for Ikago to quit.
+    var isReady: Bool { if case .found(_, downloaded: true) = phase { true } else { false } }
+
+    /// Later: Sparkle reminds again at a later check. An update already unpacked still installs when Ikago quits.
     func later() {
         choose?(.dismiss)
         relaunch?(.dismiss)
@@ -147,7 +167,7 @@ final class AppUpdateDriver: NSObject, SPUUserDriver {
         prompt.summary = summary
         prompt.cancel = nil
         prompt.choose = reply
-        prompt.installChosen = false
+        prompt.restartChosen = false
         prompt.available = summary
         present(.found(summary, downloaded: state.stage != .notDownloaded))
     }
@@ -189,7 +209,8 @@ final class AppUpdateDriver: NSObject, SPUUserDriver {
     func showReady(toInstallAndRelaunch reply: @escaping (SPUUserUpdateChoice) -> Void) {
         AppUpdates.prepareSparkleFolder()  // the installer is about to create its folder there
         prompt.cancel = nil
-        if prompt.installChosen { return reply(.install) }  // the person already chose Update and Relaunch
+        if prompt.restartChosen { return reply(.install) }  // the person already chose Restart
+        // Waits for Restart. Unanswered, Sparkle installs it when Ikago quits.
         prompt.relaunch = reply
         if let summary = prompt.summary { present(.found(summary, downloaded: true)) }
     }

@@ -26,7 +26,7 @@ struct UpdateCard: View {
         .padding(ModalMetrics.padding)
         .frame(width: ModalMetrics.promptWidth)
         .foregroundStyle(colors.text)
-        .modalSurface(colors, radius: Radius.sheet)
+        .modalSurface(colors)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(title)
         .task(id: isUpToDate) {
@@ -60,7 +60,7 @@ struct UpdateCard: View {
         case .downloading, .installing: "Signed by Ikago and checked before it installs"
         case .upToDate: "You have the latest version, \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")"
         case .failed(let message): message
-        case .found(_, let downloaded): downloaded ? "Restart Ikago to finish" : "Ikago downloads it, then restarts"
+        case .found(_, let downloaded): downloaded ? "Restart to install it, or it installs when you quit" : "Downloads in the background; you restart when ready"
         }
     }
 

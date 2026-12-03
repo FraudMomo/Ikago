@@ -12,121 +12,116 @@ extension UpdatePrompt.Phase {
     }
 }
 
-/// An update in the sidebar's footer: "Update available" (Update downloads it and restarts) or "Update ready" (Restart
-/// finishes it), its version, and one ink button. A click on the card opens it in place into the notes, with Skip This
-/// Version and Later. Close is Later: the card goes until the next check, or Ikago ▸ Check for Updates… brings it back.
-/// Downloading and installing show a thin progress line along its foot.
+/// An update in the sidebar's footer, one line of what it is and one button:
+/// - available: "Ikago 0.10.1 · Security update" and Update, which downloads it in the background;
+/// - downloading or unpacking: a progress bar in place of the second line;
+/// - ready: "Ready to update · Or it installs on quit" and Restart, so nothing open is lost unless the person chooses.
+/// A click on the card opens the release notes over the window (`UpdateNotesSheet`). Close is Later (or Cancel while it
+/// downloads): the card goes until the next check, or Ikago ▸ Check for Updates… brings it back.
 struct SidebarUpdatePill: View {
     let chrome: ChromeModel
     let colors: Palette
     private var prompt: UpdatePrompt { AppUpdates.shared.prompt }
-    @Environment(\.appearsActive) private var appearsActive
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovering = false
 
-    /// An update is ready to show in the footer.
-    static func isShown(appearsActive: Bool) -> Bool {
+    /// An update is ready to show in this window's footer.
+    static func isShown(in chrome: ChromeModel, appearsActive: Bool) -> Bool {
         let prompt = AppUpdates.shared.prompt
-        return prompt.presents(appearsActive: appearsActive) && prompt.phase?.livesInFooter == true
+        return prompt.presents(in: chrome, appearsActive: appearsActive) && prompt.phase?.livesInFooter == true
     }
 
-    private var expanded: Bool { chrome.showsUpdateDetails }
-    private var motion: Animation? { reduceMotion ? nil : .island }
-
     var body: some View {
-        if Self.isShown(appearsActive: appearsActive), let phase = prompt.phase {
+        if let phase = prompt.phase {
             let summary = UpdatePrompt.summary(of: phase)
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 8) {
-                    Button { withAnimation(motion) { chrome.showsUpdateDetails.toggle() } } label: {
-                        HStack(spacing: 9) {
-                            Image(systemName: summary?.security == true ? "checkmark.shield" : "arrow.down.circle")
-                                .font(.system(size: 17)).foregroundStyle(colors.text.opacity(0.8)).frame(width: 22)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(title(phase)).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(colors.text).lineLimit(1)
-                                Text(subtitle(phase, summary)).font(.system(size: 11)).foregroundStyle(colors.secondary).lineLimit(1)
+            HStack(spacing: 8) {
+                Button { withAnimation(.ikago) { chrome.showsUpdateNotes = true } } label: {
+                    HStack(spacing: 9) {
+                        Image(systemName: symbol(phase, summary))
+                            .font(.system(size: 16)).foregroundStyle(colors.text.opacity(0.8)).frame(width: 22)
+                            .contentTransition(.symbolEffect(.replace))
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(spacing: 6) {
+                                Text(title(phase, summary)).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(colors.text)
+                                    .fadeTruncated()
+                                Spacer(minLength: 0)
+                                if case .downloading(_, let fraction?) = phase {
+                                    Text("\(Int((fraction * 100).rounded()))%").font(.system(size: 11).monospacedDigit())
+                                        .foregroundStyle(colors.secondary).fixedSize()
+                                }
                             }
-                            Spacer(minLength: 0)
+                            second(phase, summary)
                         }
-                        .contentShape(Rectangle())
+                        Spacer(minLength: 0)
                     }
-                    .buttonStyle(.plain)
-                    .help(expanded ? "Hide the notes" : "What’s in this update")
-                    if case .found(_, let downloaded) = phase {
-                        Button(downloaded ? "Restart" : "Update") { prompt.install() }
-                            .buttonStyle(InkButtonStyle(colors: colors, prominent: true, compact: true))
-                            .help(downloaded ? "Restart Ikago to finish the update" : "Download the update, then restart Ikago")
-                    }
+                    .padding(.leading, 10).padding(.vertical, 8)
+                    .contentShape(Rectangle())
                 }
-                .padding(.horizontal, 10).frame(height: 46)
-                .overlay(alignment: .bottom) { progress(phase).padding(.horizontal, 14).padding(.bottom, 6) }
-                if expanded {
-                    details(phase, summary)
-                        .padding(.horizontal, 10).padding(.bottom, 10)
-                        .transition(.opacity.combined(with: .offset(y: 6)))
+                .buttonStyle(PressDip())
+                .help("Release notes")
+                .layoutPriority(1)
+                if case .found(_, let ready) = phase {
+                    Button(ready ? "Restart" : "Update") { withAnimation(.ikago) { prompt.install() } }
+                        .buttonStyle(InkButtonStyle(colors: colors, prominent: true, compact: true))
+                        .fixedSize()
+                        .help(ready ? "Restart Ikago now to install the update; your tabs come back" : "Download the update in the background")
                 }
             }
-            .footerCard(colors, expanded: expanded)
-            .footerClose(hovering && !expanded, label: "Later") { later() }
+            .padding(.trailing, 10).frame(minHeight: 50)
+            // The whole card answers the pointer, so it reads as something to click.
+            .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(colors.text.opacity(hovering ? 0.06 : 0)))
+            .footerCard(colors)
+            .footerClose(hovering && closeLabel(phase) != nil, label: closeLabel(phase) ?? "") { later() }
             .onHover { hovering = $0 }
             .animation(reduceMotion ? nil : .ikagoQuick, value: hovering)
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("\(title(phase)), \(subtitle(phase, summary))")
+            .accessibilityLabel(title(phase, summary))
             .transition(.opacity.combined(with: .scale(scale: 0.97)))
         }
     }
 
     private func later() {
-        withAnimation(motion) {
-            chrome.showsUpdateDetails = false
-            prompt.later()
-        }
+        withAnimation(reduceMotion ? nil : .island) { prompt.later() }
     }
 
-    @ViewBuilder private func details(_ phase: UpdatePrompt.Phase, _ summary: UpdateSummary?) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if let summary {
-                KindLabel(summary: summary, colors: colors)
-                if !summary.notes.isEmpty { UpdateNotesList(notes: summary.notes, colors: colors, maxHeight: 200) }
-            }
-            HStack(spacing: 8) {
-                switch phase {
-                case .found(let summary, _):
-                    if !summary.security {
-                        Button("Skip This Version") { chrome.showsUpdateDetails = false; prompt.skip() }
-                            .buttonStyle(CardLinkButtonStyle(colors: colors))
-                    }
-                    Spacer(minLength: 0)
-                    Button("Later") { later() }.buttonStyle(InkButtonStyle(colors: colors, compact: true))
-                case .downloading:
-                    Spacer(minLength: 0)
-                    Button("Cancel Download") { later() }.buttonStyle(InkButtonStyle(colors: colors, compact: true))
-                default:
-                    Text("Signed by Ikago and checked before it installs").font(.system(size: 11)).foregroundStyle(colors.secondary)
-                }
-            }
-        }
-    }
-
-    private func title(_ phase: UpdatePrompt.Phase) -> String {
+    private func closeLabel(_ phase: UpdatePrompt.Phase) -> String? {
         switch phase {
-        case .found(_, let downloaded): downloaded ? "Update ready" : "Update available"
-        case .downloading: "Downloading update"
-        default: "Installing update"
+        case .found: "Later"
+        case .downloading: "Cancel Download"
+        default: nil
         }
     }
 
-    private func subtitle(_ phase: UpdatePrompt.Phase, _ summary: UpdateSummary?) -> String {
+    private func symbol(_ phase: UpdatePrompt.Phase, _ summary: UpdateSummary?) -> String {
+        switch phase {
+        case .found(_, true), .installing: "arrow.trianglehead.2.clockwise"
+        case .downloading: "arrow.down.circle"
+        default: summary?.security == true ? "checkmark.shield" : "sparkles"
+        }
+    }
+
+    private func title(_ phase: UpdatePrompt.Phase, _ summary: UpdateSummary?) -> String {
         let version = summary.map { "Ikago \($0.version)" } ?? "Ikago"
-        if case .downloading(_, let fraction?) = phase { return "\(version) · \(Int((fraction * 100).rounded()))%" }
-        return version
+        switch phase {
+        case .found(_, true): return "Ready to update"
+        case .found: return version
+        case .downloading: return "Downloading"
+        default: return "Installing"
+        }
     }
 
-    @ViewBuilder private func progress(_ phase: UpdatePrompt.Phase) -> some View {
+    /// The second line: what kind of update, what happens next, or its progress.
+    @ViewBuilder private func second(_ phase: UpdatePrompt.Phase, _ summary: UpdateSummary?) -> some View {
         switch phase {
-        case .downloading(_, let fraction): UpdateProgressLine(fraction: fraction, colors: colors)
-        case .installing: UpdateProgressLine(fraction: nil, colors: colors)
-        default: EmptyView()
+        case .downloading(_, let fraction):
+            UpdateProgressLine(fraction: fraction, colors: colors, height: 4).padding(.vertical, 4)
+        case .installing:
+            UpdateProgressLine(fraction: nil, colors: colors, height: 4).padding(.vertical, 4)
+        case .found(_, let ready):
+            Text(ready ? "Or it installs on quit" : summary?.shortKind ?? "Update available")
+                .font(.system(size: 11)).foregroundStyle(colors.secondary).fadeTruncated()
+        default:
+            EmptyView()
         }
     }
 }
@@ -165,5 +160,17 @@ struct UpdatedPill: View {
             .accessibilityLabel("Ikago updated to version \(notes.version)")
             .transition(.opacity.combined(with: .scale(scale: 0.97)))
         }
+    }
+}
+
+/// A card that opens something: it dips a little while pressed.
+private struct PressDip: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
+            .opacity(configuration.isPressed ? 0.85 : 1)
+            .animation(.ikagoQuick, value: configuration.isPressed)
     }
 }
