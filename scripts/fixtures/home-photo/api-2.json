@@ -1,0 +1,99 @@
+{
+ "batchcomplete": true,
+ "query": {
+  "pages": [
+   {
+    "pageid": 1021,
+    "ns": 6,
+    "title": "File:Second batch dawn.jpg",
+    "index": 21,
+    "imageinfo": [
+     {
+      "size": 4123456,
+      "width": 4800,
+      "height": 3200,
+      "thumburl": "__BASE__/img/b.jpg",
+      "thumbwidth": 3840,
+      "thumbheight": 2560,
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Second_batch_dawn.jpg",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Second_batch_dawn.jpg",
+      "descriptionshorturl": "https://commons.wikimedia.org/w/index.php?curid=1021",
+      "mime": "image/jpeg",
+      "extmetadata": {
+       "ObjectName": {
+        "value": "Second batch dawn",
+        "source": "mediawiki-metadata",
+        "hidden": ""
+       },
+       "Artist": {
+        "value": "<a href=\"//commons.wikimedia.org/wiki/User:Jane_Doe\" title=\"User:Jane Doe\">Jane Doe</a>",
+        "source": "commonsmetadata-extension"
+       },
+       "LicenseShortName": {
+        "value": "CC BY-SA 3.0",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       },
+       "LicenseUrl": {
+        "value": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       },
+       "AttributionRequired": {
+        "value": "true",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 1022,
+    "ns": 6,
+    "title": "File:Second batch dusk.jpg",
+    "index": 22,
+    "imageinfo": [
+     {
+      "size": 4123456,
+      "width": 3600,
+      "height": 2000,
+      "thumburl": "__BASE__/img/c.jpg",
+      "thumbwidth": 3840,
+      "thumbheight": 2133,
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Second_batch_dusk.jpg",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Second_batch_dusk.jpg",
+      "descriptionshorturl": "https://commons.wikimedia.org/w/index.php?curid=1022",
+      "mime": "image/jpeg",
+      "extmetadata": {
+       "ObjectName": {
+        "value": "Second batch dusk",
+        "source": "mediawiki-metadata",
+        "hidden": ""
+       },
+       "Artist": {
+        "value": "<a href=\"//commons.wikimedia.org/wiki/User:Jane_Doe\" title=\"User:Jane Doe\">Jane Doe</a>",
+        "source": "commonsmetadata-extension"
+       },
+       "LicenseShortName": {
+        "value": "CC BY-SA 3.0",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       },
+       "LicenseUrl": {
+        "value": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       },
+       "AttributionRequired": {
+        "value": "true",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       }
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

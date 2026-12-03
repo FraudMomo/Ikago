@@ -16,6 +16,14 @@
 - **Network.** HTTPS policies, tracker and cookie rules are WebKit content rule lists, plus CEF request handlers on
   Chromium. Third-party cookies are blocked on both. Phishing lists (`SiteSafety`, `ThreatHosts`) download and match
   on this Mac; no address is sent anywhere.
+- **Home photo of the day** is the one feature that fetches pictures on its own, so it is off until the person turns it on
+  and forgets everything when they turn it off. It contacts only Wikimedia (`commons.wikimedia.org`, `thumb.` and
+  `upload.wikimedia.org`) with its own ephemeral session: no cookies, credentials or cache, a User-Agent that names Ikago
+  and its public project page, never on Low Data Mode, one request at a time. Nothing about the person is sent; the
+  request is the same for everyone except a random starting letter. Its cache (`HomePhoto/`, candidates and two
+  photos) is public data in plain files beside the session, not in it. See `page-features.md`.
+- **Engine suggestions** keep two optional preferences (`suggestsWebKit`, `siteSuggestionsOff`): a list of registrable sites,
+  never an address or page. Private windows save neither; their "don't ask" (the card's ×) lasts for the window.
 - **Passwords.** Two sources (`PasswordSource`): Apple Passwords on WebKit, or Ikago's own `PasswordVault`, where each
   password is sealed to a Secure Enclave key that needs Touch ID per fill. `PasswordKeyScript` and `FormFillScript`
   run in isolated worlds and get values as call arguments. Saving and strong passwords are `PasswordSaving` and
@@ -44,7 +52,11 @@
   `~/.claude.json`, `~/.codex/config.toml`), keeps the rest of the file and its permissions, and refuses a file it can't
   parse. Those files hold the token in plain text, in that agent's own storage, as when the person copies the setup by
   hand. Entries already there are rewritten when the token is reset or the port changes; an agent never connected is
-  never written. Agents open their tabs in the Agents group (`tabs-and-sidebar.md`); closing the group stops them there.
+  never written. Agents open their tabs in the Agents group (`tabs-and-sidebar.md`); closing the group stops them there, hiding it
+  doesn't. `DELETE /mcp` with the session id (same token, host and origin checks; 404 for an unknown session) ends a
+  session, and an agent with no live session left, or silent for five minutes, is done: its tabs are released and its
+  group fades out. `ikago-mcp` sends the DELETE when its input closes or it gets SIGTERM; Claude Code and Codex talk
+  HTTP directly and rely on the silence timer.
   Tests use a temporary home folder, never the real one, and take a free port of their own.
 
 ## Traps

@@ -28,6 +28,9 @@ Besides the websites you visit, Ikago connects only to:
   requested without cookies.
 - **The Chrome Web Store,** to install extensions you choose and check them for updates once a day.
 - **Artwork for media** a page is playing, fetched from the address the page gives, without cookies.
+- **Wikimedia Commons,** only if you turn on Photo of the day for Ikago Home (off by default). Ikago asks for a list of
+  featured landscape photos about once a month and downloads one photo a day, without cookies and without anything
+  about you.
 
 Websites you visit see what any website sees in a browser. Ikago blocks third-party cookies and known trackers in both
 engines.

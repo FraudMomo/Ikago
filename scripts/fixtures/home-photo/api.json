@@ -1,0 +1,661 @@
+{
+ "batchcomplete": false,
+ "continue": {
+  "gcmcontinue": "file|4d4953545920|99+7",
+  "continue": "gcmcontinue||"
+ },
+ "query": {
+  "pages": [
+   {
+    "pageid": 1001,
+    "ns": 6,
+    "title": "File:Sunrise over the Alps.jpg",
+    "index": 1,
+    "imageinfo": [
+     {
+      "size": 4123456,
+      "width": 5472,
+      "height": 3648,
+      "thumburl": "__BASE__/img/a.jpg",
+      "thumbwidth": 3840,
+      "thumbheight": 2560,
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Sunrise_over_the_Alps.jpg",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Sunrise_over_the_Alps.jpg",
+      "descriptionshorturl": "https://commons.wikimedia.org/w/index.php?curid=1001",
+      "mime": "image/jpeg",
+      "extmetadata": {
+       "ObjectName": {
+        "value": "Sunrise over the Alps",
+        "source": "mediawiki-metadata",
+        "hidden": ""
+       },
+       "Artist": {
+        "value": "<a href=\"//commons.wikimedia.org/wiki/User:Jane_Doe\" title=\"User:Jane Doe\">Jane Doe</a>",
+        "source": "commonsmetadata-extension"
+       },
+       "LicenseShortName": {
+        "value": "CC BY-SA 3.0",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       },
+       "LicenseUrl": {
+        "value": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       },
+       "AttributionRequired": {
+        "value": "true",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 1002,
+    "ns": 6,
+    "title": "File:Misty valley in Autumn.jpg",
+    "index": 2,
+    "imageinfo": [
+     {
+      "size": 4123456,
+      "width": 4000,
+      "height": 2000,
+      "thumburl": "__BASE__/img/b.jpg",
+      "thumbwidth": 3840,
+      "thumbheight": 1920,
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Misty_valley_in_Autumn.jpg",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Misty_valley_in_Autumn.jpg",
+      "descriptionshorturl": "https://commons.wikimedia.org/w/index.php?curid=1002",
+      "mime": "image/jpeg",
+      "extmetadata": {
+       "ObjectName": {
+        "value": "Misty valley in Autumn",
+        "source": "mediawiki-metadata",
+        "hidden": ""
+       },
+       "Artist": {
+        "value": "<span>Ren&#233; &amp; Co</span> <a href=\"//commons.wikimedia.org/wiki/User:X\">(<i>talk</i>)</a>",
+        "source": "commonsmetadata-extension"
+       },
+       "LicenseShortName": {
+        "value": "CC BY 4.0",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       },
+       "LicenseUrl": {
+        "value": "https://creativecommons.org/licenses/by/4.0",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       },
+       "AttributionRequired": {
+        "value": "true",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 1003,
+    "ns": 6,
+    "title": "File:Lake at noon.png",
+    "index": 3,
+    "imageinfo": [
+     {
+      "size": 4123456,
+      "width": 3000,
+      "height": 1600,
+      "thumburl": "__BASE__/img/d.png",
+      "thumbwidth": 3840,
+      "thumbheight": 2048,
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Lake_at_noon.png",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Lake_at_noon.png",
+      "descriptionshorturl": "https://commons.wikimedia.org/w/index.php?curid=1003",
+      "mime": "image/png",
+      "extmetadata": {
+       "ObjectName": {
+        "value": "Lake at noon",
+        "source": "mediawiki-metadata",
+        "hidden": ""
+       },
+       "Artist": {
+        "value": "<a href=\"//commons.wikimedia.org/wiki/User:Jane_Doe\" title=\"User:Jane Doe\">Jane Doe</a>",
+        "source": "commonsmetadata-extension"
+       },
+       "LicenseShortName": {
+        "value": "Public domain",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       },
+       "LicenseUrl": {
+        "value": "",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       },
+       "AttributionRequired": {
+        "value": "true",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 1004,
+    "ns": 6,
+    "title": "File:Small hills.jpg",
+    "index": 4,
+    "imageinfo": [
+     {
+      "size": 900000,
+      "width": 2000,
+      "height": 1200,
+      "thumburl": "__BASE__/img/c.jpg",
+      "thumbwidth": 2000,
+      "thumbheight": 1200,
+      "url": "__BASE__/img/c.jpg",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Small_hills.jpg",
+      "descriptionshorturl": "https://commons.wikimedia.org/w/index.php?curid=1004",
+      "mime": "image/jpeg",
+      "extmetadata": {
+       "ObjectName": {
+        "value": "Small hills",
+        "source": "mediawiki-metadata",
+        "hidden": ""
+       },
+       "Artist": {
+        "value": "Anonymous &lt;3 hills",
+        "source": "commonsmetadata-extension"
+       },
+       "LicenseShortName": {
+        "value": "CC BY-SA 3.0",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       },
+       "LicenseUrl": {
+        "value": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       },
+       "AttributionRequired": {
+        "value": "true",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 1005,
+    "ns": 6,
+    "title": "File:Portrait tree.jpg",
+    "index": 5,
+    "imageinfo": [
+     {
+      "size": 4123456,
+      "width": 2000,
+      "height": 3000,
+      "thumburl": "__BASE__/img/a.jpg",
+      "thumbwidth": 3840,
+      "thumbheight": 5760,
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Portrait_tree.jpg",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Portrait_tree.jpg",
+      "descriptionshorturl": "https://commons.wikimedia.org/w/index.php?curid=1005",
+      "mime": "image/jpeg",
+      "extmetadata": {
+       "ObjectName": {
+        "value": "Portrait tree",
+        "source": "mediawiki-metadata",
+        "hidden": ""
+       },
+       "Artist": {
+        "value": "<a href=\"//commons.wikimedia.org/wiki/User:Jane_Doe\" title=\"User:Jane Doe\">Jane Doe</a>",
+        "source": "commonsmetadata-extension"
+       },
+       "LicenseShortName": {
+        "value": "CC BY-SA 3.0",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       },
+       "LicenseUrl": {
+        "value": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       },
+       "AttributionRequired": {
+        "value": "true",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 1006,
+    "ns": 6,
+    "title": "File:Wide panorama.jpg",
+    "index": 6,
+    "imageinfo": [
+     {
+      "size": 4123456,
+      "width": 9000,
+      "height": 1000,
+      "thumburl": "__BASE__/img/a.jpg",
+      "thumbwidth": 3840,
+      "thumbheight": 426,
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Wide_panorama.jpg",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Wide_panorama.jpg",
+      "descriptionshorturl": "https://commons.wikimedia.org/w/index.php?curid=1006",
+      "mime": "image/jpeg",
+      "extmetadata": {
+       "ObjectName": {
+        "value": "Wide panorama",
+        "source": "mediawiki-metadata",
+        "hidden": ""
+       },
+       "Artist": {
+        "value": "<a href=\"//commons.wikimedia.org/wiki/User:Jane_Doe\" title=\"User:Jane Doe\">Jane Doe</a>",
+        "source": "commonsmetadata-extension"
+       },
+       "LicenseShortName": {
+        "value": "CC BY-SA 3.0",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       },
+       "LicenseUrl": {
+        "value": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       },
+       "AttributionRequired": {
+        "value": "true",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 1007,
+    "ns": 6,
+    "title": "File:Scanned map.tif",
+    "index": 7,
+    "imageinfo": [
+     {
+      "size": 4123456,
+      "width": 4000,
+      "height": 2500,
+      "thumburl": "__BASE__/img/a.jpg",
+      "thumbwidth": 3840,
+      "thumbheight": 2400,
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Scanned_map.tif",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Scanned_map.tif",
+      "descriptionshorturl": "https://commons.wikimedia.org/w/index.php?curid=1007",
+      "mime": "image/tiff",
+      "extmetadata": {
+       "ObjectName": {
+        "value": "Scanned map",
+        "source": "mediawiki-metadata",
+        "hidden": ""
+       },
+       "Artist": {
+        "value": "<a href=\"//commons.wikimedia.org/wiki/User:Jane_Doe\" title=\"User:Jane Doe\">Jane Doe</a>",
+        "source": "commonsmetadata-extension"
+       },
+       "LicenseShortName": {
+        "value": "CC BY-SA 3.0",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       },
+       "LicenseUrl": {
+        "value": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       },
+       "AttributionRequired": {
+        "value": "true",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 1008,
+    "ns": 6,
+    "title": "File:Too narrow.jpg",
+    "index": 8,
+    "imageinfo": [
+     {
+      "size": 4123456,
+      "width": 1500,
+      "height": 900,
+      "thumburl": "__BASE__/img/a.jpg",
+      "thumbwidth": 1500,
+      "thumbheight": 900,
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Too_narrow.jpg",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Too_narrow.jpg",
+      "descriptionshorturl": "https://commons.wikimedia.org/w/index.php?curid=1008",
+      "mime": "image/jpeg",
+      "extmetadata": {
+       "ObjectName": {
+        "value": "Too narrow",
+        "source": "mediawiki-metadata",
+        "hidden": ""
+       },
+       "Artist": {
+        "value": "<a href=\"//commons.wikimedia.org/wiki/User:Jane_Doe\" title=\"User:Jane Doe\">Jane Doe</a>",
+        "source": "commonsmetadata-extension"
+       },
+       "LicenseShortName": {
+        "value": "CC BY-SA 3.0",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       },
+       "LicenseUrl": {
+        "value": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       },
+       "AttributionRequired": {
+        "value": "true",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 1009,
+    "ns": 6,
+    "title": "File:Huge original.jpg",
+    "index": 9,
+    "imageinfo": [
+     {
+      "size": 30000000,
+      "width": 2400,
+      "height": 1400,
+      "thumburl": "__BASE__/img/a.jpg",
+      "thumbwidth": 2400,
+      "thumbheight": 1400,
+      "url": "__BASE__/img/a.jpg",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Huge_original.jpg",
+      "descriptionshorturl": "https://commons.wikimedia.org/w/index.php?curid=1009",
+      "mime": "image/jpeg",
+      "extmetadata": {
+       "ObjectName": {
+        "value": "Huge original",
+        "source": "mediawiki-metadata",
+        "hidden": ""
+       },
+       "Artist": {
+        "value": "<a href=\"//commons.wikimedia.org/wiki/User:Jane_Doe\" title=\"User:Jane Doe\">Jane Doe</a>",
+        "source": "commonsmetadata-extension"
+       },
+       "LicenseShortName": {
+        "value": "CC BY-SA 3.0",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       },
+       "LicenseUrl": {
+        "value": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       },
+       "AttributionRequired": {
+        "value": "true",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 1010,
+    "ns": 6,
+    "title": "File:Negative width.jpg",
+    "index": 10,
+    "imageinfo": [
+     {
+      "size": 4123456,
+      "width": -3000,
+      "height": 2000,
+      "thumburl": "__BASE__/img/a.jpg",
+      "thumbwidth": 3840,
+      "thumbheight": -2560,
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Negative_width.jpg",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Negative_width.jpg",
+      "descriptionshorturl": "https://commons.wikimedia.org/w/index.php?curid=1010",
+      "mime": "image/jpeg",
+      "extmetadata": {
+       "ObjectName": {
+        "value": "Negative width",
+        "source": "mediawiki-metadata",
+        "hidden": ""
+       },
+       "Artist": {
+        "value": "<a href=\"//commons.wikimedia.org/wiki/User:Jane_Doe\" title=\"User:Jane Doe\">Jane Doe</a>",
+        "source": "commonsmetadata-extension"
+       },
+       "LicenseShortName": {
+        "value": "CC BY-SA 3.0",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       },
+       "LicenseUrl": {
+        "value": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       },
+       "AttributionRequired": {
+        "value": "true",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 1011,
+    "ns": 6,
+    "title": "File:Huge width.jpg",
+    "index": 11,
+    "imageinfo": [
+     {
+      "size": 4123456,
+      "width": 1e+300,
+      "height": 2000,
+      "thumburl": "__BASE__/img/a.jpg",
+      "thumbwidth": 3840,
+      "thumbheight": 0,
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Huge_width.jpg",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Huge_width.jpg",
+      "descriptionshorturl": "https://commons.wikimedia.org/w/index.php?curid=1011",
+      "mime": "image/jpeg",
+      "extmetadata": {
+       "ObjectName": {
+        "value": "Huge width",
+        "source": "mediawiki-metadata",
+        "hidden": ""
+       },
+       "Artist": {
+        "value": "<a href=\"//commons.wikimedia.org/wiki/User:Jane_Doe\" title=\"User:Jane Doe\">Jane Doe</a>",
+        "source": "commonsmetadata-extension"
+       },
+       "LicenseShortName": {
+        "value": "CC BY-SA 3.0",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       },
+       "LicenseUrl": {
+        "value": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       },
+       "AttributionRequired": {
+        "value": "true",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 1012,
+    "ns": 6,
+    "title": "File:Elsewhere.jpg",
+    "index": 12,
+    "imageinfo": [
+     {
+      "size": 4123456,
+      "width": 4000,
+      "height": 2500,
+      "thumburl": "https://evil.example/x.jpg",
+      "thumbwidth": 3840,
+      "thumbheight": 2400,
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Elsewhere.jpg",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:Elsewhere.jpg",
+      "descriptionshorturl": "https://commons.wikimedia.org/w/index.php?curid=1012",
+      "mime": "image/jpeg",
+      "extmetadata": {
+       "ObjectName": {
+        "value": "Elsewhere",
+        "source": "mediawiki-metadata",
+        "hidden": ""
+       },
+       "Artist": {
+        "value": "<a href=\"//commons.wikimedia.org/wiki/User:Jane_Doe\" title=\"User:Jane Doe\">Jane Doe</a>",
+        "source": "commonsmetadata-extension"
+       },
+       "LicenseShortName": {
+        "value": "CC BY-SA 3.0",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       },
+       "LicenseUrl": {
+        "value": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       },
+       "AttributionRequired": {
+        "value": "true",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 1013,
+    "ns": 6,
+    "title": "File:No artist.jpg",
+    "index": 13,
+    "imageinfo": [
+     {
+      "size": 4123456,
+      "width": 4000,
+      "height": 2500,
+      "thumburl": "__BASE__/img/a.jpg",
+      "thumbwidth": 3840,
+      "thumbheight": 2400,
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/No_artist.jpg",
+      "descriptionurl": "https://commons.wikimedia.org/wiki/File:No_artist.jpg",
+      "descriptionshorturl": "https://commons.wikimedia.org/w/index.php?curid=1013",
+      "mime": "image/jpeg",
+      "extmetadata": {
+       "ObjectName": {
+        "value": "No artist",
+        "source": "mediawiki-metadata",
+        "hidden": ""
+       },
+       "Artist": {
+        "value": "<br/>  ",
+        "source": "commonsmetadata-extension"
+       },
+       "LicenseShortName": {
+        "value": "CC BY-SA 3.0",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       },
+       "LicenseUrl": {
+        "value": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       },
+       "AttributionRequired": {
+        "value": "true",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       }
+      }
+     }
+    ]
+   },
+   {
+    "pageid": 1014,
+    "ns": 6,
+    "title": "File:No imageinfo.jpg",
+    "index": 14
+   },
+   {
+    "pageid": 1015,
+    "ns": 6,
+    "title": "File:Page elsewhere.jpg",
+    "index": 15,
+    "imageinfo": [
+     {
+      "size": 4123456,
+      "width": 4000,
+      "height": 2500,
+      "thumburl": "__BASE__/img/a.jpg",
+      "thumbwidth": 3840,
+      "thumbheight": 2400,
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Page_elsewhere.jpg",
+      "descriptionurl": "https://evil.example/wiki/File:X.jpg",
+      "descriptionshorturl": "https://commons.wikimedia.org/w/index.php?curid=1015",
+      "mime": "image/jpeg",
+      "extmetadata": {
+       "ObjectName": {
+        "value": "Page elsewhere",
+        "source": "mediawiki-metadata",
+        "hidden": ""
+       },
+       "Artist": {
+        "value": "<a href=\"//commons.wikimedia.org/wiki/User:Jane_Doe\" title=\"User:Jane Doe\">Jane Doe</a>",
+        "source": "commonsmetadata-extension"
+       },
+       "LicenseShortName": {
+        "value": "CC BY-SA 3.0",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       },
+       "LicenseUrl": {
+        "value": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       },
+       "AttributionRequired": {
+        "value": "true",
+        "source": "commonsmetadata-extension",
+        "hidden": ""
+       }
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

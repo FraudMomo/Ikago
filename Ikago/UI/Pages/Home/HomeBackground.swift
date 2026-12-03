@@ -85,7 +85,9 @@ struct HomeBackdrop: View {
         let preset = prefs.homeBackgroundPreset.flatMap(HomeBackground.Preset.init(rawValue:))
         ZStack {
             state.palette.pageBackground
-            if let image = preset?.image ?? (prefs.homeBackgroundImage == true && version >= 0 ? HomeBackground.image : nil) {
+            if prefs.homePhoto == true, let photo = HomePhoto.shared.image {
+                HomePhotoLayer(image: photo, blur: blur).transition(.opacity)
+            } else if let image = preset?.image ?? (prefs.homeBackgroundImage == true && version >= 0 ? HomeBackground.image : nil) {
                 Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
                     .blur(radius: blur ? 28 : 0, opaque: true)
                     // A light veil in the page's mode keeps the names readable over any picture.

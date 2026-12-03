@@ -11,14 +11,8 @@ struct CustomizeSection: View {
         let colors = state.palette
         let tabs = state.usesTabsLayout
         PageSection(title: "Customize",
-                    footer: "Drag items into a row, into or beside the address field, or into the icons-only sidebar. Drag the address between the sidebar and above the page. Hover and click − to remove; click an item in Available to add it.") {
+                    footer: "Drag items into a row or a column, into or beside the address field, or onto the icons-only sidebar. Drag the address between the sidebar and above the page. Hover and click − to remove; click an item in Available to add it.") {
             VStack(alignment: .leading, spacing: 16) {
-                HStack {
-                    Spacer()
-                    Button("Reset to Default") { withAnimation(.ikago) { state.chromeLayout = ChromeLayout() } }
-                        .controlSize(.small)
-                        .disabled(state.chromeLayout == ChromeLayout())
-                }
                 ScrollView(.horizontal) {
                     Group {
                         if tabs { TabsMockup(state: state, colors: colors) } else { SidebarMockup(state: state, colors: colors) }
@@ -30,10 +24,19 @@ struct CustomizeSection: View {
                 .padding(14)
                 .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(colors.tint))
                 .environment(\.colorScheme, colors.isDark ? .dark : .light)
-                CustomizeExtras(state: state, colors: colors)
-                AvailableTray(state: state, colors: colors,
-                              zones: tabs ? ChromeZone.toolbarRow : ChromeZone.sidebarRows,
-                              home: tabs ? .toolbarTrailing : .sidebarTop)
+                HStack {
+                    Spacer()
+                    Button("Reset to Default") { withAnimation(.ikago) { state.chromeLayout = ChromeLayout() } }
+                        .controlSize(.small)
+                        .disabled(state.chromeLayout == ChromeLayout())
+                }
+                if tabs {
+                    // Each place has its own list: a control can be in the toolbar and on the icon sidebar at once.
+                    AvailableTray(state: state, colors: colors, title: "Toolbar and tab row", zones: ChromeZone.toolbarRow, home: .toolbarTrailing)
+                    AvailableTray(state: state, colors: colors, title: "Icon sidebar", zones: ChromeZone.railPlaces, home: .rail)
+                } else {
+                    AvailableTray(state: state, colors: colors, title: "Available", zones: ChromeZone.sidebarRows, home: .sidebarTop)
+                }
             }
             .padding(.vertical, 16)
         }
@@ -264,6 +267,7 @@ private struct ItemChip: View {
 private struct AvailableTray: View {
     let state: BrowserState
     let colors: Palette
+    let title: String
     let zones: [ChromeZone]
     /// Where a click adds an item.
     let home: ChromeZone
@@ -271,26 +275,28 @@ private struct AvailableTray: View {
 
     var body: some View {
         let items = state.chromeLayout.available(in: zones)
-        ScrollView(.horizontal) { HStack(spacing: 8) {
-            Text("Available").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title == "Available" ? title : "Available: \(title)").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
             if items.isEmpty {
                 Text("Everything is in use. Drag an item here to remove it.").font(.system(size: 12)).foregroundStyle(.tertiary)
             }
-            ForEach(items) { item in
-                Button { add(item) } label: {
-                    Label(item.name, systemImage: item.symbol)
-                        .font(.system(size: 12))
-                        .padding(.horizontal, 10).padding(.vertical, 5)
-                        .background(Capsule().fill(Color.primary.opacity(0.06)))
-                        .contentShape(Capsule())
+            // The chips wrap onto more lines, so every one is whole.
+            FlowLayout(spacing: 8) {
+                ForEach(items) { item in
+                    Button { add(item) } label: {
+                        Label(item.name, systemImage: item.symbol)
+                            .font(.system(size: 12))
+                            .padding(.horizontal, 10).padding(.vertical, 5)
+                            .background(Capsule().fill(Color.primary.opacity(0.06)))
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .draggable(item.rawValue) { ChipPreview(item: item) }
+                    .help("Click or drag to add")
                 }
-                .buttonStyle(.plain)
-                .draggable(item.rawValue) { ChipPreview(item: item) }
-                .help("Click or drag to add")
             }
-            Spacer(minLength: 0)
-        } }
-        .scrollIndicators(.never)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(8)
         .background(RoundedRectangle(cornerRadius: Radius.row, style: .continuous)
             .strokeBorder(targeted ? Color.red.opacity(0.6) : .clear, style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
@@ -308,6 +314,47 @@ private struct AvailableTray: View {
 
 // MARK: - Mockup pieces
 
+/// Lays its views out left to right, starting a new line when one doesn't fit.
+private struct FlowLayout: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = arrange(subviews, width: proposal.width ?? .infinity)
+        return CGSize(width: proposal.width ?? rows.map(\.width).max() ?? 0, height: rows.last.map { $0.y + $0.height } ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for row in arrange(subviews, width: bounds.width) {
+            for (index, x) in row.items {
+                subviews[index].place(at: CGPoint(x: bounds.minX + x, y: bounds.minY + row.y), proposal: .unspecified)
+            }
+        }
+    }
+
+    private struct Row { var items: [(index: Int, x: CGFloat)] = []; var y: CGFloat = 0; var width: CGFloat = 0; var height: CGFloat = 0 }
+
+    private func arrange(_ subviews: Subviews, width: CGFloat) -> [Row] {
+        var rows: [Row] = [], row = Row(), x: CGFloat = 0, y: CGFloat = 0
+        for (index, view) in subviews.enumerated() {
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width {
+                rows.append(row)
+                y += row.height + spacing
+                row = Row(y: y)
+                x = 0
+            }
+            row.items.append((index, x))
+            row.y = y
+            row.height = max(row.height, size.height)
+            x += size.width
+            row.width = x
+            x += spacing
+        }
+        if !row.items.isEmpty { rows.append(row) }
+        return rows
+    }
+}
+
 private struct ChipPreview: View {
     let item: ChromeItem
     var body: some View {
@@ -321,15 +368,6 @@ struct TrafficLights: View {
         HStack(spacing: 5) {
             ForEach([Color.red, .yellow, .green], id: \.self) { Circle().fill($0.opacity(0.85)).frame(width: 9, height: 9) }
         }
-    }
-}
-
-struct FakeTab: View {
-    let colors: Palette
-    let active: Bool
-    let width: CGFloat
-    var body: some View {
-        Capsule().fill(active ? colors.selected : colors.hover).frame(width: width, height: 22)
     }
 }
 

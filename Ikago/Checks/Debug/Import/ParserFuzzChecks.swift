@@ -41,6 +41,16 @@ enum ParserFuzzChecks {
         _ = try? ImportFileParser.read(hugeURL)
         print("IKTEST parserfuzz PASS numbers past every integer type don't end Ikago")
 
+        // The Commons answer Ikago Home's photo comes from, and the HTML its credit is read from.
+        let photoEndpoints = HomePhotoEndpoints.fixture(base: URL(string: "http://127.0.0.1:1/home-photo")!)
+        let photoAnswer = Data(#"{"continue":{"gcmcontinue":"file|AB|1","continue":"gcmcontinue||"},"query":{"pages":[{"title":"File:A.jpg","imageinfo":[{"width":5472,"height":3648,"size":4123456,"mime":"image/jpeg","thumburl":"http://127.0.0.1:1/home-photo/img/a.jpg","thumbwidth":3840,"url":"http://127.0.0.1:1/home-photo/img/a.jpg","descriptionurl":"https://commons.wikimedia.org/wiki/File:A.jpg","extmetadata":{"Artist":{"value":"<a href=\"//commons.wikimedia.org/wiki/User:X\">Ren&#233; &amp; Co</a>"},"LicenseShortName":{"value":"CC BY-SA 3.0"},"LicenseUrl":{"value":"https://creativecommons.org/licenses/by-sa/3.0"}}}]}]}}"#.utf8)
+        let photoHTML = Data("<!-- c --><a href=\"//x\" title=\"t\">Ren&#233; &amp; &#x41;<br/>Co</a> &lt;3 &bogus; &#99999999999;".utf8)
+        let photoHuge = Data(#"{"continue":{"a":"b"},"query":{"pages":[{"title":"File:A.jpg","imageinfo":[{"width":1e300,"height":-1e300,"size":1e19,"thumbwidth":99999999999999999999,"mime":"image/jpeg"}]}]}}"#.utf8)
+        _ = HomePhotoSource.parse(photoHuge, endpoints: photoEndpoints)
+        _ = HomePhotoBackoff.retryAfter("1e999")
+        _ = HomePhotoBackoff.retryAfter("99999999999999999999999")
+        print("IKTEST parserfuzz PASS photo answer numbers past every integer type don't end Ikago")
+
         var alive = 0
         var rng = MediaParserChecks.SeededRandom(seed: 0x1CA61)
         for index in 0..<iterations {
@@ -52,9 +62,12 @@ enum ParserFuzzChecks {
             _ = try? CRXVerifier.verifiedArchive(mutate(crx.data, &rng), id: crx.id, requirePublisher: false)
             _ = try? ZipArchive.read(mutate(zip, &rng))
             _ = try? PasswordImport.parse(String(decoding: mutate(Data(csvText.utf8), &rng), as: UTF8.self))
+            _ = HomePhotoSource.parse(mutate(photoAnswer, &rng), endpoints: photoEndpoints)
+            _ = HomePhotoSource.plainText(fromHTML: String(decoding: mutate(photoHTML, &rng), as: UTF8.self), limit: 40)
+            _ = HomePhotoBackoff.retryAfter(String(decoding: mutate(Data("Wed, 21 Oct 2015 07:28:00 GMT".utf8), &rng), as: UTF8.self))
             alive += 1
         }
-        print("IKTEST parserfuzz PASS \(alive) rounds of corrupted session, archive, bookmark, history, cookie, password and extension files")
+        print("IKTEST parserfuzz PASS \(alive) rounds of corrupted session, archive, bookmark, history, cookie, password, extension and photo-answer files")
         // The seeds themselves must still parse, or the fuzz would only be testing the first check.
         let seedsParse = files.allSatisfy { name, data in
             let url = folder.appending(path: "seed-\(name)")
@@ -62,6 +75,8 @@ enum ParserFuzzChecks {
             return (try? ImportFileParser.read(url, chromiumGroupNamespace: "fuzz")) != nil
         } && ((try? ImportFileParser.safariCookies(cookieFile))?.isEmpty == false)
           && (try? CRXVerifier.verifiedArchive(crx.data, id: crx.id, requirePublisher: false)) != nil
+          && (try? HomePhotoSource.parse(photoAnswer, endpoints: photoEndpoints).get())?.candidates.count == 1
+          && HomePhotoSource.plainText(fromHTML: String(decoding: photoHTML, as: UTF8.self), limit: 40) == "René & A Co <3 &bogus; &#99999999999;"
         print("IKTEST parserfuzz \(seedsParse ? "PASS" : "FAIL") every valid seed parses")
         print("IKTEST parserfuzzchecks \(seedsParse ? "PASS" : "FAIL")")
     }
