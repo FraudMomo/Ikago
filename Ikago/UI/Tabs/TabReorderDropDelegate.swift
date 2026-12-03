@@ -13,8 +13,9 @@ struct TabReorderDropDelegate: DropDelegate {
     let perform: @MainActor (String, Bool) -> Void
     /// The window's state, so a tab dragged from another window is brought here first.
     var into: BrowserState? = nil
-    /// A group dropped before or after this row (loose tabs only: a group placed among the tabs). Nil refuses groups.
-    var group: (source: @MainActor () -> String?, perform: @MainActor (String, Bool) -> Void)? = nil
+    /// A group dropped before or after this row (a group placed among the tabs, or beside the group this tab is in). `accepts`
+    /// says whether it goes on that side. Nil refuses groups.
+    var group: (source: @MainActor () -> String?, accepts: @MainActor (Bool) -> Bool, perform: @MainActor (String, Bool) -> Void)? = nil
 
     /// A group drag is one only while a group is being dragged here (`draggingFolderID`): a tab drag can also report
     /// the group type, and treating it as a group refused every tab drop on loose and pinned rows.
@@ -28,7 +29,7 @@ struct TabReorderDropDelegate: DropDelegate {
     func dropEntered(info: DropInfo) { updatePreview(info) }
     /// One check per move, and the line or hint written only when it changes.
     func dropUpdated(info: DropInfo) -> DropProposal? {
-        guard validateDrop(info: info) else { set(nil); return DropProposal(operation: .cancel) }
+        guard validateDrop(info: info), groupAccepted(info) else { set(nil); return DropProposal(operation: .cancel) }
         updatePreview(info)
         return DropProposal(operation: .move)
     }
@@ -38,6 +39,7 @@ struct TabReorderDropDelegate: DropDelegate {
         defer { preview = nil }
         if groupDragged, let group, let provider = info.itemProviders(for: [.ikagoGroup]).first {
             let after = isAfter(info.location)
+            guard group.accepts(after) else { return false }
             GroupDrag.load(provider) { id in group.perform(id, after) }
             return true
         }
@@ -51,7 +53,12 @@ struct TabReorderDropDelegate: DropDelegate {
     }
 
     private func updatePreview(_ info: DropInfo) {
-        set(validateDrop(info: info) ? isAfter(info.location) : nil)
+        set(validateDrop(info: info) && groupAccepted(info) ? isAfter(info.location) : nil)
+    }
+    /// A group goes only on the sides the row allows; tabs go on both.
+    private func groupAccepted(_ info: DropInfo) -> Bool {
+        guard groupDragged, let group else { return true }
+        return group.accepts(isAfter(info.location))
     }
     private func set(_ value: Bool?) { if preview != value { preview = value } }
     private func isAfter(_ location: CGPoint) -> Bool {

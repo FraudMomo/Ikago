@@ -510,8 +510,13 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
         }
         let last = lastShown(in: top)
         let piece: OutlineRowView.CardPiece = node === top ? (last === top ? .whole : .top) : node === last ? .bottom : .middle
-        let fill = folder.color.map { NSColor($0).withAlphaComponent(style.isDark ? 0.16 : 0.11) }
-            ?? NSColor(colors.text).withAlphaComponent(style.isDark ? 0.06 : 0.04)
+        let fill: OutlineRowView.CardFill
+        if folder.role == .agents {
+            fill = .gradient(AgentsGradient.nsGradient(alpha: style.isDark ? 0.16 : 0.11))
+        } else {
+            fill = .solid(folder.color.map { NSColor($0).withAlphaComponent(style.isDark ? 0.16 : 0.11) }
+                ?? NSColor(colors.text).withAlphaComponent(style.isDark ? 0.06 : 0.04))
+        }
         rowView.card = (piece, fill)
         // The icon sidebar's tint sits behind its tile column only; the full sidebar's inside its margins.
         rowView.cardColumn = rail.map { ($0.inset, 36) }
@@ -686,7 +691,7 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
         let count = outlineView.numberOfRows
         // Over the essentials floating at the top of the scrolled list: them, not the row hidden under them.
         let floating = floatingEssentials.flatMap { $0.rect.minY <= pointer.y && pointer.y < $0.rect.maxY ? $0 : nil }
-        let row = floating?.row ?? outlineView.row(at: pointer)
+        let row = floating?.row ?? rowUnder(pointer)
         if row >= 0, let node = outlineView.item(atRow: row) as? OutlineNode {
             let rect = floating?.rect ?? outlineView.rect(ofRow: row)
             if let floating, SidebarEssentials.spot(inRow: CGPoint(x: pointer.x - rect.minX, y: pointer.y - rect.minY), width: rect.width, state) == .after {
@@ -708,6 +713,14 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
         }
         let below = (0..<count).first { outlineView.rect(ofRow: $0).minY >= pointer.y }
         return below.flatMap { outlineView.item(atRow: $0) as? OutlineNode }.map { .before($0.id) } ?? .end
+    }
+
+    /// The row under a point by where it sits in the list. AppKit's `row(at:)` answers the floating essentials for a
+    /// band of row spacing under their banner, though they sit far above it there.
+    private func rowUnder(_ point: NSPoint) -> Int {
+        let row = outlineView.row(at: point)
+        guard let floating = floatingEssentials, row == floating.row else { return row }
+        return (0..<outlineView.numberOfRows).first { $0 != row && outlineView.rect(ofRow: $0).contains(point) } ?? -1
     }
 
     /// Shows where a drop lands: the group's highlight for a drop into it, the essentials' for one into them, else the

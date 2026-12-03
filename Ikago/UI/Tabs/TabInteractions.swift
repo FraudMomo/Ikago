@@ -1,15 +1,32 @@
 import SwiftUI
 import AppKit
+import UniformTypeIdentifiers
 
 // MARK: - Tab interactions
 extension View {
-    /// Dropping a tab on empty bar space moves it to the end, out of its folder (and split group).
+    /// Dropping a tab on empty bar space moves it to the end, out of its folder (and split group); a group goes to the end
+    /// of the row, after the last tab.
     func stripDrop(state: BrowserState, chrome: ChromeModel) -> some View {
-        openTabDrop(state: state, chrome: chrome) { id, _ in
-            withAnimation(.ikago) {
-                state.separate(id)
-                state.move(id, before: nil, pinned: false, folderID: nil)
+        onDrop(of: [.ikagoTab, .ikagoGroup], isTargeted: nil) { providers, _ in
+            // A tab drag can report the group type too: only a group being dragged is one.
+            if chrome.draggingFolderID != nil,
+               let provider = providers.first(where: { $0.hasItemConformingToTypeIdentifier(UTType.ikagoGroup.identifier) }) {
+                GroupDrag.load(provider) { id in
+                    chrome.endFolderDrag()
+                    withAnimation(.ikago) { state.placeFolderAtEnd(id) }
+                }
+                return true
             }
+            guard let provider = providers.first(where: { $0.hasItemConformingToTypeIdentifier(UTType.ikagoTab.identifier) }) else { return false }
+            chrome.endTabDrag()
+            TabDrag.load(provider, into: state) { id in
+                guard state.tab(id) != nil else { return }
+                withAnimation(.ikago) {
+                    state.separate(id)
+                    state.move(id, before: nil, pinned: false, folderID: nil)
+                }
+            }
+            return true
         }
     }
 

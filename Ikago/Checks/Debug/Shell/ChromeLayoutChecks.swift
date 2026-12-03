@@ -29,6 +29,13 @@ enum ChromeLayoutChecks {
         check(decode("{}") == ChromeLayout(), "an empty layout is the default")
         check(old?.sidebarTopLeading == [] && old?.abovePageLeading == [] && old?.abovePageTrailing == []
               && old?.railTop == [], "the old bar above the page never fills the places beside the address")
+        // A layout saved before the tab row had places keeps every control where it was; the row's places start empty.
+        let saved = decode(#"{"toolbarLeading":["back","forward"],"toolbarTrailing":["tabGroups","share"],"rail":["history"]}"#)
+        check(saved?.toolbarLeading == [.back, .forward] && saved?.toolbarTrailing == [.tabGroups, .share] && saved?.rail == [.history]
+              && saved?.tabRowLeading == [] && saved?.tabRowTrailing == [], "a saved Top Tabs layout keeps its controls; the tab row's places start empty")
+        var row = saved ?? ChromeLayout()
+        row.place(.tabGroups, in: .tabRowTrailing)
+        check(row.tabRowTrailing == [.tabGroups] && row.toolbarTrailing == [.share], "a control moved to the tab row leaves the toolbar")
         var placed = old ?? ChromeLayout()
         placed.place(.history, in: .sidebarTopLeading)
         placed.place(.settings, in: .abovePageTrailing)

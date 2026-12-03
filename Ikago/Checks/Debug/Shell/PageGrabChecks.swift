@@ -16,6 +16,10 @@ enum PageGrabChecks {
             if !value { failures += 1 }
         }
         let state = browser.state
+        // The Sidebar layout, whatever an earlier check left: Top Tabs' page has no margin above it to drag by.
+        state.browserPreferences.sidebarTopTabs = nil
+        try? await Task.sleep(for: .milliseconds(300))
+        let dock = state.sidebarVisible ? CGFloat(state.sidebarWidth) : 0
         defer { print("IKTEST pagegrabchecks \(failures == 0 ? "PASS" : "FAIL") failures=\(failures)") }
         browser.open(base + "/login.html", inNewTab: true)
         for _ in 0..<250 where state.activeTab?.isLoading != false { try? await Task.sleep(for: .milliseconds(20)) }
@@ -48,7 +52,7 @@ enum PageGrabChecks {
         check(grab.edge == band - margin, "the page's edge is the band less the margin above the page (\(grab.edge) + \(margin) = \(band))")
         check(movesWindow(0.5) && movesWindow(margin + 1) && movesWindow(band - 0.5), "the top half bar, from the window's edge, moves the window")
         check(!movesWindow(band + 0.5) && !movesWindow(band + 6), "below it the page keeps its press")
-        check(systemDragPoints(window).isEmpty, "macOS moves the window from nowhere under the titlebar (\(systemDragPoints(window).prefix(3)))")
+        check(systemDragPoints(window, dock: dock).isEmpty, "macOS moves the window from nowhere under the titlebar (\(systemDragPoints(window, dock: dock).prefix(3)))")
         check(grab.starts(event(.leftMouseDown, y: 4)) && grab.starts(event(.leftMouseDown, y: grab.edge - 1)) && !grab.starts(event(.leftMouseDown, y: grab.edge + 1)),
               "the page's own edge ends where the band does")
 
@@ -72,11 +76,13 @@ enum PageGrabChecks {
     }
 
     /// Points under the titlebar (window coordinates, every 8 pt) where macOS would move the window by itself, without
-    /// asking Ikago (`TitlebarDragRegion`); a point off the window when AppKit no longer answers.
-    static func systemDragPoints(_ window: NSWindow) -> [NSPoint] {
+    /// asking Ikago (`TitlebarDragRegion`); a point off the window when AppKit no longer answers. The docked sidebar's
+    /// column is left out: it is the window's own surface (with glass off it always was), and a press on its empty chrome
+    /// moves the window either way.
+    static func systemDragPoints(_ window: NSWindow, dock: CGFloat) -> [NSPoint] {
         guard let region = TitlebarDragRegion(window: window) else { return [NSPoint(x: -1, y: -1)] }
         // Clear of the window's own edges, which are macOS's for resizing.
-        return stride(from: 12, to: window.frame.width - 12, by: 8).flatMap { x in
+        return stride(from: max(12, dock), to: window.frame.width - 12, by: 8).flatMap { x in
             stride(from: window.contentLayoutRect.maxY + 2, to: window.frame.height - 2, by: 8).map { NSPoint(x: x, y: $0) }
         }.filter { region.drags(at: $0) }
     }
@@ -85,6 +91,7 @@ enum PageGrabChecks {
     private static func addressBar(_ browser: BrowserWindowController, window: NSWindow, grab: PageWindowGrab,
                                    check: (Bool, String) -> Void) async {
         let state = browser.state
+        let dock = state.sidebarVisible ? CGFloat(state.sidebarWidth) : 0
         let before = state.browserPreferences.addressAbovePage, layout = state.chromeLayout
         defer { state.browserPreferences.addressAbovePage = before; state.chromeLayout = layout }
         state.browserPreferences.addressAbovePage = true
@@ -136,7 +143,7 @@ enum PageGrabChecks {
             check(false, "the bar above the page is laid out")
         }
         check(grab.observe(pageEvent(y: 2, clicks: 2)), "and its double-clicks stay with the page")
-        check(systemDragPoints(window).isEmpty, "with the bar above the page too, macOS moves the window from nowhere under the titlebar")
+        check(systemDragPoints(window, dock: dock).isEmpty, "with the bar above the page too, macOS moves the window from nowhere under the titlebar (\(systemDragPoints(window, dock: dock).prefix(3)))")
 
         let editing = browser.isEditingAddress
         area.mouseDown(with: event(.leftMouseDown, x: empty, y: frame.midY))

@@ -44,9 +44,8 @@ extension BrowserWindowController {
             railControls.show(above: background.shell)
             // A column in the rail; a row in the top row of Expand's full sidebar while it is out over the rail, as when the
             // sidebar is docked. The lights glide between the two with the panel.
-            let inset = CGFloat(state.frameInset)
-            let columnX = inset + (BrowserState.sidebarRailWidth - 14) / 2
-            let shift = railControls.placeRail(column: (columnX, max(inset, 8) + 16), row: (19, state.sidebarRowCenter),
+            let columnX = (BrowserState.sidebarRailWidth - 14) / 2
+            let shift = railControls.placeRail(column: (columnX, state.sidebarRowTop + 16), row: (19, state.sidebarRowCenter),
                                                      expanded: chrome.rail.expanded, fromRow: changesForm == .toColumn)
             chrome.rail.lightsMoves += 1
             if let host = railControls.hostView { follow(host, change, shift: shift, showing: showing, glide: glide, hides: true) }
@@ -57,7 +56,7 @@ extension BrowserWindowController {
         let center: CGFloat
         let x: CGFloat
         if state.webApp != nil {
-            center = 19; x = 19 + CGFloat(state.frameInset)
+            center = 19; x = 19
         } else if state.showsSidebarTopTabs {
             // At the start of the tab row.
             center = state.sidebarRowCenter; x = 19
@@ -65,9 +64,8 @@ extension BrowserWindowController {
             center = state.sidebarRowCenter; x = 19
         } else {
             // Revealed over the page: inside the floating card's margin.
-            let frame = CGFloat(state.frameInset)
-            center = max(frame, 6) + max(0, 8 - frame) + BrowserState.sidebarRowHeight / 2
-            x = max(frame, 6) + 13
+            center = BrowserState.cardMargin + state.sidebarRowCenter
+            x = BrowserState.cardMargin + 13
         }
         let centerY = content.isFlipped ? content.bounds.minY + center : content.bounds.maxY - center
         // Ikago's own lights on the rail leave with it, then go; the system's are not shown meanwhile.
@@ -90,15 +88,30 @@ extension BrowserWindowController {
             if change != .none { lightsMotion.cancelLeave() }
             if !lightsMotion.isLeaving { railControls.hide() }
         }
+        var moved = false
         for (index, button) in buttons.enumerated() {
             guard let parent = button.superview else { continue }
             let point = parent.convert(NSPoint(x: x + CGFloat(index) * 23, y: centerY), from: content)
             let origin = NSPoint(x: point.x.rounded(), y: (point.y - button.frame.height / 2).rounded())
             let old = button.frame.origin
-            if old != origin { button.setFrameOrigin(origin) }
+            if old != origin { button.setFrameOrigin(origin); moved = true }
             // Not while Ikago's own are still on screen, gliding or leaving.
             if railLeaves || (lightsMotion.isLeaving && railControls.isShown) || lightsMotion.waitsForFullScreenExit { button.alphaValue = 0 }
             else { follow(button, change, shift: CGPoint(x: old.x - origin.x, y: old.y - origin.y), showing: showing, glide: glide, hides: false) }
+        }
+        // The titlebar's own pointer areas follow its buttons, and AppKit redoes them only when the window is activated
+        // again: until then the lights' old area kept the pointer from the controls placed in the titlebar's strip, so
+        // their hover only began after switching to another app and back.
+        if moved, let titlebar = buttons.first?.superview { refreshTracking(titlebar) }
+    }
+
+    /// The titlebar view holding the lights and the titlebar views around it (never Ikago's content).
+    private func refreshTracking(_ titlebar: NSView) {
+        var view: NSView? = titlebar
+        while let current = view, current !== window?.contentView?.superview {
+            current.updateTrackingAreas()
+            for sibling in current.subviews where sibling is NSButton == false { sibling.updateTrackingAreas() }
+            view = current.superview
         }
     }
 
@@ -125,12 +138,11 @@ extension BrowserWindowController {
     /// The panel the lights travel with: how far it goes to leave the window, and for how long. The docked sidebar slides
     /// on `SidebarSlide`, the peeking one on its own spring (`BrowserRootView.revealAnimation`).
     private var lightsPanel: TrafficLightsMotion.Panel {
-        let frame = CGFloat(state.frameInset)
         if state.sidebarVisible {
             let width = state.showsSidebarRail ? BrowserState.sidebarRailWidth : state.sidebarWidth
-            return .init(travel: width + frame, arrives: SidebarSlide.duration, leaves: SidebarSlide.duration)
+            return .init(travel: width, arrives: SidebarSlide.duration, leaves: SidebarSlide.duration)
         }
         let width = state.usesTabsLayout ? BrowserState.sidebarRailWidth : state.sidebarWidth
-        return .init(travel: width + 2 * max(frame, 6), arrives: 0.22, leaves: 0.16)
+        return .init(travel: width + 2 * BrowserState.cardMargin, arrives: 0.22, leaves: 0.16)
     }
 }

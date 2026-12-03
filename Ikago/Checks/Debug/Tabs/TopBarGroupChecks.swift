@@ -52,6 +52,8 @@ enum TopBarGroupChecks {
         state.reopenFolder(work.id)
         check(state.folders.first { $0.id == work.id }?.isClosed == nil && state.activeTabID.map { [a.id, b.id].contains($0) } == true,
               "showing a group selects one of its tabs")
+        check(state.folders.first { $0.id == work.id }?.isOpen == true && row().contains(a.id) && row().contains(b.id),
+              "showing a group opens it, so the whole group is in the row, not only the selected tab")
         // Top Bar options: where pins sit, the edge peek, and the address bar's styles.
         state.sidebarVisible = true
         check(!state.pinsInTabRow, "with the icon sidebar shown, pins sit in it")
@@ -68,6 +70,45 @@ enum TopBarGroupChecks {
         let address = TabItem(url: "https://www.example.com/docs/a%20b?x=1")
         check(address.shortAddress == "example.com/docs/a b?x=1", "Full Width shows the address without scheme or www")
         check(TabItem(url: "https://example.com/").shortAddress == "example.com", "a lone trailing slash is dropped")
+
+        // Where groups sit in the row (`TabRowGroupOrder`), and moving a group as one piece among the tabs.
+        let order = BrowserState(store: SessionStore(directory: root.appending(path: "order")))
+        order.browserPreferences.sidebarTopTabs = true
+        let first = order.createFolder(named: "First")
+        let a1 = order.newTab(url: "https://example.com/a1", select: false, folderID: first.id)!
+        let l1 = order.newTab(url: "https://example.com/l1", select: false)!
+        let l2 = order.newTab(url: "https://example.com/l2", select: false)!
+        let l3 = order.newTab(url: "https://example.com/l3", select: false)!
+        let second = order.createFolder(named: "Second", with: l2.id)
+        func rowIDs() -> [String] {
+            var seen = Set<String>()
+            return TopRowEntry.row(state: order, seen: &seen).map(\.id)
+        }
+        let chip1 = "chip:" + first.id, chip2 = "chip:" + second.id
+        check(order.tabRowGroupOrder == .anywhere && order.groupsMoveAmongTabs, "groups sit among the tabs by default")
+        check(rowIDs() == [chip1, a1.id, l1.id, chip2, l2.id, l3.id], "anywhere: the first group leads, a group made from a tab keeps its place")
+        order.browserPreferences.tabRowGroups = .start
+        check(rowIDs() == [chip1, a1.id, chip2, l2.id, l1.id, l3.id] && !order.groupsMoveAmongTabs, "start: every group, with its tabs, leads the row")
+        order.browserPreferences.tabRowGroups = .end
+        check(rowIDs() == [l1.id, l3.id, chip1, a1.id, chip2, l2.id], "end: every group, with its tabs, closes the row")
+        order.placeFolder(second.id, relativeTo: first.id, after: false)
+        check(rowIDs() == [l1.id, l3.id, chip2, l2.id, chip1, a1.id], "end: groups reorder among themselves")
+        order.browserPreferences.tabRowGroups = nil
+        check(rowIDs() == [chip2, l2.id, chip1, a1.id, l1.id, l3.id], "anywhere again: a group placed before another joins the block")
+        order.placeFolderAmongTabs(first.id, relativeTo: l1.id, after: true)
+        check(rowIDs() == [chip2, l2.id, l1.id, chip1, a1.id, l3.id], "a group dropped after a tab sits between it and the next, with its tabs")
+        order.placeFolderAtEnd(second.id)
+        check(rowIDs() == [l1.id, chip1, a1.id, l3.id, chip2, l2.id], "a group dropped past the last tab closes the row")
+        order.placeFolderAmongTabs(first.id, relativeTo: l1.id, after: false)
+        check(rowIDs() == [chip1, a1.id, l1.id, l3.id, chip2, l2.id], "a group dropped before the first tab leads the row")
+        let nested = order.createFolder(named: "Nested", parentID: second.id)
+        check(order.rootFolder(of: nested.id)?.id == second.id && order.rootFolder(of: second.id)?.id == second.id, "a nested group's chip is its top-level group's")
+        check(!order.canPlaceFolder(second.id, relativeTo: nested.id) && order.canPlaceFolder(first.id, relativeTo: second.id), "a group never goes beside its own group")
+        order.browserPreferences.tabRowGroups = .end
+        let saved = try? JSONEncoder().encode(order.browserPreferences)
+        check(saved.flatMap { try? JSONDecoder().decode(BrowserPreferences.self, from: $0) }?.tabRowGroups == .end, "the order is saved with the preferences")
+        check((try? JSONDecoder().decode(TabRowGroupOrder.self, from: Data("\"sideways\"".utf8))) == .anywhere, "an unknown saved order reads as anywhere")
+        check((try? JSONDecoder().decode(BrowserPreferences.self, from: Data("{}".utf8)))?.tabRowGroups == nil, "a profile without the order keeps groups where they were")
         print("IKTEST topbargroupchecks \(failures == 0 ? "PASS" : "FAIL") failures=\(failures)")
     }
 }

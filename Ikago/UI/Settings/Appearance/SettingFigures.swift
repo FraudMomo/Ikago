@@ -6,9 +6,12 @@ import SwiftUI
 
 // MARK: - Address bar styles
 
-/// One address bar style (`TabsAddressStyle`) as a card: a drawn tab row and bar, the name under it.
+/// One address bar style (`TabsAddressStyle`) as a card: a drawn window with the bar, the name under it. In Top Tabs the
+/// window has the tab row and the page's card (`tabs`); in the Sidebar layout, the sidebar beside the page's card with
+/// the bar above the page as its top.
 struct TabsAddressCard: View {
     let style: TabsAddressStyle
+    let tabs: Bool
     let selected: Bool
     let colors: Palette
     let action: () -> Void
@@ -16,7 +19,7 @@ struct TabsAddressCard: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 8) {
-                TabsAddressFigure(style: style, colors: colors)
+                TabsAddressFigure(style: style, tabs: tabs, colors: colors)
                     .frame(height: 62)
                     .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.5))
@@ -38,51 +41,132 @@ struct TabsAddressCard: View {
 
 private struct TabsAddressFigure: View {
     let style: TabsAddressStyle
+    let tabs: Bool
     let colors: Palette
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            colors.tint
+            if tabs {
+                // The tab row on the window's surface, the page's card under it, running to the window's edges.
+                VStack(alignment: .leading, spacing: 0) {
+                    FigureTabRow(colors: colors, height: 12).padding(.leading, 6).padding(.top, 3)
+                    FigureCard(style: style, colors: colors, barHeight: 15, flush: true) { FigurePageLines(colors: colors) }
+                }
+            } else {
+                // Above the page the bar is the card's top; the style is only how the address reads.
+                HStack(alignment: .top, spacing: 4) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        FigureLights()
+                        FigureSidebar(colors: colors, rows: 3).padding(.top, 2)
+                    }
+                    .frame(width: 24, alignment: .leading)
+                    .padding(.leading, 3).padding(.top, 5)
+                    FigureCard(style: style, colors: colors, radius: 4, barHeight: 15) { FigurePageLines(colors: colors) }
+                }
+                .padding(4)
+            }
+        }
+    }
+}
+
+// MARK: - Top Tabs pieces
+
+/// The tab row of a small Top Tabs window, on the window's surface: the lights, the active tab and quiet ones. The active
+/// tab is the card's folder tab, its foot flaring out into the card's top edge, the row's bottom; both address styles draw
+/// it. `extra` sits before the active tab.
+struct FigureTabRow<Extra: View>: View {
+    let colors: Palette
+    var height: CGFloat = 9
+    var lights = true
+    @ViewBuilder let extra: Extra
+
+    var body: some View {
+        HStack(spacing: 3) {
+            if lights { FigureLights().padding(.trailing, 2) }
+            extra
+            AttachedTabShape(radius: height * 0.35, flare: height * 0.3).fill(colors.tabSheet)
+                .frame(width: height * 2.4, height: height)
+            ForEach(0..<2, id: \.self) { _ in
+                RoundedRectangle(cornerRadius: 1.25, style: .continuous).fill(colors.figureLine)
+                    .frame(width: height * 1.3, height: 2.5)
+            }
+        }
+        .frame(height: height)
+    }
+}
+
+extension FigureTabRow where Extra == EmptyView {
+    init(colors: Palette, height: CGFloat = 9, lights: Bool = true) {
+        self.init(colors: colors, height: height, lights: lights) { EmptyView() }
+    }
+}
+
+/// The page's card in a small window: its bar on top, in the card's own color, then the page. The address in the bar reads
+/// as the style says: a field, or words on the bar. Without `address` the bar is only the strip. Rounded on the window's
+/// surface, or `flush` (Top Tabs): square, running to the window's edges, with only a hairline along its top.
+struct FigureCard<Page: View>: View {
+    let style: TabsAddressStyle
+    let colors: Palette
+    var radius: CGFloat = 4
+    var barHeight: CGFloat = 12
+    var controls = true
+    var address = true
+    var flush = false
+    @ViewBuilder let page: Page
 
     var body: some View {
         let line = colors.text.opacity(0.16), strong = colors.text.opacity(0.55)
         VStack(spacing: 0) {
-            // The tab row: the active tab meets the bar.
-            HStack(alignment: .bottom, spacing: 5) {
-                FigureLights().padding(.bottom, 3).padding(.trailing, 2)
-                UnevenRoundedRectangle(topLeadingRadius: 3, topTrailingRadius: 3).fill(colors.pageBackground).frame(width: 30, height: 10)
-                RoundedRectangle(cornerRadius: 1.5).fill(line).frame(width: 22, height: 3).padding(.bottom, 3.5)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 8).padding(.top, 8)
-            // The bar: controls, then the address in its style.
-            HStack(spacing: 4) {
-                ForEach(0..<3, id: \.self) { _ in Circle().fill(line).frame(width: 4, height: 4) }
-                ZStack(alignment: .leading) {
-                    // Page Title has no field at rest: the words sit on the bar.
-                    RoundedRectangle(cornerRadius: 3).fill(colors.text.opacity(style == .title ? 0 : 0.07))
-                    switch style {
-                    case .wide:
+            HStack(spacing: 3) {
+                if controls { ForEach(0..<3, id: \.self) { _ in Circle().fill(line).frame(width: 3.5, height: 3.5) } }
+                if address {
+                    ZStack(alignment: .leading) {
+                        // Page Title has no field at rest: the words sit on the bar.
+                        RoundedRectangle(cornerRadius: 2.5, style: .continuous).fill(colors.text.opacity(style == .title ? 0 : 0.07))
                         HStack(spacing: 1.5) {
-                            Capsule().fill(strong).frame(width: 16, height: 3)
-                            Capsule().fill(line.opacity(1.6)).frame(width: 34, height: 3)
-                        }.padding(.leading, 5)
-                    case .title:
-                        // The site, then its title, quieter.
-                        HStack(spacing: 4) {
-                            Capsule().fill(strong).frame(width: 14, height: 3.5)
-                            Capsule().fill(line.opacity(1.4)).frame(width: 34, height: 3)
-                        }.padding(.leading, 3)
+                            Capsule().fill(strong).frame(width: 13, height: 2.5)
+                            Capsule().fill(colors.text.opacity(0.28)).frame(width: 28, height: 2.5)
+                        }
+                        .padding(.leading, style == .title ? 2 : 4)
                     }
+                    .frame(height: barHeight - 5)
+                    .clipped()
                 }
-                .frame(maxWidth: .infinity)
-                .frame(height: 10)
             }
-            .padding(.horizontal, 8).padding(.vertical, 5)
-            .background(colors.pageBackground)
-            colors.pageBackground.overlay(alignment: .topLeading) {
-                VStack(alignment: .leading, spacing: 3) {
-                    ForEach([0.6, 0.8, 0.5], id: \.self) { w in Capsule().fill(line).frame(width: 90 * w, height: 2.5) }
-                }.padding(8)
-            }
+            .padding(.horizontal, 5)
+            .frame(maxWidth: .infinity)
+            .frame(height: barHeight)
+            page.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .background(colors.tint)
+        .background(colors.tabSheet)
+        .modifier(FigureCardEdge(flush: flush, radius: radius, colors: colors))
+    }
+}
+
+private struct FigureCardEdge: ViewModifier {
+    let flush: Bool
+    let radius: CGFloat
+    let colors: Palette
+
+    func body(content: Content) -> some View {
+        if flush {
+            content.overlay(alignment: .top) { Rectangle().fill(colors.ring).frame(height: PageCardEdge.width) }
+        } else {
+            content
+                .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(colors.ring, lineWidth: PageCardEdge.width))
+        }
+    }
+}
+
+/// A few quiet lines standing for a page's text.
+struct FigurePageLines: View {
+    let colors: Palette
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            ForEach([0.6, 0.8, 0.5], id: \.self) { w in Capsule().fill(colors.text.opacity(0.16)).frame(width: 90 * w, height: 2.5) }
+        }.padding(8)
     }
 }
 
@@ -288,13 +372,14 @@ struct EdgeHeightFigure: View {
 struct PinnedTabsFigure: View {
     let shown: Bool
     let tabsLayout: Bool
+    var style: TabsAddressStyle = .wide
     let colors: Palette
 
     var body: some View {
         let pin = colors.figureStrong
         FigureWindow(colors: colors, lights: !tabsLayout) {
             if tabsLayout {
-                TabsWindow(colors: colors) {
+                TabsWindow(style: style, colors: colors) {
                     if !shown { ForEach(0..<2, id: \.self) { _ in RoundedRectangle(cornerRadius: 1.5).fill(pin).frame(width: 5, height: 5) } }
                 } rail: {
                     if shown { ForEach(0..<2, id: \.self) { _ in RoundedRectangle(cornerRadius: 1.5).fill(pin).frame(width: 6, height: 6) } }
@@ -319,27 +404,24 @@ struct PinnedTabsFigure: View {
 }
 
 /// Top Tabs drawn small: the lights and a tab row on top (with `row` before the tab), the rail (`rail` above its
-/// icons) beside the page.
+/// icons) beside the page's card.
 private struct TabsWindow<Row: View, Rail: View>: View {
+    let style: TabsAddressStyle
     let colors: Palette
     @ViewBuilder let row: Row
     @ViewBuilder let rail: Rail
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .bottom, spacing: 2.5) {
-                FigureLights().padding(.bottom, 2).padding(.trailing, 2)
-                row
-                UnevenRoundedRectangle(topLeadingRadius: 2, topTrailingRadius: 2).fill(colors.pageBackground).frame(width: 16, height: 7)
-                RoundedRectangle(cornerRadius: 1).fill(colors.figureLine).frame(width: 10, height: 2.5).padding(.bottom, 2)
-            }
+        VStack(alignment: .leading, spacing: 0) {
+            FigureTabRow(colors: colors, height: 8) { row }
             HStack(alignment: .top, spacing: 3) {
                 VStack(spacing: 2.5) {
                     rail
                     RoundedRectangle(cornerRadius: 1.5).fill(colors.figureLine).frame(width: 6, height: 6)
                 }
                 .frame(width: 8)
-                FigurePage(colors: colors)
+                .padding(.top, 2)
+                FigureCard(style: style, colors: colors, barHeight: 5, controls: false, address: false, flush: true) { EmptyView() }
             }
         }
     }
@@ -375,17 +457,57 @@ struct GroupStyleFigure: View {
 /// Top Tabs: group chips in the tab row, or tiles in the icon sidebar.
 struct GroupPlacementFigure: View {
     let placement: GroupPlacement
+    var style: TabsAddressStyle = .wide
     let colors: Palette
 
     var body: some View {
         let chip = Color.blue
         FigureWindow(colors: colors, lights: false) {
-            TabsWindow(colors: colors) {
+            TabsWindow(style: style, colors: colors) {
                 if placement != .sidebar { Capsule().fill(chip).frame(width: 8, height: 4).padding(.bottom, 1.5) }
             } rail: {
                 if placement != .topBar { RoundedRectangle(cornerRadius: 1.5).fill(chip.opacity(0.85)).frame(width: 6, height: 6) }
             }
         }
         .animation(.ikagoQuick, value: placement)
+    }
+}
+
+/// Top Tabs: the tab row with a group (its chip and two tabs) at the start, among the tabs, or at the end.
+struct GroupOrderFigure: View {
+    let order: TabRowGroupOrder
+    let colors: Palette
+
+    var body: some View {
+        let chip = Color.blue
+        FigureWindow(colors: colors, lights: false) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 2) {
+                    switch order {
+                    case .start: group(chip); tabs(2)
+                    case .anywhere: tabs(1); group(chip); tabs(1)
+                    case .end: tabs(2); group(chip)
+                    }
+                }
+                .frame(height: 9)
+                RoundedRectangle(cornerRadius: 3, style: .continuous).fill(colors.tabSheet)
+            }
+        }
+        .animation(.ikagoQuick, value: order)
+    }
+
+    private func group(_ chip: Color) -> some View {
+        HStack(spacing: 2) {
+            Capsule().fill(chip).frame(width: 7, height: 4)
+            tabs(1)
+        }
+    }
+
+    private func tabs(_ count: Int) -> some View {
+        HStack(spacing: 2) {
+            ForEach(0..<count, id: \.self) { _ in
+                RoundedRectangle(cornerRadius: 1.25, style: .continuous).fill(colors.figureLine).frame(width: 8, height: 2.5)
+            }
+        }
     }
 }

@@ -57,7 +57,7 @@ struct AddressBarSection: View {
                     Text("Style").font(.system(size: 13, weight: .medium))
                     HStack(spacing: 14) {
                         ForEach(TabsAddressStyle.allCases) { style in
-                            TabsAddressCard(style: style, selected: current == style, colors: state.palette) {
+                            TabsAddressCard(style: style, tabs: tabs, selected: current == style, colors: state.palette) {
                                 withAnimation(.ikago) {
                                     let saved: TabsAddressStyle? = style == .wide ? nil : style
                                     if tabs { state.browserPreferences.tabsAddressStyle = saved } else { state.browserPreferences.pageBarStyle = saved }

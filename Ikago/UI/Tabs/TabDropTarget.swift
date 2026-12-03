@@ -46,14 +46,28 @@ private struct TabDropTarget: ViewModifier {
                 chrome.endTabDrag()
             },
             into: state)
-        // A group dragged onto a loose tab takes its place among the tabs, before or after it.
-        if tab.folderID == nil && !tab.pinned {
+        // A group dragged onto a loose tab takes its place among the tabs (where groups sit anywhere); onto a tab of another
+        // group it goes before that group (at its first tab) or after it (at its last), as one piece.
+        if !tab.pinned {
+            let root = tab.folderID.flatMap { state.rootFolder(of: $0) }
             let source: @MainActor () -> String? = { chrome.draggingFolderID }
+            let accepts: @MainActor (Bool) -> Bool = { after in
+                guard let dragged = chrome.draggingFolderID else { return false }
+                guard let root else { return state.groupsMoveAmongTabs }
+                guard state.canPlaceFolder(dragged, relativeTo: root.id) else { return false }
+                // A collapsed group shows one tab: either side of it is a side of the group.
+                guard root.isOpen else { return true }
+                let members = state.tabs(inSubtree: root)
+                return (after ? members.last : members.first)?.id == tab.id
+            }
             let perform: @MainActor (String, Bool) -> Void = { id, after in
                 chrome.endFolderDrag()
-                withAnimation(animation) { state.placeFolderAmongTabs(id, relativeTo: tab.id, after: after) }
+                withAnimation(animation) {
+                    if let root { state.placeFolder(id, relativeTo: root.id, after: after) }
+                    else { state.placeFolderAmongTabs(id, relativeTo: tab.id, after: after) }
+                }
             }
-            delegate.group = (source, perform)
+            delegate.group = (source, accepts, perform)
         }
         return delegate
     }

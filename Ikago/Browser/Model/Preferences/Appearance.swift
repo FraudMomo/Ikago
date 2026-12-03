@@ -26,6 +26,27 @@ enum GroupPlacement: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+/// Top Tabs, where groups sit among the tabs of the row. Anywhere: each group wherever it was dragged or made (a group made
+/// from a tab takes its place, a dragged chip drops between any two tabs); Start and End put every group, with its tabs, at the
+/// row's leading or trailing end and the ungrouped tabs between.
+enum TabRowGroupOrder: String, Codable, CaseIterable, Identifiable {
+    case anywhere, start, end
+    var id: String { rawValue }
+
+    /// A saved order this version doesn't know reads as Anywhere, so it never fails the session.
+    init(from decoder: Decoder) throws {
+        self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .anywhere
+    }
+
+    var name: String {
+        switch self {
+        case .anywhere: "Anywhere"
+        case .start: "Start"
+        case .end: "End"
+        }
+    }
+}
+
 /// The icon sidebar's response to the pointer (Settings ▸ Layout ▸ Sidebar).
 enum RailHoverEffect: String, Codable, CaseIterable, Identifiable {
     /// Icons near the pointer grow in place like the Dock's, the one under it most; names show in help tags.

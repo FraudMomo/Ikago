@@ -26,18 +26,15 @@ struct WindowDragArea: FillingViewRepresentable {
                 pressStart = event.locationInWindow
                 return
             }
-            // Inside a child window over the browser window (the icon rail's Expand), the browser window moves.
-            guard let window = window?.parent ?? window else { return }
-            if event.clickCount == 2 { window.zoom(nil); return }
-            drag(window, with: event)
+            window?.dragFromEmptyChrome(with: event)
         }
 
         override func mouseDragged(with event: NSEvent) {
-            guard let start = pressStart, let window = window?.parent ?? window else { return }
+            guard let start = pressStart, let window else { return }
             let point = event.locationInWindow
             guard hypot(point.x - start.x, point.y - start.y) > PageWindowGrab.slop else { return }
             pressStart = nil
-            drag(window, with: event)
+            window.dragFromEmptyChrome(with: event)
         }
 
         override func mouseUp(with event: NSEvent) {
@@ -45,11 +42,17 @@ struct WindowDragArea: FillingViewRepresentable {
             pressStart = nil
             onClick?()
         }
+    }
+}
 
-        private func drag(_ window: NSWindow, with event: NSEvent) {
-            window.isMovable = true
-            window.performDrag(with: event)
-            window.isMovable = false
-        }
+extension NSWindow {
+    /// A press on empty chrome moves the window (a double-click zooms it), as on a native title bar. Inside a child window
+    /// over the browser window (the icon rail's Expand), the browser window moves.
+    func dragFromEmptyChrome(with event: NSEvent) {
+        let target = parent ?? self
+        if event.clickCount == 2 { target.zoom(nil); return }
+        target.isMovable = true
+        target.performDrag(with: event)
+        target.isMovable = false
     }
 }

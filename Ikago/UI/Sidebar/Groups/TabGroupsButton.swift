@@ -7,11 +7,12 @@ struct TabGroupsButton: View {
     let state: BrowserState
     let colors: Palette
     var size: CGFloat = 28
+    weak var commands: BrowserCommands?
 
     var body: some View {
         let hidden = state.closedFolders
         Menu {
-            TabGroupsMenu(state: state)
+            TabGroupsMenu(state: state, commands: commands)
         } label: {
             Image(systemName: ChromeItem.tabGroups.symbol)
                 .font(.system(size: 12.5, weight: .medium))
@@ -26,6 +27,8 @@ struct TabGroupsButton: View {
                             .offset(x: 2, y: -1)
                     }
                 }
+                // A menu's label: glass under it doesn't see the pointer, so the fill shows on glass too.
+                .chromeHover(Circle(), colors, glass: false)
                 .contentShape(Circle()).glassControl(Circle(), colors)
         }
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
@@ -35,9 +38,11 @@ struct TabGroupsButton: View {
 }
 
 /// The menu itself: hidden groups (each to show again, or all of them), then the shown groups (choosing one goes to its
-/// first tab).
+/// first tab, or Hide All). Hide All hides each as its own Hide does, and the Agents group as its own menu does (its
+/// agents keep working).
 struct TabGroupsMenu: View {
     let state: BrowserState
+    weak var commands: BrowserCommands?
 
     var body: some View {
         let hidden = state.closedFolders
@@ -64,10 +69,19 @@ struct TabGroupsMenu: View {
                     }
                     .disabled(state.tabs(inSubtree: folder).isEmpty)
                 }
+                MenuButton("Hide All", MenuSymbol.hide) { withAnimation(.ikagoQuick) { Self.hideAll(shown, state: state, commands: commands) } }
             }
         }
         if hidden.isEmpty && shown.isEmpty {
             Text("No Groups in This Space")
+        }
+    }
+
+    static func hideAll(_ groups: [TabFolder], state: BrowserState, commands: BrowserCommands?) {
+        for folder in groups {
+            if folder.id == state.agentsFolder?.id { state.hideAgentsFolder() }
+            else if let commands { commands.hideGroup(folder.id) }
+            else { state.hideFolder(folder.id) }
         }
     }
 }

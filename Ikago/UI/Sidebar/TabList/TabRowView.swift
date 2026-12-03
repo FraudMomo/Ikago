@@ -7,6 +7,8 @@ struct FaviconView: View {
     private let url: URL?
     private let pageURL: String
     private let symbol: String?
+    /// `url` is only the site's /favicon.ico, guessed: an icon the site reported before (often far sharper) wins.
+    private let guessed: Bool
     @State private var cachedImage: NSImage?
     @State private var displayedSite: String
     @Environment(\.privateBrowsing) private var privateBrowsing
@@ -20,6 +22,7 @@ struct FaviconView: View {
         tabID = tab.id
         symbol = InternalPage(url: tab.url)?.symbol
         url = tab.faviconURL ?? Self.fallback(for: tab.url)
+        guessed = tab.faviconURL == nil
         pageURL = tab.url
         // An extension's page (Momentum's new tab) shows its extension's icon.
         _cachedImage = State(initialValue: ExtensionPageIcon.image(for: tab.url)
@@ -32,8 +35,12 @@ struct FaviconView: View {
     init(pageURL: String, iconURL: String? = nil, size: CGFloat = 16) {
         self.pageURL = pageURL
         symbol = InternalPage(url: pageURL)?.symbol
-        url = iconURL.flatMap(URL.init(string:)) ?? Self.fallback(for: pageURL)
-        _cachedImage = State(initialValue: FaviconCache.shared.cachedImage(pageURL: pageURL, iconURL: url))
+        let given = iconURL.flatMap(URL.init(string:))
+        url = given ?? Self.fallback(for: pageURL)
+        guessed = given == nil
+        _cachedImage = State(initialValue: given == nil
+            ? FaviconCache.shared.cachedImage(pageURL: pageURL, iconURL: nil) ?? FaviconCache.shared.cachedImage(pageURL: pageURL, iconURL: url)
+            : FaviconCache.shared.cachedImage(pageURL: pageURL, iconURL: url))
         _displayedSite = State(initialValue: FaviconCache.siteKey(pageURL))
         self.size = size
     }
@@ -62,9 +69,13 @@ struct FaviconView: View {
             let dark = colorScheme == .dark
             let site = FaviconCache.siteKey(pageURL)
             if let own = ExtensionPageIcon.image(for: pageURL) { cachedImage = own; displayedSite = site; return }
-            let saved = FaviconCache.shared.cachedImage(pageURL: pageURL, iconURL: url, dark: dark)
+            let remembered = guessed ? FaviconCache.shared.cachedImage(pageURL: pageURL, iconURL: nil, dark: dark) : nil
+            let saved = remembered ?? FaviconCache.shared.cachedImage(pageURL: pageURL, iconURL: url, dark: dark)
             if site != displayedSite { cachedImage = saved; displayedSite = site }
             else if let saved { cachedImage = saved }
+            // The icon the site itself reported is kept: fetching the guessed /favicon.ico would replace it with a
+            // 16 px one, which looked blurry on Ikago Home's large tiles.
+            if remembered != nil { return }
             if let url, let image = await FaviconCache.shared.image(pageURL: pageURL, iconURL: url, persist: !privateBrowsing, dark: dark), !Task.isCancelled {
                 cachedImage = image
             }

@@ -1,10 +1,10 @@
 import SwiftUI
 
 extension View {
-    /// The sidebar's card (docked or revealed): glass, or a flat panel. A revealed card casts its shadow from its
-    /// outline (`CardShadow`), never with `.shadow`, which would re-render every tab title on each scroll frame.
+    /// The card of a sidebar that slides in over the page: glass, or a flat panel. It casts its shadow from its outline
+    /// (`CardShadow`), never with `.shadow`, which would re-render every tab title on each scroll frame.
     func sidebarPanel(_ colors: Palette, radius: CGFloat, shadow: Double = 0, translucent: Bool = false, tintOpacity: Double = 0.4) -> some View {
-        let shape = RoundedRectangle(cornerRadius: radius == 0 ? 0 : radius + 4)
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         return surface(shape, colors, translucentSidebar: translucent, tintOpacity: tintOpacity)
             .background { if shadow > 0 { CardShadow(shape: shape, color: .black.opacity(shadow), radius: 16, x: 2, y: 3) } }
     }
@@ -84,9 +84,10 @@ struct SidebarPeek: View {
                     .frame(maxHeight: .infinity)
                     // The icon rail's glass is tinted deeper than the sidebar's: over a busy page its icons alone, with
                     // no names beside them, got lost.
-                    .sidebarPanel(state.palette, radius: Radius.card, shadow: 0.18, translucent: state.browserPreferences.translucentSidebar == true,
+                    .sidebarPanel(state.palette, radius: Radius.window - BrowserState.cardMargin, shadow: 0.18,
+                                  translucent: state.browserPreferences.translucentSidebar == true,
                                   tintOpacity: state.usesTabsLayout ? 0.85 : 0.4)
-                    .padding(max(state.frameInset, 6))
+                    .padding(BrowserState.cardMargin)
                     .padding(.top, state.showsSidebarTopTabs ? SidebarTopTabs.height(state) : 0)
                     .onHover { inside in
                         chrome.peekHovered = inside

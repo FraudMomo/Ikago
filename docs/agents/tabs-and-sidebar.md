@@ -4,7 +4,8 @@
 
 - **Model.** `TabItem`s live in `BrowserState.tabs` (every Space). `pinnedTabs`, `regularTabs` and `sidebarOrder` are
   the active Space's. Groups are `TabFolder`s: they nest (`parentID`), can sit among loose tabs (`afterTabID`), be
-  hidden (`isClosed`). In the Sidebar layout everything above the New Tab line is pinned: a group there keeps its tabs,
+  hidden (`isClosed`; `reopenFolder` shows one again collapsed, but open when it selects one of its tabs: a shut group
+  with its active tab beside it reads as a one-tab group). In the Sidebar layout everything above the New Tab line is pinned: a group there keeps its tabs,
   unloaded, when they close (`isInPinnedFolder`). Lists of groups read `listedFolders`; tab order for ⌃Tab is
   `orderedSidebarTabs` (the pin grid, then the sidebar's rows). Moves go through the model (`move`,
   `moveSidebarRows`, `placeFolder`), never by editing arrays in views.
@@ -38,12 +39,31 @@
 - **Selection.** The active row's highlight fades from the old tab to the new one (`TabSelectionHighlight`) in the
   sidebar, rail and tab row: rows live in separate hosts, so it can't slide between them. The page switches at once
   (`WebTabContainerView.show`).
-- **Fixed design.** Most of the look is fixed, not a setting: the sidebar is on the left, the window border 1 pt
-  (`frameInset`), no gap between sidebar and page (`sidebarGap`), the Top Tabs bar 34 pt (`tabsToolbarHeight`), the
+- **Fixed design.** Most of the look is fixed, not a setting: the sidebar is on the left, no gap between sidebar and
+  page (`sidebarGap`), the Top Tabs bar 34 pt (`tabsToolbarHeight`), the
   address Full Width or Page Title. Groups have one switch, Color pill (`groupsAsPills`): pills in tinted cards, or a
   small marker in a folder list; no tab counts. Essentials have three or four columns. A setting that is removed keeps
   its saved field ignored, or reads an old value as the nearest one (`TabsAddressStyle`, `GroupPlacement` decode an
   unknown value as the default).
+- **The window's surface and the page card.** The docked sidebar (Full or Icons) draws no card: it is content on the
+  window's own surface and reaches the window's top, bottom and left edges (`BrowserState.sidebarRowTop` is its top
+  row, 8 pt, also the lights' line). The surface is the window's color, its frost with the translucent sidebar, or with
+  Liquid Glass (`windowIsGlass`) one full-window glass layer behind the shell that runs past the window's edges (no rim
+  shows). The page is the only card. In the Sidebar layout it is `pageMargin` (`BrowserState.pageGap`, 3 pt) from the top,
+  right and bottom edges, and from the left one while the sidebar or rail is hidden, with `pageCornerRadius` =
+  `Radius.window` - margin (13 pt), concentric with the window's corner. A bar above the page (`showsPageAddressBar`) is
+  the top of that card: the card's color, or with the frosted window see-through (`BrowserState.pageBarColor`), so it
+  reads as a lighter sheet of the frost that settles into the solid page. Top Tabs, web app windows and full screen have
+  no margin and square corners: the rows and page run to the window's edges and the window's own corner rounds them
+  (macOS clips a window's content to its shape; Chromium's pages too, verified with a red page, `windowfill` and
+  `windowshot`). Never give the page its own corner radius at the window's edge: two anti-aliased curves that nearly
+  agree leave a hairline of the surface in the corner. In Top Tabs the tab row sits on the surface above the card (glass
+  too, `windowIsGlass`), and the card below it holds the address bar, the bookmarks bar and the page (`topTabsCard`); with
+  the rail docked the page's left edge is square against it. The sidebar that slides in over a hidden one is the only
+  floating card, in `cardMargin` (6 pt) with its shadow (`sidebarPanel`). Everything that sits near the edges (assistant,
+  traffic lights, peek, the held clip in `ContentContainerView`, split panes through `WebTabContainerView.cornerRadius`)
+  reads these values, never a literal. `UISettings.inset` is still written for older builds and read by nothing.
+  literal. `UISettings.inset` is still written for older builds and read by nothing.
 - **Sidebar modes** (`sidebarMode`): Full, Icons (`SidebarRail`), Hidden (slides in at the window's edge) or Off. Top
   Tabs has no Full.
 - **The page while the chrome around it animates** (sidebar Full/Icons/Hidden, the page assistant, the address bar
@@ -86,7 +106,20 @@
 - **Magnify reaches the list's tiles** through `SidebarOutlineController.railHover`, a property of its own: SwiftUI didn't
   update the list for an environment change alone, and an environment kept and read back later (a row made when a group
   opens) came back without it. Under Magnify the rail's own buttons grow in place on hover (`RailButtonGrow`): the
-  overlay lets the pointer through over them, so its copy can't grow them.
+  overlay lets the pointer through over them, so its copy can't grow them. Which button is grown is
+  `RailHoverModel.hoveredButton`, read from the polled pointer with everything else: a button's own SwiftUI hover
+  missed its exit when the overlay covered it or the app went to the background, and stayed grown.
+- **Magnify's look.** A small peak (`RailHover.largest` 1.25, one neighbour either side at 1.1, `Animation.ikago`).
+  Icons are laid out at their grown size (`RailMagnifyIcon` hands its content the size), never `scaleEffect`ed: a
+  scaled bitmap is blurry. Each item sits on an island (`RailRowContent`): `FrostedBacking` (UI/Design/SidebarMaterial)
+  in proportion to the growth (`RailHover.frost`), no outline (not Liquid Glass, whose rim showed while it faded in, and
+  not `CardShadow`, whose cut leaves a bright line round a see-through card: `IslandShadow` cuts exactly at the
+  outline), as tall as the grown icon plus `islandInset` all round, with the name at `nameSize` × the same scale and
+  one font weight (a weight that flips between names flickered). The rail's own tile chrome (glass, highlight) fades
+  under an island (`railTileChrome`), or its rim shows through the frost. Magnify's tab tiles take no hover fill of
+  their own (`quietHover`). Magnify ignores `holdsChrome` (an address being typed, Downloads open): it kept the
+  islands open; only Expand's sidebar holds still for it. `SidebarHover` always clears on exit; only entering waits
+  for the list to be still.
 - **Rail hover effects** (Magnify, Expand) are one state machine (`RailHoverModel.phase`) drawn in a click-through child
   window (`RailOverlay`). The window server sends pointer moves only where a child window draws, so pages under it don't
   see hovers. Expand opens from anywhere on the rail and its full sidebar slides in whole; Magnify lets clicks through
@@ -94,8 +127,27 @@
   Magnify draws a copy of the rail in that window while the rail's own icons step aside. Only the real rail's icons
   register with the model; the copy's icons grow by the real rail's keys (`RailMagnify`), or nothing grows on screen.
   The driver's `railpoint` steps and the checks start the machine directly, so they don't cover real pointer tracking.
-- **Top Tabs** (`SidebarTopTabs`, `TabsToolbar`): the Space's tabs above the page, groups as chips, an optional rail
-  of pins and groups. `LayoutSwitch.set` changes layouts in one frame with a cross-fade.
+- **Top Tabs** (`SidebarTopTabs`, `TabsToolbar`): the Space's tabs above the page card, groups as chips, an optional rail
+  of pins and groups. The card has one hairline (`Palette.ring`, 0.5 pt), along its top edge, drawn by the tab row
+  (`PageCardTopEdge`) so the active tab can open it; it runs to the window's edges and has no other line. Both address
+  styles draw the row the same (`TabRowStyle`): the active tab is `AttachedTabShape` in the card's color
+  (`Palette.tabSheet`, the page's default color), its bottom edge the card's top edge: its concave flares land exactly
+  on it, its fill covers the top-edge hairline under the tab, and its outline (`AttachedTabOutline`, half a stroke
+  inside) carries the hairline up the arch and down, so tab and card are one shape with no line across the tab's base.
+  Inactive tabs are pills on the surface with a hover fill, no dividers. A group's colored outline replaces the arch's
+  hairline on its active tab, and the line under its tabs and chip is as before. The styles differ only in the address
+  bar, which is the card's own color in both (`BrowserState.cardBarColor`, also the pane bars in split view): Full Width
+  has a filled field with the whole address; Page Title has no field at rest, the page's title and site as words on the
+  bar, and a soft fill on hover.
+  In split view `pageTopIsSquare` is false: each pane has its own bar and rounds all its corners. `LayoutSwitch.set` changes layouts in one frame with a cross-fade.
+- **Groups in the tab row.** `TopRowEntry.row` orders the row from `TabRowGroupOrder` (`BrowserPreferences.tabRowGroups`,
+  unset = Anywhere): Anywhere keeps each group where it is saved (the block's groups first, the others after the loose
+  tab they follow, `TabFolder.afterTabID`); Start and End gather every group, chip and tabs as one piece, before or
+  after the ungrouped tabs, in their saved order among themselves. Dragging a chip puts it before or after another chip,
+  or (Anywhere only: `groupsMoveAmongTabs`) before or after a loose tab; on a tab of another group it goes before that
+  group at the group's first tab and after it at the last (`TabDropTarget`, through `rootFolder(of:)` and `placeFolder`),
+  and on the row's empty end (`stripDrop`) it goes last (`placeFolderAtEnd`). The order is only a display rule: the model
+  is the same in every mode, so changing it back loses nothing.
 - **Drags** carry `TabDrag` (`app.ikago.tab`) or `GroupDrag` (`app.ikago.group`) on the pasteboard, so the same drag
   works across the sidebar, rail, Top Tabs, Space dots, split targets and other windows. Selected tabs travel with the
   dragged one (`TabDrag.companions`).
@@ -112,31 +164,67 @@
   `mouseDown:`. WebKit's page view does; Chromium's views don't, so `IKCEFPage` keeps an `IKCEFTitlebarGuard` behind
   Chromium's view that does, and never draws, takes a click or takes focus. An empty `NSControl` or a plain refusing
   view does nothing there. `TitlebarDragRegion` asks AppKit for the region (SPI), for Performance Stats and the checks.
+  The sidebar's and rail's one list (`SidebarOutlineTable`) covers all the room between their top and foot, so a press on
+  its empty part (no row under it) drags the window itself (`NSWindow.dragFromEmptyChrome`, the call `WindowDragArea` makes);
+  hit-testing there still answers the table, since a view behind it never sees the press. The driver's `hitmap:` prints what
+  takes a press over a region (D drags, t is the list's empty space, T a row).
   The address field at rest is not a button but a `WindowDragArea` with `onClick`: a press that moves drags the window
   (so the whole address bar above the page moves it, field included), one that doesn't opens the address; while
   editing the field is a text field and keeps its selection.
 - **The Agents group** is a `TabFolder` with `role == .agents` (`BrowserState+AgentsGroup`; optional, nil for every
   other group, so old sessions restore). `agentsFolderID()` finds it, adopts an older "Agent" group tagged purple (named
-  Agents, tag cleared), or makes it; it reopens a group the person closed, so they always see where agents work. Its
-  header (`AgentsGroupHeader`, inside `OutlineGroupHeader`) shows the marks of the agents driving its tabs (sparkles
-  when none), a pulsing badge while its agent works, and, collapsed, up to three favicons and the count. Its context menu is its own (Close Agents Group, no rename, color or nesting). Closing it is `hideFolder`,
-  which stops the agents driving its tabs. It sits in the block above New Tab like a pinned group, but its tabs close for
-  real (`isInPinnedFolder` skips it), or the agents' tabs would pile up unloaded.
+  Agents, tag cleared), or makes it; it reopens a group that was closed or faded out, so they see where agents work, but
+  not one they hid on purpose. Its header (`AgentsGroupHeader`, inside `OutlineGroupHeader`) shows the marks of the
+  agents driving its tabs (sparkles when none), a pulsing badge while its agent works, and, collapsed, up to three
+  favicons and the count; the Top Tabs chip (`TopBarGroupChip`) leads with the same marks and, collapsed, ends with the
+  same favicons and count (`chipWidth(members:)` and `AgentsGroupGlyph.width` / `AgentsGroupAccessory.width` size its
+  slot, so change them together). Its color is a fixed rainbow, `AgentsGradient` (`UI/Design/`), wherever a group's color
+  shows: the chip's fill (white ink), the sidebar title (gradient text; the pill's fill and 3 pt bar in pill style),
+  the Cards-style card (`OutlineRowView.CardFill.gradient`, every piece spans the same x-range so the rows read as one
+  surface, also in the icon sidebar) and the sparkle in `FolderIcon`. In Top Tabs the line under the group's chip and
+  tabs and the active tab's outline are one rainbow: `SidebarTopTabs.groupSlices` gives each entry its x-range within
+  its group (chip slot plus item widths) and `TopBarGroupLine.slice` draws `AgentsGradient.slice` of it. It is static and
+  needs no Reduce Motion handling. Its context menu is its own (no rename, color or nesting) and has two ways out:
+  - **Hide Agents Group** (`hideAgentsFolder`): `isClosed` plus `TabFolder.runsHidden` (optional). The group leaves the
+    row, sidebar and rail like any hidden group, but nothing unloads and no agent is stopped (`hideFolder(_:keepingRunning:)`);
+    new agent tabs open in it, hidden and awake. Showing it (any `reopenFolder`: the menu, the hidden-groups menu, choosing
+    one of its tabs) clears the mark. `isInClosedFolder` is only used to pick the next tab, so hidden pages keep loading.
+  - **Close Agents Group** is `hideFolder`, which stops the agents driving its tabs and puts them to sleep; the next
+    agent tab reopens the group.
+  It sits in the block above New Tab like a pinned group, but its tabs close for real (`isInPinnedFolder` skips it), or
+  the agents' tabs would pile up unloaded.
+  **When agents are done** (`AgentActivity.finish`: the session ended with `DELETE /mcp`, which `ikago-mcp` sends when its
+  input closes or it is stopped, or the agent sent nothing for `doneAfter`, 5 min; skipped while one of its tabs is
+  paused or has an approval waiting): its tabs are released (logged "Finished", not "Stopped by you") and
+  `AgentWindDown` fades each window's Agents group out (`hideFolder(keepingRunning:)` in an animation, without the
+  hidden-on-purpose mark), then puts its pages to sleep `sleepAfter` (60 s) later unless the person showed it again or an
+  agent came back. A group the person is looking at (one of its tabs is on screen) is left alone, since hiding it would
+  switch their tab; one hidden on purpose just gets the delayed sleep and stays hidden.
 - **Footer cards** (`UI/Sidebar/Footer/`, `SidebarFooter`) sit above the Space switcher in the full sidebar, only while
   docked (`showsSidebarFooter`: not the icon rail, not Top Tabs, not a hidden sidebar), as one family: the media player,
   `AgentPill`, then `SidebarUpdatePill` or `UpdatedPill`, 6 pt apart, all on `footerCard` (the sidebar controls' glass,
-  or a solid card in the page's color with glass off; no outline). Each opens **in place** (no popovers), like the media
-  player: `ChromeModel.showsAgentList` / `showsUpdateDetails`, one at a time. Each has Close at its corner on hover
+  or a solid card in the page's color with glass off; no outline). The agent card opens **in place** (no popovers), like
+  the media player (`ChromeModel.showsAgentList`); the update card opens its release notes over the window instead
+  (`showsUpdateNotes`, `UpdateNotesSheet`), since a big release doesn't fit a card. Each has Close at its corner on hover
   (`footerClose`), and comes back when it has something new:
   - `AgentPill` shows while an agent drives a tab of the window (never in private windows): the agents' marks, "1 needs
     you" in amber when an approval waits, else the agent's name or "2 agents", on one line with the tab count. It opens
     into `AgentList` (each agent and its tabs, Stop on hover, Show Agent Tabs, Stop All Agents). Close stores the
     overview's `signature` in `ChromeModel.dismissedAgents`; a new agent or approval brings it back, and so does the
-    Agents group's Show Agent Status (`BrowserCommands.showAgentStatus`). Where there is no footer the same
-    `AgentPill(floating: true)` is a chip at the window's top right (under the bars in Top Tabs; not while the sidebar
+    Agents group's Show Agent Status (`BrowserCommands.showAgentStatus`). **Resting:** an agent with no request for
+    `AgentActivity.restAfter` (20 s; every MCP message, tool start and end, and resume counts, and a request still being
+    answered doesn't go quiet) is in `AgentActivity.resting`, flipped by a Task per agent. Its `AgentBar` (an overlay of the page view,
+    `BrowserRootView.agentBar`, so it is centred on the page card whatever sits beside it) goes away (`isResting`: not while
+    paused or asked), and so does the pill, but only while the Agents group shows the agents
+    (`agentsGroupShowsAgents`: full sidebar or Top Tabs listing groups, group not hidden, all driven tabs in it) or the
+    list is open; with the group hidden the pill stays, since it is then the only sign of them (hard rule 8). The tab
+    favicon badge stays. Any request or approval brings the cards back at once. Where there is no footer the same
+    `AgentPill(floating: true)` is a chip at the window's top right (under the bars in Top Tabs, beside the page assistant
+    when it is open; not while the sidebar
     peeks).
   - `SidebarUpdatePill` holds an update that is available, ready, downloading or installing (`Phase.livesInFooter`): its
-    ink button is Update (downloads, then restarts) or Restart; opened, the notes with Skip This Version and Later.
+    ink button is Update (downloads in the background) or, once ready, Restart. A downloaded update never restarts
+    Ikago by itself: it waits for Restart, and Sparkle installs it when Ikago quits. Progress is the card's second line.
     Close is Later (`UpdatePrompt.later`); Ikago ▸ Check for Updates… brings it back. Checking, up to date, failed and
     an update that needs a new download stay the top-right `UpdateCard`, and so does everything where there is no
     footer.
@@ -252,4 +340,5 @@
   `concludeDragOperation` (or `draggingExited`), as AppKit's do: `validateDrop` and `acceptDrop` alone leave AppKit's
   gap state behind and crash a later drag. Give each run its own `IKAGO_TEST_PROFILE`: the default one is shared and
   keeps groups from earlier runs. Crash walks drag in the list too (`sidebardrag`). `railhoverchecks` drives the hover
-  machine with a pretend pointer.
+  machine with a pretend pointer (the driver's `railseed:<n>` and `railhoverat:<points>,<png>` save the window with the
+  islands over it for looking at them).

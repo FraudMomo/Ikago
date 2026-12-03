@@ -50,7 +50,7 @@ struct FolderIcon: View {
             } else {
                 Image(systemName: folder.symbolIcon)
                     .font(.system(size: size, weight: .medium))
-                    .foregroundStyle(folder.color ?? colors.secondary)
+                    .foregroundStyle(folder.role == .agents ? AnyShapeStyle(AgentsGradient.linear) : AnyShapeStyle(folder.color ?? colors.secondary))
                     .recordLayout("folder-icon-symbol-\(folder.id)")
             }
         }

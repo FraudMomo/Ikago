@@ -37,7 +37,7 @@ struct ChromeItemView: View {
         case .siteInfo:
             button(help: "Site Settings and Extensions") { (commands as? BrowserWindowController)?.toggleSiteInfo(fromToolbar: true) }
         case .settings: button(help: "Settings (⌘,)") { commands?.openPage(.settings) }
-        case .tabGroups: TabGroupsButton(state: state, colors: colors, size: size)
+        case .tabGroups: TabGroupsButton(state: state, colors: colors, size: size, commands: commands)
         case .assistant:
             if state.browserPreferences.pageIntelligence == true { button(help: "Ask this page") { commands?.togglePageAssistant() } }
         case .notes: button(help: "Notes") { commands?.openPage(.notes) }
@@ -46,6 +46,7 @@ struct ChromeItemView: View {
                 ShareLink(item: url) {
                     Image(systemName: "square.and.arrow.up").font(.system(size: 14))
                         .foregroundStyle(colors.glass ? colors.text.opacity(0.85) : colors.secondary).frame(width: size, height: size)
+                        .chromeHover(Circle(), colors)
                         .contentShape(Circle()).glassControl(Circle(), colors)
                 }.buttonStyle(.plain).help("Share This Page")
             } else { button(enabled: false, help: "Share This Page") {} }
@@ -133,6 +134,8 @@ struct SpaceMenu: View {
             SpaceIcon(icon: state.activeSpace.symbol, size: 12, weight: .medium)
                 .foregroundStyle(colors.glass ? colors.text.opacity(0.85) : colors.secondary)
                 .frame(width: 26, height: 26)
+                // A menu's label: glass under it doesn't see the pointer, so the fill shows on glass too.
+                .chromeHover(Circle(), colors, glass: false)
                 .contentShape(Circle()).glassControl(Circle(), colors)
         }
         .menuStyle(.button)

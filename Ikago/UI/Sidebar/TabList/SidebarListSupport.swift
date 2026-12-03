@@ -42,7 +42,9 @@ private struct SidebarHover: ViewModifier {
     func body(content: Content) -> some View {
         let covered = chrome?.coversTabs == true
         content
-            .onHover { inside in if !scrolling, !covered, hovering != inside { hovering = inside } }
+            // Only entering waits for the list to be still and uncovered: a pointer that leaves always clears, or a row left
+            // while the list scrolled or a card covered it stayed lit with no event to end it.
+            .onHover { inside in if hovering != inside, !inside || (!scrolling && !covered) { hovering = inside } }
             .onChange(of: scrolling) { _, now in if now, hovering { hovering = false } }
             .onChange(of: covered) { _, now in if now, hovering { hovering = false } }
     }

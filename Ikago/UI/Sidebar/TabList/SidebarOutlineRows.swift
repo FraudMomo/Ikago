@@ -118,6 +118,8 @@ final class SidebarOutlineTable: NSOutlineView {
         dragStarted = false
         let point = convert(event.locationInWindow, from: nil)
         let row = self.row(at: point)
+        // Empty space below the rows is the window's, like the rest of the sidebar's empty chrome.
+        if row < 0 { window?.dragFromEmptyChrome(with: event); return }
         super.mouseDown(with: event)
         guard !dragStarted, row >= 0, let up = NSApp.currentEvent, up.type == .leftMouseUp,
               self.row(at: convert(up.locationInWindow, from: nil)) == row else { return }
@@ -176,7 +178,9 @@ final class SidebarOutlineTable: NSOutlineView {
 /// A row's background: a piece of its group's card in Cards style.
 final class OutlineRowView: NSTableRowView {
     enum CardPiece { case top, middle, bottom, whole }
-    var card: (piece: CardPiece, fill: NSColor)? { didSet { needsDisplay = true } }
+    /// A card is one color, or the Agents group's rainbow across its width.
+    enum CardFill { case solid(NSColor), gradient(NSGradient) }
+    var card: (piece: CardPiece, fill: CardFill)? { didSet { needsDisplay = true } }
     /// The icon sidebar's tile column (start, width): the card sits behind it only.
     var cardColumn: (start: CGFloat, width: CGFloat)? { didSet { needsDisplay = true } }
     /// The full sidebar's margins: its list spans them, its rows (and cards) sit inside them.
@@ -201,10 +205,11 @@ final class OutlineRowView: NSTableRowView {
         case .middle: break
         case .whole: rect = row
         }
-        card.fill.setFill()
         NSBezierPath(rect: area).addClip()
-        if card.piece == .middle { NSBezierPath(rect: rect).fill() } else {
-            NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
+        let path = card.piece == .middle ? NSBezierPath(rect: rect) : NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius)
+        switch card.fill {
+        case .solid(let color): color.setFill(); path.fill()
+        case .gradient(let gradient): gradient.draw(in: path, angle: 0)
         }
     }
 
@@ -322,8 +327,9 @@ struct OutlineGroupHeader: View {
             let pill = state.groupLabelStyle == .colorPill && !nested
             let containsActive = members.contains { $0.id == state.activeTabID }
             let sleeping = TabItem.allAsleep(members, activeID: state.activeTabID)
-            let tint = folder.color ?? colors.tertiary
             let agents = folder.role == .agents
+            // The Agents group's rainbow in place of a color.
+            let tint = agents ? AnyShapeStyle(AgentsGradient.linear) : AnyShapeStyle(folder.color ?? colors.tertiary)
             HStack(spacing: 9) {
                 if agents {
                     AgentsGroupGlyph(members: members, colors: colors).recordLayout("folder-icon-symbol-\(folder.id)")
@@ -332,7 +338,8 @@ struct OutlineGroupHeader: View {
                         .recordLayout("folder-icon-symbol-\(folder.id)")
                 }
                 HStack(spacing: 5) {
-                    Text(folder.name).lineLimit(1).font(.system(size: 13, weight: .semibold)).foregroundStyle(colors.text)
+                    Text(folder.name).lineLimit(1).font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(agents && !pill ? AnyShapeStyle(AgentsGradient.linear) : AnyShapeStyle(colors.text))
                     if !pill { chevron(open: folder.isOpen).padding(.top, 1) }
                 }
                 Spacer(minLength: 4)
@@ -345,7 +352,7 @@ struct OutlineGroupHeader: View {
                 if pill {
                     let shape = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
                     shape.fill(tint.opacity(colors.isDark ? 0.18 : 0.12))
-                        .overlay(alignment: .leading) { Rectangle().fill(tint).frame(width: 3) }
+                        .overlay(alignment: .leading) { Rectangle().fill(agents ? AnyShapeStyle(AgentsGradient.vertical) : tint).frame(width: 3) }
                         .clipShape(shape)
                 }
             }

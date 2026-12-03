@@ -14,33 +14,51 @@ extension BrowserState {
     var tabsFieldHeight: CGFloat { tabsToolbarHeight - 8 }
     /// The sidebar's top row (traffic lights and toolbar controls), measured from the window's top edge. Everything
     /// that shares that line, the lights, the sidebar's controls and the Top Tabs row, centres on `sidebarRowCenter`.
-    var sidebarRowTop: CGFloat { max(8, CGFloat(frameInset)) }
+    var sidebarRowTop: CGFloat { 8 }
     static let sidebarRowHeight: CGFloat = 36
     var sidebarRowCenter: CGFloat { sidebarRowTop + Self.sidebarRowHeight / 2 }
-    /// The docked sidebar is part of the window's own surface (no card of its own), so only the page is a rounded card.
-    /// Liquid Glass keeps its glass panel, except with the frosted sidebar: then the window itself is the frosted surface
-    /// (`WindowBackgroundView`), and a card of its own would stack a second, flatter layer on it. In Top Tabs the
-    /// rail is part of the window like the tab row beside it; only its controls are glass.
-    var sidebarJoinsWindow: Bool { !useGlass || frostedChrome || usesTabsLayout }
-    /// Settings ▸ Appearance ▸ translucent sidebar, unless macOS's Reduce Transparency is on: the window is frosted, and
-    /// in Top Tabs the active tab and the address bar are one lighter, see-through sheet over it.
+    /// The docked sidebar is the window's own surface, never a card: it, the tab row in Top Tabs and the margins around the
+    /// page are one surface and only the page is a rounded card. The surface is the window's color or, with the frosted
+    /// sidebar, its frost (`WindowBackgroundView`), or with Liquid Glass (`windowIsGlass`) glass laid over that color. In
+    /// Top Tabs the rail is part of the window like the tab row beside it; only its controls are glass.
+    var windowIsGlass: Bool { useGlass && !frostedChrome && webApp == nil }
+    /// The even margin around the card on the window's surface that slides in: the hidden sidebar.
+    static let cardMargin: CGFloat = 6
+    /// The Sidebar layout's thin margin around the page card, a hairline of the window's surface: much less than `cardMargin`
+    /// (which the sidebar that slides in keeps).
+    static let pageGap: CGFloat = 3
+    /// The margin around the page card: `pageGap` from the edges in the Sidebar layout. Top Tabs, web apps and full screen
+    /// have none: the page runs to the window's edges and the window's own corner rounds it (macOS clips a window's content
+    /// to its shape), so no line or sliver of the surface can show along the edge or in a corner.
+    var pageMargin: CGFloat { isFullScreen || webApp != nil || usesTabsLayout ? 0 : Self.pageGap }
+    /// The page card's corners, concentric with the window's own (`Radius.window`); square where it meets the edges.
+    var pageCornerRadius: CGFloat { pageMargin == 0 ? 0 : Radius.window - pageMargin }
+    /// Top Tabs with the icon rail docked: the card's top-left corner meets the rail inside the window, not the window's
+    /// edge, so it rounds there. Every other corner of the card is the window's own.
+    var topTabsCardCorner: CGFloat { usesTabsLayout && sidebarVisible && !isFullScreen ? Radius.card : 0 }
+    /// Settings ▸ Appearance ▸ translucent sidebar, unless macOS's Reduce Transparency is on: the window is frosted.
     var frostedChrome: Bool {
         browserPreferences.translucentSidebar == true && !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
     }
-    /// The active tab and address bar's fill: the page's color, see-through when the window is frosted, so tab and bar
-    /// read as one lighter sheet of the frost that settles into the solid page below.
-    /// In dark mode over the frost a darker veil all but vanished into it, so the sheet lightens the frost instead.
-    var tabSheetColor: Color {
+    /// The Sidebar layout's address bar above the page: the card's own color, but see-through when the window is frosted, so
+    /// the bar reads as a lighter sheet of the frost that settles into the solid page below. In dark mode over the frost a
+    /// darker veil all but vanished into it, so the bar lightens the frost instead.
+    var pageBarColor: Color {
         guard frostedChrome else { return palette.tabSheet }
         return palette.isDark ? Color.white.opacity(0.12) : palette.tabSheet.opacity(0.62)
     }
+    /// The color of the card's top rows in Top Tabs (the address bar and the bookmarks bar): the card's own, in both address
+    /// styles, so the active tab and the bar are one shape.
+    var cardBarColor: Color { palette.tabSheet }
     /// The sidebar's three states: full, a rail of icons, or hidden (`sidebarVisible`).
     /// Top Tabs: how the address bar sits under the tabs.
     /// The style of the address bar on screen: Top Tabs' (`tabsAddressStyle`), or the Sidebar layout's bar above the
     /// page (`pageBarStyle`). Unset: Full Width.
     var tabsAddressStyle: TabsAddressStyle {
-        (showsPageAddressBar ? browserPreferences.pageBarStyle : browserPreferences.tabsAddressStyle) ?? .wide
+        showsPageAddressBar ? browserPreferences.pageBarStyle ?? .wide : topTabsStyle
     }
+    /// Top Tabs' address style, whichever layout is on (Settings draws it in the layout choice).
+    var topTabsStyle: TabsAddressStyle { browserPreferences.tabsAddressStyle ?? .wide }
     /// Sidebar layout with the address bar above the page (`addressAbovePage`): the bar is the top of the page's card,
     /// whatever the sidebar shows (full, icons or hidden), and the sidebar keeps no address field.
     /// The address has a bar of its own, above the page or in Top Tabs, rather than a place in the sidebar. Each place
@@ -62,6 +80,9 @@ extension BrowserState {
     /// A bar is the top of the page's card (Top Tabs' address bar, or the Sidebar layout's above the page): the page's
     /// top corners are square under it.
     var pageHasTopBar: Bool { showsSidebarTopTabs || showsPageAddressBar }
+    /// The page's own top corners are square: a bar is the card's top. In split view each pane carries its own bar, and the
+    /// panes round all their corners with the card.
+    var pageTopIsSquare: Bool { pageHasTopBar && !showsPaneBars }
     /// A hidden sidebar slides in at the window's edge: every mode but Off.
     var sidebarEdgePeek: Bool { browserPreferences.sidebarEdgePeek ?? true }
     /// The sidebar as Settings offers it: Full, Icons, Hidden (it slides in at the window's edge) or Off. Top Tabs has
@@ -94,8 +115,6 @@ extension BrowserState {
     var showsSidebarFooter: Bool { webApp == nil && sidebarVisible && !sidebarIsRail }
     /// The rail's width: room for the traffic lights side by side, and a 36 pt tile.
     static let sidebarRailWidth: CGFloat = 64
-
-    var pageCornerRadius: CGFloat { frameInset == 0 || isFullScreen ? 0 : Radius.card }
 }
 
 extension BrowserState {
@@ -138,9 +157,14 @@ extension BrowserState {
     }
 
     /// Groups are hidden and the Tab Groups button isn't placed in `zone`'s family: that place shows it anyway, so a
-    /// hidden group is never out of reach.
+    /// hidden group is never out of reach. Top Tabs shows it once: nowhere if it is placed anywhere on screen (toolbar,
+    /// tab row, or the rail when it shows), else at the rail's foot, or at the tab row's start with the rail hidden.
     func addsTabGroupsButton(in zone: ChromeZone) -> Bool {
-        !closedFolders.isEmpty && !chromeLayout.contains(.tabGroups, in: zone)
+        guard !closedFolders.isEmpty, !chromeLayout.contains(.tabGroups, in: zone) else { return false }
+        guard usesTabsLayout else { return true }
+        let rail = sidebarVisible
+        if chromeLayout.contains(.tabGroups, in: .toolbarLeading) || (rail && chromeLayout.contains(.tabGroups, in: .rail)) { return false }
+        return ChromeZone.railPlaces.contains(zone) ? rail : !rail
     }
 }
 

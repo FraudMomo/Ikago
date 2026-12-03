@@ -72,6 +72,8 @@ enum ChromeZone: String, Codable, CaseIterable {
     case sidebarTopLeading
     /// Top Tabs: the toolbar's left and right, the address between them.
     case toolbarLeading, toolbarTrailing
+    /// Top Tabs: the tab row's start, after the traffic lights, and its far end.
+    case tabRowLeading, tabRowTrailing
     /// Inside the address field, after the address. Reload and Site & Extensions there show while the pointer is over
     /// it (and while a page loads, or when a site asks for something).
     case address
@@ -88,6 +90,8 @@ enum ChromeZone: String, Codable, CaseIterable {
         case .sidebarBottom: "Bottom row"
         case .toolbarLeading: "Left"
         case .toolbarTrailing: "Right"
+        case .tabRowLeading: "Tab row, start"
+        case .tabRowTrailing: "Tab row, end"
         case .address: "In the address field"
         case .abovePageLeading: "Left of the address"
         case .abovePageTrailing: "Right of the address"
@@ -99,7 +103,7 @@ enum ChromeZone: String, Codable, CaseIterable {
     var family: [ChromeZone] {
         switch self {
         case .sidebarTopLeading, .sidebarTop, .sidebarBottom: Self.sidebarRows
-        case .toolbarLeading, .toolbarTrailing: Self.toolbarRow
+        case .toolbarLeading, .toolbarTrailing, .tabRowLeading, .tabRowTrailing: Self.toolbarRow
         case .address: [.address]
         case .abovePageLeading, .abovePageTrailing: Self.abovePage
         case .rail, .railTop: Self.railPlaces
@@ -108,7 +112,8 @@ enum ChromeZone: String, Codable, CaseIterable {
     static let sidebarRows: [ChromeZone] = [.sidebarTopLeading, .sidebarTop, .sidebarBottom]
     static let abovePage: [ChromeZone] = [.abovePageLeading, .abovePageTrailing]
     static let railPlaces: [ChromeZone] = [.railTop, .rail]
-    static let toolbarRow: [ChromeZone] = [.toolbarLeading, .toolbarTrailing]
+    /// Every Top Tabs place outside the address field: an item sits in one of them.
+    static let toolbarRow: [ChromeZone] = [.toolbarLeading, .toolbarTrailing, .tabRowLeading, .tabRowTrailing]
 }
 
 /// Which controls show where, in order. Anything not placed is hidden.
@@ -119,6 +124,9 @@ struct ChromeLayout: Codable, Equatable {
     /// Top Tabs: the toolbar's two sides, the address between them.
     var toolbarLeading: [ChromeItem] = Self.navigation
     var toolbarTrailing: [ChromeItem] = []
+    /// Top Tabs: the tab row's start (after the traffic lights) and its far end.
+    var tabRowLeading: [ChromeItem] = []
+    var tabRowTrailing: [ChromeItem] = []
     /// Inside the address field, in every layout.
     var address: [ChromeItem] = [.reload, .siteInfo]
     /// The Sidebar layout's bar above the page, outside the address field.
@@ -205,6 +213,8 @@ struct ChromeLayout: Codable, Equatable {
             address = try merged(reload ? [.reload] : [], site ? [.siteInfo] : [], items(old, .pageBarLeading),
                                  items(old, .pageBarTrailing))
         }
+        tabRowLeading = try items(c, .tabRowLeading) ?? d.tabRowLeading
+        tabRowTrailing = try items(c, .tabRowTrailing) ?? d.tabRowTrailing
         abovePageLeading = try items(c, .abovePageLeading) ?? d.abovePageLeading
         abovePageTrailing = try items(c, .abovePageTrailing) ?? d.abovePageTrailing
         rail = try items(c, .rail) ?? d.rail
@@ -219,6 +229,8 @@ struct ChromeLayout: Codable, Equatable {
             case .sidebarBottom: sidebarBottom
             case .toolbarLeading: toolbarLeading
             case .toolbarTrailing: toolbarTrailing
+            case .tabRowLeading: tabRowLeading
+            case .tabRowTrailing: tabRowTrailing
             case .address: address
             case .abovePageLeading: abovePageLeading
             case .abovePageTrailing: abovePageTrailing
@@ -233,6 +245,8 @@ struct ChromeLayout: Codable, Equatable {
             case .sidebarBottom: sidebarBottom = newValue
             case .toolbarLeading: toolbarLeading = newValue
             case .toolbarTrailing: toolbarTrailing = newValue
+            case .tabRowLeading: tabRowLeading = newValue
+            case .tabRowTrailing: tabRowTrailing = newValue
             case .address: address = newValue
             case .abovePageLeading: abovePageLeading = newValue
             case .abovePageTrailing: abovePageTrailing = newValue

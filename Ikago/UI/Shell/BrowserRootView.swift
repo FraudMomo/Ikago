@@ -33,23 +33,30 @@ struct BrowserRootView: View {
             }
             if chrome.showSiteInfo { SiteInfoOverlay(state: state, chrome: chrome, commands: commands) }
             if chrome.showSavePage {
-                Color.black.opacity(state.isDark ? 0.25 : 0.1).onTapGesture { chrome.showSavePage = false }
+                ModalBackdrop(isDark: state.isDark).onTapGesture { chrome.showSavePage = false }
                 SavePageSheet(state: state, commands: commands) { chrome.showSavePage = false }
                     .frame(maxWidth: .infinity, maxHeight: .infinity).transition(.opacity.combined(with: .scale(scale: 0.98)))
             }
             // An import is about to ask macOS for access: say so first, in the frontmost window.
             if let kind = ImportAccessPrompt.shared.kind {
-                Color.black.opacity(state.isDark ? 0.25 : 0.1)
+                ModalBackdrop(isDark: state.isDark)
                 ImportAccessSheet(prompt: .shared, kind: kind, colors: state.palette.card)
                     .frame(maxWidth: .infinity, maxHeight: .infinity).transition(.opacity.combined(with: .scale(scale: 0.98)))
             }
+            if chrome.showsUpdateNotes, let phase = AppUpdates.shared.prompt.phase, let summary = UpdatePrompt.summary(of: phase) {
+                ModalBackdrop(isDark: state.isDark).onTapGesture { chrome.showsUpdateNotes = false }
+                UpdateNotesSheet(prompt: AppUpdates.shared.prompt, phase: phase, summary: summary, palette: state.palette) {
+                    withAnimation(.ikago) { chrome.showsUpdateNotes = false }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity).transition(.opacity.combined(with: .scale(scale: 0.98)))
+            }
             if chrome.showWhatsNew, let notes = WhatsNew.shared.notes {
-                Color.black.opacity(state.isDark ? 0.25 : 0.1).onTapGesture { chrome.showWhatsNew = false }
+                ModalBackdrop(isDark: state.isDark).onTapGesture { chrome.showWhatsNew = false }
                 WhatsNewSheet(notes: notes, palette: state.palette) { chrome.showWhatsNew = false }
                     .frame(maxWidth: .infinity, maxHeight: .infinity).transition(.opacity.combined(with: .scale(scale: 0.98)))
             }
             if chrome.showClearData {
-                Color.black.opacity(state.isDark ? 0.25 : 0.1).onTapGesture { chrome.showClearData = false }
+                ModalBackdrop(isDark: state.isDark).onTapGesture { chrome.showClearData = false }
                 ClearDataSheet(state: state) { chrome.showClearData = false }
                     .frame(maxWidth: .infinity, maxHeight: .infinity).transition(.opacity.combined(with: .scale(scale: 0.98)))
             }
@@ -92,9 +99,14 @@ struct BrowserRootView: View {
                     AgentPill(state: state, chrome: chrome, colors: state.palette, floating: true)
                         .transition(.opacity.combined(with: .move(edge: .top)))
                 }
-                // The update card shows in the frontmost window only; an update ready to install is the sidebar's footer card
-                // instead, when the sidebar has one.
-                if AppUpdates.shared.prompt.presents(appearsActive: appearsActive), let phase = AppUpdates.shared.prompt.phase,
+                // A page on Chromium has media it can't play: the sidebar's footer card shows it when it can.
+                if !state.showsSidebarFooter, !chrome.peeking, let suggestion = state.engineSuggestion {
+                    EngineSuggestionCard(state: state, suggestion: suggestion, colors: state.palette.card, commands: commands, floating: true)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                }
+                // The update card shows in one window (`UpdatePrompt.presents`); an update on offer is the sidebar's footer
+                // card instead, when the sidebar has one.
+                if AppUpdates.shared.prompt.presents(in: chrome, appearsActive: appearsActive), let phase = AppUpdates.shared.prompt.phase,
                    !(state.showsSidebarFooter && phase.livesInFooter) {
                     UpdateCard(prompt: AppUpdates.shared.prompt, phase: phase, palette: state.palette)
                         .transition(.opacity.combined(with: .move(edge: .top)))
@@ -135,7 +147,8 @@ struct BrowserRootView: View {
             }
             // Top Tabs: under the tab row and the address bar, not over the address bar's controls.
             .padding(.top, state.showsSidebarTopTabs ? SidebarTopTabs.height(state) + state.tabsToolbarHeight + 12 : 56)
-            .padding(.trailing, 16)
+            // Beside the page assistant when it is open, not under it.
+            .padding(.trailing, 16 + pageAssistantWidth)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
             if let suggestions = chrome.autofillSuggestions {
                 GeometryReader { geometry in
@@ -166,6 +179,11 @@ struct BrowserRootView: View {
         .onChange(of: state.browserPreferences.pageIntelligence) { _, enabled in if enabled != true { chrome.showPageAssistant = false } }
         .onChange(of: state.activeTabID) { _, _ in if !chrome.peekExpanding { commands?.closePeek() }; chrome.hoverTabID = nil; chrome.showClearData = false; chrome.showSavePage = false; chrome.showSiteInfo = false; chrome.translationJob = nil; chrome.extensionAccessOffer = nil; PasswordSuggestionsPresenter.shared.dismiss(); AutofillSuggestionsPresenter.shared.dismiss() }
         .onChange(of: chrome.inlineAddress) { _, editing in if editing { chrome.hoverTabID = nil } }
+        // The window in front is where an update shows, and where it stays while Ikago is in the background.
+        .onChange(of: appearsActive, initial: true) { _, active in if active { AppUpdates.shared.prompt.host = ObjectIdentifier(chrome) } }
+        // The update went (installed, cancelled, or Sparkle put it away): its notes go with it.
+        .onChange(of: AppUpdates.shared.prompt.phase == nil) { _, gone in if gone { chrome.showsUpdateNotes = false } }
+        .animation(reduceMotion ? nil : .ikago, value: chrome.showsUpdateNotes)
         .animation(reduceMotion ? nil : .ikago, value: chrome.showNotes)
         .animation(reduceMotion ? nil : .ikago, value: chrome.showClearData)
         .animation(reduceMotion ? nil : .ikago, value: chrome.showSavePage)
@@ -180,6 +198,7 @@ struct BrowserRootView: View {
         .animation(reduceMotion ? nil : .ikago, value: chrome.passwordSave?.id)
         .animation(reduceMotion ? nil : .ikagoQuick, value: chrome.autofillSuggestions?.id)
         .animation(reduceMotion ? nil : .ikago, value: chrome.autofillSave?.id)
+        .animation(reduceMotion ? nil : .ikago, value: state.engineSuggestion)
         .environment(\.chromeModel, chrome)
         .recordLayout("shell")
         .overlayPreferenceValue(DownloadsAnchorKey.self) { anchors in
@@ -214,8 +233,8 @@ struct BrowserRootView: View {
     }
 
 
-    /// Full screen has no margins: the page meets the screen's edges.
-    var inset: CGFloat { state.isFullScreen ? 0 : state.frameInset }
+    /// The margin around the page card (`BrowserState.pageMargin`): none in web apps and full screen.
+    var inset: CGFloat { state.pageMargin }
     /// The sidebar sits beside the page in its Full or Icons form, in full screen too; Hidden slides in over it.
     var docksSidebar: Bool { state.sidebarVisible }
     /// Revealed chrome arrives with a soft spring and leaves a little quicker.
@@ -225,12 +244,10 @@ struct BrowserRootView: View {
     var sidebarShownWidth: CGFloat { state.sidebarIsRail ? BrowserState.sidebarRailWidth : state.sidebarWidth }
     /// Width the sidebar takes before the page starts (0 without a visible sidebar).
     private var pageLeadingOffset: CGFloat {
-        docksSidebar ? sidebarShownWidth + inset + CGFloat(state.sidebarGap) : 0
+        docksSidebar ? sidebarShownWidth + CGFloat(state.sidebarGap) : 0
     }
-    /// Corners follow the border: flush panels are square.
-    var radius: CGFloat { inset == 0 ? 0 : Radius.card }
 
-    private var pageAssistantWidth: CGFloat {
+    var pageAssistantWidth: CGFloat {
         chrome.showPageAssistant && state.browserPreferences.pageIntelligence == true ? PageAssistantView.width : 0
     }
 
@@ -239,25 +256,44 @@ struct BrowserRootView: View {
         pageLeadingOffset + (docksSidebar ? 0 : inset) + inset + pageAssistantWidth
     }
 
-    /// Everything above and below the page: the Top Tabs rows or the address bar above the page, and the margins.
+    /// Everything above and below the page: the Top Tabs rows or the address bar above the page, and the margins below
+    /// the card and above it (above its bar, when it has one; in Top Tabs the tab row is above it).
     private var pageVerticalChrome: CGFloat {
-        var chrome = (state.pageHasTopBar ? 0 : inset) + inset
+        var chrome = state.showsSidebarTopTabs ? inset : inset * 2
         if state.showsSidebarTopTabs {
             chrome += SidebarTopTabs.height(state)
             if !state.showsPaneBars { chrome += state.tabsToolbarHeight }
             if state.showsBookmarksBar { chrome += TopBookmarksBar.height }
         }
-        if state.showsPageAddressBar { chrome += state.tabsToolbarHeight + (inset > 1 ? 0 : inset) }
+        if state.showsPageAddressBar { chrome += state.tabsToolbarHeight }
         return chrome
     }
 
-    var contentCard: some View {
+    /// The page itself, inside its card: the Sidebar layout's (`contentCard`) or Top Tabs' (`topTabsCard`).
+    var pageView: some View {
         ContentHost(view: content, state: state, chrome: CGSize(width: pageSideChrome, height: pageVerticalChrome))
             .anchorPreference(key: DownloadsAnchorKey.self, value: .bounds) { DownloadAnchors(page: $0) }
             .recordLayout("content")
             .overlay { SplitDropOverlay(state: state, chrome: chrome) }
+            .overlay(alignment: .bottom) { agentBar }
+    }
+
+    /// A tab an agent drives: its bar at the foot of the page card, centred on it, so the sidebar and the page assistant
+    /// beside the card are never under it. It is gone while the agent rests (back when it acts again).
+    @ViewBuilder private var agentBar: some View {
+        if let id = state.activeTabID, AgentActivity.shared.drives(id), !AgentActivity.shared.isResting(id) {
+            AgentBar(tabID: id, colors: state.palette)
+                .padding(.horizontal, 12)
+                .padding(.bottom, 12)
+                .transition(.opacity.combined(with: .move(edge: .bottom)))
+        }
+    }
+
+    /// The Sidebar layout's page card, in its margins.
+    var contentCard: some View {
+        pageView
             .padding(.trailing, pageAssistantWidth)
-            // Under the Sidebar layout's tab row, or the address bar above the page, the page meets the bar directly.
+            // Under the address bar above the page (which holds the margin above the card), the page meets the bar directly.
             .padding(.top, state.pageHasTopBar ? 0 : inset)
             .padding([.trailing, .bottom], inset)
             // The window's margins around the page move the window in every layout (the page itself is on top).
@@ -270,14 +306,6 @@ struct BrowserRootView: View {
     }
 
     @ViewBuilder private var overlays: some View {
-        // A tab an agent drives: its bar at the foot of the page.
-        if let id = state.activeTabID, AgentActivity.shared.drives(id) {
-            AgentBar(tabID: id, colors: state.palette)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                .padding(.bottom, 18)
-                .padding(.leading, pageLeadingOffset)
-                .transition(.opacity.combined(with: .move(edge: .bottom)))
-        }
         // A site's permission request, over its own tab's page, centred on the page under the bars.
         if let item = chrome.permissionPrompt, item.tabID == state.activeTabID {
             PermissionPrompt(item: item, state: state) { commands?.finishPermission($0) }
@@ -314,7 +342,7 @@ struct BrowserRootView: View {
                 .frame(width: 520)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .padding(.top, 92)
-                .padding(.leading, state.frameInset + 10)
+                .padding(.leading, 10)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .transition(.scale(scale: 0.98, anchor: .topLeading).combined(with: .opacity))
         }
@@ -322,7 +350,7 @@ struct BrowserRootView: View {
             FindBarView(model: find, colors: state.palette.card)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                 .padding(.top, state.showsSidebarTopTabs ? SidebarTopTabs.height(state) + state.tabsToolbarHeight + 12
-                         : state.showsPageAddressBar ? state.frameInset + state.tabsToolbarHeight + 12 : 20)
+                         : state.showsPageAddressBar ? inset + state.tabsToolbarHeight + 12 : 20)
                 .padding(.trailing, 20)
                 .transition(.move(edge: .top).combined(with: .opacity))
         }

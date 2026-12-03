@@ -1,18 +1,18 @@
 import SwiftUI
 
-/// The Sidebar layout's optional tab row (Settings ▸ Layout ▸ Window ▸ Layout): ungrouped tabs sit above the
-/// page like folders' open documents, while the rail keeps the Space, pins and groups; with the rail hidden, pinned tabs
-/// lead the row as icon-only tabs. The active tab is drawn in the
-/// page's own color and meets the page card, so tab and page read as one sheet.
+/// Top Tabs' tab row (Settings ▸ Layout ▸ Window ▸ Layout): the Space's tabs on the window's surface above the page card,
+/// while the rail keeps the Space, pins and groups; with the rail hidden, pinned tabs lead the row as icon-only tabs.
+/// The active tab grows out of the card's top edge in the card's own color, with concave flares, so tab and card read as
+/// one shape; the others are quiet pills. Full Width and Page Title draw the row the same: they differ only in the
+/// address bar below it.
 struct SidebarTopTabs: View {
     let state: BrowserState
     let chrome: ChromeModel
     weak var commands: BrowserCommands?
     /// Room on the leading edge for the window's traffic lights.
     var leadingReserve: CGFloat = 0
-    @State private var hoveredID: String?
     @State private var edges = TabScrollEdges()
-    /// Chrome's close behaviour: after a tab closes under the pointer, the others keep their width (the next tab's close
+    /// After a tab closes under the pointer, the others keep their width (the next tab's close
     /// button lands where the pointer already is) until the pointer leaves the row; then they reflow together.
     @State private var heldWidth: CGFloat?
     @State private var pointerInRow = false
@@ -37,23 +37,31 @@ struct SidebarTopTabs: View {
             if case .chip(let folder, _) = entry { return total + Self.chipSlot(folder, state: state) }
             return total
         }
-        let hiddenGroups = state.showsGroupsInTopBar && !state.closedFolders.isEmpty
+        // The hidden groups' own button, unless Tab Groups is placed somewhere in Top Tabs (Customize): then that is it.
+        let hiddenGroups = state.showsGroupsInTopBar && state.addsTabGroupsButton(in: .tabRowLeading)
+        // Controls placed at the row's start and far end (Customize ▸ Top Tabs).
+        let before = state.visibleChromeItems(state.chromeLayout.tabRowLeading)
+        let after = state.visibleChromeItems(state.chromeLayout.tabRowTrailing)
+        let controlsWidth = CGFloat(before.count + after.count) * Self.controlSlot + (after.isEmpty ? 0 : 6)
         let colors = state.palette
+        let style = TabRowStyle(state)
         return GeometryReader { geometry in
             let leading = leadingReserve
             let rowHeight = Self.height(state)
-            let available = max(60, geometry.size.width - leading - 44 - (hiddenGroups ? HiddenGroupsButton.width : 0))
+            let available = max(60, geometry.size.width - leading - 44 - controlsWidth - (hiddenGroups ? HiddenGroupsButton.width : 0))
             let forTabs = max(60, available - pinsWidth - chipsWidth)
             let slots = items.reduce(CGFloat(0)) { $0 + Self.slots(of: $1) }
-            // Like Chrome: tabs share the row up to a comfortable width, keep a readable minimum, then scroll.
+            // Tabs share the row up to a comfortable width, keep a readable minimum, then scroll.
             let fitted = min(228, max(112, (forTabs - Self.edgeInset * 2) / max(1, slots)))
             let width = heldWidth.map { min($0, 228) } ?? fitted
             let _ = lastWidth.value = width
+            let slices = Self.groupSlices(entries, itemWidth: width, state: state)
             let natural = items.reduce(Self.edgeInset * 2 + pinsWidth + chipsWidth) { $0 + width * Self.slots(of: $1) }
             HStack(spacing: 0) {
                 Color.clear.frame(width: leading)
+                controls(before, colors: colors, rowHeight: rowHeight)
                 if hiddenGroups {
-                    HiddenGroupsButton(state: state, colors: colors)
+                    HiddenGroupsButton(state: state, colors: colors, commands: commands)
                         .padding(.top, rowHeight - Self.tabHeight)
                         .transition(.opacity)
                 }
@@ -66,15 +74,18 @@ struct SidebarTopTabs: View {
                                 TopBarGroupChip(folder: folder, count: count, state: state, chrome: chrome, colors: colors, commands: commands)
                                     .padding(.horizontal, 3)
                                     .frame(width: Self.chipSlot(folder, state: state), height: Self.tabHeight)
-                                    .modifier(TopBarGroupLine(group: folder.isOpen ? folder : nil, active: false, colors: colors,
-                                                              activeAfter: entries[safe: index + 1]?.item?.containsTab(state.activeTabID) == true))
+                                    .modifier(TopBarGroupLine(group: folder.isOpen ? folder : nil, active: false, colors: colors, style: style,
+                                                              activeBefore: entries[safe: index - 1]?.item?.containsTab(state.activeTabID) == true,
+                                                              activeAfter: entries[safe: index + 1]?.item?.containsTab(state.activeTabID) == true,
+                                                              afterGroup: entries[safe: index - 1]?.group != nil,
+                                                              slice: slices[index]))
                                     .recordLayout("top-chip-\(folder.id)")
                                     .tabSlot()
                             case .item(let item, let group):
-                                itemView(item, width: width * Self.slots(of: item), colors: colors,
-                                         divider: showsDivider(after: item, next: entries[safe: index + 1]?.item), group: group,
+                                itemView(item, width: width * Self.slots(of: item), colors: colors, style: style, group: group,
                                          activeBefore: entries[safe: index - 1]?.item?.containsTab(state.activeTabID) == true,
-                                         activeAfter: entries[safe: index + 1]?.item?.containsTab(state.activeTabID) == true)
+                                         activeAfter: entries[safe: index + 1]?.item?.containsTab(state.activeTabID) == true,
+                                         slice: slices[index])
                                     .tabSlot()
                             }
                         }
@@ -105,31 +116,71 @@ struct SidebarTopTabs: View {
                 .frame(width: min(natural, available), height: Self.tabHeight)
                 .frame(height: rowHeight, alignment: .bottom)
                 .recordLayout("sidebar-top-tabs")
-                SidebarTopNewTabButton(colors: colors, plain: state.tabsAddressStyle == .title, divider: entries.last.map { $0.item == nil || !isRaised($0.item) } ?? false) { commands?.newTab() }
+                SidebarTopNewTabButton(colors: colors) { commands?.newTab() }
                     .padding(.top, rowHeight - Self.tabHeight)
                 Spacer(minLength: 0)
+                controls(after, colors: colors, rowHeight: rowHeight).padding(.trailing, 6)
             }
             .frame(width: geometry.size.width, height: rowHeight, alignment: .leading)
         }
         .frame(height: Self.height(state))
-        // Empty space in the row moves the window, as in every other bar.
-        .background(WindowDragArea())
+        // Empty space in the row moves the window, as in every other bar. The card's top edge runs along its foot.
+        .background {
+            WindowDragArea()
+            PageCardTopEdge(color: colors.ring, leadingCorner: state.topTabsCardCorner > 0 ? PageCardCornerEdge.extent(state.topTabsCardCorner) : 0)
+        }
         .environment(\.colorScheme, colors.isDark ? .dark : .light)
         .stripDrop(state: state, chrome: chrome)
         .tabStripMotion(TabMotionKey(ids: pins.map(\.id) + entries.map(\.id), held: heldWidth != nil), space: state.activeSpaceID, reduceMotion: reduceMotion)
     }
 
     static let pinnedWidth: CGFloat = 44
+    /// A placed control's room in the row: the toolbar's button, with a little air.
+    static let controlSlot: CGFloat = 30
+
+    /// Controls placed in the row, level with the tabs. Empty space between them still moves the window.
+    @ViewBuilder private func controls(_ items: [ChromeItem], colors: Palette, rowHeight: CGFloat) -> some View {
+        if !items.isEmpty {
+            HStack(spacing: 2) {
+                ForEach(items) { item in
+                    ChromeItemView(item: item, state: state, colors: colors, commands: commands, size: 28)
+                }
+            }
+            .frame(height: Self.tabHeight)
+            .padding(.top, rowHeight - Self.tabHeight)
+            .padding(.horizontal, 1)
+            .transition(.opacity)
+        }
+    }
 
     /// A group chip's slot in the row, with a little room on each side.
     static func chipSlot(_ folder: TabFolder, state: BrowserState) -> CGFloat {
-        folder.chipWidth + 6
+        folder.chipWidth(members: folder.role == .agents ? state.tabs(inSubtree: folder) : []) + 6
+    }
+
+    /// Where each entry sits within its group's width (0 to 1): the chip and tabs of the Agents group take their part of
+    /// its one rainbow, so the line under them and around the active tab runs unbroken. Other entries get all of it.
+    private static func groupSlices(_ entries: [TopRowEntry], itemWidth: CGFloat, state: BrowserState) -> [ClosedRange<CGFloat>] {
+        func length(_ entry: TopRowEntry) -> CGFloat {
+            switch entry {
+            case .chip(let folder, _): chipSlot(folder, state: state)
+            case .item(let item, _): itemWidth * slots(of: item)
+            }
+        }
+        var totals: [String: CGFloat] = [:]
+        for entry in entries { if let group = entry.group { totals[group.id, default: 0] += length(entry) } }
+        var used: [String: CGFloat] = [:]
+        return entries.map { entry in
+            guard let group = entry.group, group.role == .agents, let total = totals[group.id], total > 0 else { return 0...1 }
+            let start = used[group.id, default: 0]
+            used[group.id] = start + length(entry)
+            return (start / total)...((start + length(entry)) / total)
+        }
     }
 
     private func pinnedTab(_ tab: TabItem, colors: Palette) -> some View {
         let active = tab.id == state.activeTabID
-        let hover: (Bool) -> Void = { on in hoveredID = on ? tab.id : (hoveredID == tab.id ? nil : hoveredID) }
-        return AttachedTab(width: Self.pinnedWidth, active: active, colors: colors, divider: false, sheet: state.tabSheetColor, onHover: hover) { _ in
+        return AttachedTab(width: Self.pinnedWidth, active: active, colors: colors, style: TabRowStyle(state)) { _ in
             FaviconView(tab: tab, size: 15).opacity(tab.isUnloaded && !active ? 0.6 : 1)
         }
         .tabSelectionTint(chrome.selectedTabIDs.contains(tab.id), colors: colors)
@@ -146,28 +197,17 @@ struct SidebarTopTabs: View {
         return 1
     }
 
-    private func isRaised(_ item: TabListItem?) -> Bool {
-        guard let item else { return true }
-        return item.containsTab(state.activeTabID) || item.id == hoveredID
+    @ViewBuilder private func itemView(_ item: TabListItem, width: CGFloat, colors: Palette, style: TabRowStyle, group: TabFolder?,
+                                       activeBefore: Bool, activeAfter: Bool, slice: ClosedRange<CGFloat>) -> some View {
+        itemBody(item, width: width, colors: colors, style: style)
+            .modifier(TopBarGroupLine(group: group, active: item.containsTab(state.activeTabID), colors: colors, style: style,
+                                      activeBefore: activeBefore, activeAfter: activeAfter, slice: slice))
     }
 
-    /// A hairline separates two resting tabs; it disappears beside the active or hovered one.
-    private func showsDivider(after item: TabListItem, next: TabListItem?) -> Bool {
-        next != nil && !isRaised(item) && !isRaised(next)
-    }
-
-    @ViewBuilder private func itemView(_ item: TabListItem, width: CGFloat, colors: Palette, divider: Bool, group: TabFolder?,
-                                       activeBefore: Bool, activeAfter: Bool) -> some View {
-        itemBody(item, width: width, colors: colors, divider: divider)
-            .modifier(TopBarGroupLine(group: group, active: item.containsTab(state.activeTabID), colors: colors,
-                                      activeBefore: activeBefore, activeAfter: activeAfter))
-    }
-
-    @ViewBuilder private func itemBody(_ item: TabListItem, width: CGFloat, colors: Palette, divider: Bool) -> some View {
-        let hover: (Bool) -> Void = { on in hoveredID = on ? item.id : (hoveredID == item.id ? nil : hoveredID) }
+    @ViewBuilder private func itemBody(_ item: TabListItem, width: CGFloat, colors: Palette, style: TabRowStyle) -> some View {
         switch item {
         case .tab(let tab):
-            AttachedTab(width: width, active: tab.id == state.activeTabID, colors: colors, divider: divider, sheet: state.tabSheetColor, onHover: hover) { hovering in
+            AttachedTab(width: width, active: tab.id == state.activeTabID, colors: colors, style: style) { hovering in
                 AttachedTabLabel(tab: tab, active: tab.id == state.activeTabID, hovering: hovering, colors: colors, commands: commands) {
                     // Set before the close, so the row never lays out once at the wider width.
                     if pointerInRow { heldWidth = lastWidth.value }
@@ -183,7 +223,7 @@ struct SidebarTopTabs: View {
             .tabInteractions(tab, state: state, chrome: chrome, commands: commands)
             .recordLayout("top-tab-\(tab.id)")
         case .group(let tabs):
-            AttachedTab(width: width, active: tabs.contains { $0.id == state.activeTabID }, colors: colors, divider: divider, sheet: state.tabSheetColor, onHover: hover) { hovering in
+            AttachedTab(width: width, active: tabs.contains { $0.id == state.activeTabID }, colors: colors, style: style) { hovering in
                 HStack(spacing: 2) {
                     ForEach(tabs) { tab in
                         SplitChip(tab: tab, focused: tab.id == state.activeTabID, colors: colors, compact: false, commands: commands)
@@ -220,15 +260,29 @@ struct SidebarTopTabs: View {
 /// The width the row last laid its tabs out at, kept outside SwiftUI's state so reading it never redraws the row.
 private final class WidthMemory { var value: CGFloat = 0 }
 
-/// One tab slot: the raised, page-colored sheet when active, a soft pill on hover, nothing at rest.
+/// How the row draws its tabs: the same in both address styles.
+struct TabRowStyle {
+    let sheet: Color
+    let ring: Color
+
+    @MainActor init(_ state: BrowserState) {
+        sheet = state.palette.tabSheet
+        ring = state.palette.ring
+    }
+
+    /// How far the folder tab's flares reach into the slots beside it.
+    var flare: CGFloat { AttachedTabShape().flare }
+    /// A tab's pill on the window's surface: the hover fill.
+    static let pill = RoundedRectangle(cornerRadius: Radius.row, style: .continuous)
+    static let pillInset = EdgeInsets(top: 4, leading: 2, bottom: 4, trailing: 2)
+}
+
+/// One tab slot on the window's surface: a quiet pill that fills on hover; the active tab is the card's folder tab.
 private struct AttachedTab<Label: View>: View {
     let width: CGFloat
     let active: Bool
     let colors: Palette
-    let divider: Bool
-    /// The tab's fill when active, shared with the address bar below it (`BrowserState.tabSheetColor`).
-    let sheet: Color
-    let onHover: (Bool) -> Void
+    let style: TabRowStyle
     @ViewBuilder let label: (Bool) -> Label
     @State private var hovering = false
     @Environment(\.chromeModel) private var chrome
@@ -237,16 +291,14 @@ private struct AttachedTab<Label: View>: View {
         label(hovering)
             .frame(width: width, height: SidebarTopTabs.tabHeight)
             .background {
-                // No outline: the tab and the page are one sheet, and an edge would draw the seam between them.
                 if hovering && !active {
-                    RoundedRectangle(cornerRadius: Radius.row, style: .continuous).fill(colors.hover.opacity(1.6))
-                        .padding(.vertical, 4).padding(.horizontal, 2)
+                    TabRowStyle.pill.fill(colors.hover.opacity(1.6)).padding(TabRowStyle.pillInset)
                 }
-                TabSelectionHighlight(shape: AttachedTabShape(), active: active, color: sheet)
-            }
-            .overlay(alignment: .trailing) {
-                Rectangle().fill(colors.separator.opacity(1.8)).frame(width: 1, height: 16)
-                    .opacity(divider ? 1 : 0).allowsHitTesting(false)
+                ZStack {
+                    if active { selection.transition(.opacity) }
+                }
+                .animation(.ikagoQuick, value: active)
+                .allowsHitTesting(false)
             }
             .contentShape(Rectangle())
             // Revealing the active tab includes its flares and the edge fade beside it, so it never looks cut off.
@@ -254,10 +306,17 @@ private struct AttachedTab<Label: View>: View {
             .recordLayout("active-tab", enabled: active)
             .onHover { inside in
                 guard !inside || chrome?.coversTabs != true else { return }
-                hovering = inside; onHover(inside)
+                hovering = inside
             }
-            .onChange(of: chrome?.coversTabs == true) { _, now in if now, hovering { hovering = false; onHover(false) } }
+            .onChange(of: chrome?.coversTabs == true) { _, now in if now, hovering { hovering = false } }
             .animation(.easeOut(duration: hovering ? 0.1 : 0.2), value: hovering)
+    }
+
+    /// The card's color, its flares landing on the card's top edge (the slot's foot), and the card's hairline up the arch.
+    @ViewBuilder private var selection: some View {
+        AttachedTabShape().fill(style.sheet)
+        // Half a stroke inside the fill's edge, like the hairline along the card's top edge it continues.
+        AttachedTabOutline().stroke(style.ring, lineWidth: PageCardEdge.width).padding(PageCardEdge.width / 2)
     }
 }
 
@@ -296,34 +355,21 @@ private struct AttachedTabLabel: View {
     }
 }
 
-/// The + after the tabs: a short divider like the ones between tabs (hidden next to the raised last tab), then the button,
-/// close to the tabs; the strip's end padding still leaves room for the last tab's flare.
+/// The + after the tabs, close to them; the strip's end padding still leaves room for the last tab's flare.
 private struct SidebarTopNewTabButton: View {
     let colors: Palette
-    /// Page Title's quiet bar: no glass circle, only the hover fill.
-    var plain = false
-    var divider = true
     let action: () -> Void
 
     var body: some View {
-        HStack(spacing: 6) {
-            Rectangle().fill(colors.separator.opacity(1.8)).frame(width: 1, height: 16)
-                .opacity(divider ? 1 : 0)
-            button
-        }
-        .frame(height: SidebarTopTabs.tabHeight)
-        .padding(.leading, -10)
-    }
-
-    private var button: some View {
         Button(action: action) {
-            // As tall as a tab's hover shape, so it sits level with the tabs rather than looming over them.
+            // As tall as a pill, so it sits level with the tabs rather than looming over them.
             Image(systemName: "plus").font(.system(size: 12, weight: .medium))
                 .frame(width: 26, height: 26).contentShape(Circle())
         }
         .buttonStyle(CircleHoverButtonStyle(colors: colors))
-        .glassControl(Circle(), colors, active: !plain)
         .foregroundStyle(colors.secondary)
+        .frame(height: SidebarTopTabs.tabHeight)
+        .padding(.leading, -4)
         .help("New Tab (⌘T)")
     }
 }

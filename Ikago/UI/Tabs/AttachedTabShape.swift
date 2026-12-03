@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// An arched tab: generous rounded shoulders on top, and a bottom edge that curves out into the page below, as in
-/// Chrome's and Safari's attached tabs. The flares sit outside the frame, so neighbouring slots keep their widths.
+/// The folder tab: generous rounded shoulders on top, and a foot that curves out on both sides into the page card's top
+/// edge, which is the frame's bottom, so tab and card read as one shape. The flares sit outside the frame, so neighbouring
+/// slots keep their widths.
 struct AttachedTabShape: Shape {
     var radius: CGFloat = Radius.card
     var flare: CGFloat = 10

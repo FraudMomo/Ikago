@@ -24,7 +24,8 @@ struct FolderContextMenu: View {
         MenuButton("Delete Group and Close Tabs…", MenuSymbol.delete, role: .destructive) { commands?.deleteGroup(folder.id) }
     }
 
-    /// The Agents group is Ikago's: its name and look are fixed, and closing it takes its tabs back from the agents.
+    /// The Agents group is Ikago's: its name and look are fixed. Hide keeps the agents working out of sight; Close takes
+    /// their tabs back and puts them to sleep.
     @ViewBuilder private var agentsMenu: some View {
         let driven = state.tabs(inSubtree: folder).filter { AgentActivity.shared.drives($0.id) }
         if isHidden {
@@ -40,6 +41,9 @@ struct FolderContextMenu: View {
         }
         Divider()
         if !isHidden {
+            MenuButton("Hide Agents Group", MenuSymbol.hide) { withAnimation(.ikago) { state.hideAgentsFolder() } }
+        }
+        if !isHidden || folder.runsHidden == true {
             MenuButton("Close Agents Group", MenuSymbol.close) { withAnimation(.ikago) { commands?.hideGroup(folder.id) } }
         }
         deleteItem

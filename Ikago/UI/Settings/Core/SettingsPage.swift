@@ -186,7 +186,7 @@ struct SettingsPage: View {
             PageSection(title: "Layout") {
                 HStack(spacing: 14) {
                     ForEach(LayoutChoice.allCases) { choice in
-                        LayoutCard(choice: choice, selected: choice.isSelected(in: state), colors: state.palette) { choice.apply(to: state) }
+                        LayoutCard(choice: choice, selected: choice.isSelected(in: state), colors: state.palette, tabsStyle: state.topTabsStyle) { choice.apply(to: state) }
                     }
                 }.padding(.vertical, 16)
             }

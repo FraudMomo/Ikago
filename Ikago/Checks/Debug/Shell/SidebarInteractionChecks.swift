@@ -16,6 +16,8 @@ enum SidebarInteractionChecks {
         }
         guard let window = browser.window, let root = window.contentView else { return }
         window.makeKeyAndOrderFront(nil)
+        // The Sidebar layout: Top Tabs' page has no margin above it to drag by.
+        state.browserPreferences.sidebarTopTabs = nil
         state.sidebarVisible = true; state.useGlass = false
         state.browserPreferences.searchEngineAutocomplete = false
         _ = state.newTab(url: InternalPage.history.url)
@@ -59,12 +61,12 @@ enum SidebarInteractionChecks {
         }
         for visible in [true, false] {
             state.sidebarVisible = visible
-            // The 1 pt margin above the page moves the window (`WindowDragArea` behind the page card).
+            // The margin above the page moves the window (`WindowDragArea` behind the page card).
             for width in [1100.0, 600.0] {
                 window.setContentSize(NSSize(width: width, height: 750))
                 try? await Task.sleep(for: .milliseconds(300))
                 guard let page = LayoutChecks.frames["content"] else { check(false, "the page is on screen"); continue }
-                let top = NSPoint(x: page.midX, y: page.minY - state.frameInset / 2)
+                let top = NSPoint(x: page.midX, y: page.minY - state.pageMargin / 2)
                 let point = NSPoint(x: top.x, y: root.isFlipped ? top.y : root.bounds.height - top.y)
                 let hit = root.hitTest(root.convert(point, to: root.superview))
                 check(hit is WindowDragArea.DragView, "the margin above the page moves the window at \(Int(width)) pt, sidebar=\(visible)")

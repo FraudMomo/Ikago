@@ -13,6 +13,10 @@ extension BrowserState {
 
     /// Top Tabs: where groups show. The Sidebar layout always lists them in the sidebar.
     var groupPlacement: GroupPlacement { browserPreferences.groupPlacement ?? .topBar }
+    /// Top Tabs: where groups sit among the tabs of the row (`TabRowGroupOrder`).
+    var tabRowGroupOrder: TabRowGroupOrder { browserPreferences.tabRowGroups ?? .anywhere }
+    /// A group can be dropped among the loose tabs of the row only while groups sit anywhere among them.
+    var groupsMoveAmongTabs: Bool { tabRowGroupOrder == .anywhere }
     /// Group chips lead their tabs in the tab row (`TopBarGroupChip`).
     var showsGroupsInTopBar: Bool { showsSidebarTopTabs && groupPlacement != .sidebar }
     /// The icon sidebar (and the full sidebar) list groups.
@@ -148,6 +152,22 @@ extension BrowserState {
         // Behind any group already at that place, so a dropped group lands where the line showed.
         folders.append(folder)
         scheduleSave()
+    }
+
+    /// Puts a group last in the tab row: after the last loose tab, and behind any group already there.
+    func placeFolderAtEnd(_ id: String) {
+        placeFolderAmongTabs(id, relativeTo: looseTabs.last?.id, after: true)
+    }
+
+    /// The group's top-level ancestor: the one whose chip heads it in the tab row.
+    func rootFolder(of id: String) -> TabFolder? {
+        var current = folders.first { $0.id == id }
+        var seen = Set<String>()
+        while let folder = current, let parent = folder.parentID, seen.insert(folder.id).inserted,
+              let up = folders.first(where: { $0.id == parent && $0.spaceID == folder.spaceID }) {
+            current = up
+        }
+        return current
     }
 
     /// Back to the block above the tabs, last there.
@@ -328,9 +348,10 @@ extension BrowserState {
 
     /// Hides a group: it stays saved with its tabs (and the groups inside it), but its pages unload and it leaves the
     /// tab row until it is shown again (the hidden-groups button, the icon sidebar, Tab ▸ Show Hidden Group). Separate
-    /// from collapsing. Returns the unloaded tabs, so the window can put their pages to sleep.
+    /// from collapsing. Returns the unloaded tabs, so the window can put their pages to sleep. `keepingRunning` hides
+    /// the group only: its pages stay awake and agents keep driving them (the Agents group, `hideAgentsFolder`).
     @discardableResult
-    func hideFolder(_ id: String) -> [String] {
+    func hideFolder(_ id: String, keepingRunning: Bool = false) -> [String] {
         guard !isFrozen, let index = folders.firstIndex(where: { $0.id == id }) else { return [] }
         let members = tabs(inSubtree: folders[index])
         let ids = Set(members.map(\.id))
@@ -342,12 +363,15 @@ extension BrowserState {
             }
         }
         removeFromSplits(ids)
-        // Closing a group takes its tabs back from the agents driving them.
-        for member in members where AgentActivity.shared.drives(member.id) { AgentActivity.shared.stop(member.id) }
-        for member in members { member.isHibernating = true }
+        if !keepingRunning {
+            // Closing a group takes its tabs back from the agents driving them.
+            for member in members where AgentActivity.shared.drives(member.id) { AgentActivity.shared.stop(member.id) }
+            for member in members { member.isHibernating = true }
+            folders[index].runsHidden = nil
+        }
         folders[index].isClosed = true
         scheduleSave()
-        return members.map(\.id)
+        return keepingRunning ? [] : members.map(\.id)
     }
 
     /// The tab sits in a hidden group, or in a group inside one.
@@ -355,14 +379,18 @@ extension BrowserState {
         folderAncestorIndices(from: tab.folderID).contains { folders[$0].isClosed == true }
     }
 
-    /// Reopens a closed group, expanded, and selects its first tab.
     /// Shows a hidden group again, collapsed (like a group just added back); opened when one of its tabs was chosen
-    /// (`expanding`), so that tab is on screen.
+    /// (`expanding`) or is selected now (`selecting`), so that tab is on screen with the rest of the group rather than
+    /// alone beside a shut group's label.
     func reopenFolder(_ id: String, selecting: Bool = true, expanding: Bool = false) {
         guard let index = folders.firstIndex(where: { $0.id == id }) else { return }
         folders[index].isClosed = nil
+        folders[index].runsHidden = nil
         folders[index].isOpen = expanding
-        if selecting, let first = tabs(inSubtree: folders[index]).first { select(first.id) }
+        if selecting, let first = tabs(inSubtree: folders[index]).first {
+            for ancestor in folderAncestorIndices(from: first.folderID) { folders[ancestor].isOpen = true }
+            select(first.id)
+        }
         scheduleSave()
     }
 

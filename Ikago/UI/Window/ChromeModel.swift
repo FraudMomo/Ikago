@@ -39,9 +39,10 @@ final class ChromeModel {
     var peekExpanding = false
     var peekTarget = CGRect.zero
     var showPageAssistant = false
-    /// The sidebar's footer cards opened in place: the agents and their tabs, the update's notes. One at a time.
-    var showsAgentList = false { didSet { if showsAgentList { showsUpdateDetails = false } } }
-    var showsUpdateDetails = false { didSet { if showsUpdateDetails { showsAgentList = false } } }
+    /// The sidebar's agent card opened in place: the agents and their tabs.
+    var showsAgentList = false
+    /// The notes of the update on offer (`UpdateNotesSheet`), over the window.
+    var showsUpdateNotes = false
     /// The agent card was closed with these agents and approvals: it stays away until something new comes.
     var dismissedAgents: Set<String>?
     /// What's New in Ikago (`WhatsNewSheet`), over the window.
@@ -72,7 +73,7 @@ final class ChromeModel {
     /// Something floats over the sidebar and the tab row: tabs underneath draw no hover and show no card. The command bar
     /// does, except as Ikago Home's own search field, which covers nothing: the Home tab can still be closed from its ×.
     var coversTabs: Bool {
-        showSiteInfo || showDevices || showDownloads || showClearData || showSavePage || showWhatsNew || showNewSpace || editSpaceID != nil || showManageSpaces || showNotes || (showPalette && !paletteInHome)
+        showSiteInfo || showDevices || showDownloads || showClearData || showSavePage || showWhatsNew || showsUpdateNotes || showNewSpace || editSpaceID != nil || showManageSpaces || showNotes || (showPalette && !paletteInHome)
             || textPrompt != nil || editFolderID != nil || passwordSuggestions != nil || autofillSuggestions != nil || previewTabID != nil || nativePopovers > 0
     }
     /// A live two-finger swipe between Spaces in the sidebar (`SidebarSpaceSwipe`).

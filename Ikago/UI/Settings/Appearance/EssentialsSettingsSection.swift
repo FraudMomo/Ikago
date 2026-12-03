@@ -12,7 +12,7 @@ struct EssentialsSettingsSection: View {
                 PageRow(title: "Show essentials",
                         subtitle: full ? "Pinned tabs as a grid at the top of the sidebar. Off, they stay pinned as rows in the list"
                                        : "Pinned tabs as tiles in the icon sidebar. Off, they stay pinned at the start of the tab row",
-                        figure: AnyView(PinnedTabsFigure(shown: state.showsPinnedGrid, tabsLayout: !full, colors: state.palette))) {
+                        figure: AnyView(PinnedTabsFigure(shown: state.showsPinnedGrid, tabsLayout: !full, style: state.topTabsStyle, colors: state.palette))) {
                     Toggle("Show essentials", isOn: Binding(get: { state.showsPinnedGrid },
                         set: { on in withAnimation(.ikago) { state.browserPreferences.showPinnedGrid = on } }))
                         .labelsHidden().toggleStyle(.switch)

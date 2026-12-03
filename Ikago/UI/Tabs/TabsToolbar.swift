@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Top Tabs: the bar between the tab row and the page, the top of the page's own card. The address spans a quiet field
+/// Top Tabs: the bar between the tab row and the page, the top rows of the page's own card. The address spans a quiet field
 /// between the controls placed on its left and right (Settings ▸ Layout ▸ Buttons); the
 /// Sidebar layout's bar above the page has places of its own beside the address. It sits in its own host (`IsolatedHost`):
 /// it follows the active page's address and progress, which the rest of the window doesn't need to hear about.
@@ -24,7 +24,7 @@ struct TabsToolbar: View {
         // The address spans the bar between the controls, each side only as wide as its own controls.
         return HStack(spacing: 10) {
             controls(leading, colors)
-            TabsAddressField(state: state, chrome: chrome, palette: palette, commands: commands)
+            TabsAddressField(state: state, chrome: chrome, palette: palette, commands: commands, onCard: !addressOnly)
                 .frame(maxWidth: .infinity)
             controls(trailing, colors)
         }
@@ -38,8 +38,8 @@ struct TabsToolbar: View {
         .recordLayout("tabs-toolbar")
     }
 
-    /// One glass capsule per side with Liquid Glass on, like the sidebar's controls; plain icons with a soft hover fill
-    /// on the flat sheet otherwise.
+    /// Above the page in the Sidebar layout: one glass capsule per side with Liquid Glass on, like the sidebar's controls.
+    /// On Top Tabs' card, and without glass: plain icons with a soft hover fill.
     @ViewBuilder private func controls(_ items: [ChromeItem], _ colors: Palette) -> some View {
         let row = HStack(spacing: state.tabsAddressStyle == .title ? 8 : 2) {
             ForEach(items) { item in
@@ -48,7 +48,7 @@ struct TabsToolbar: View {
             }
         }
         // Page Title keeps the bar one quiet surface: plain icons, no capsule around them.
-        if colors.glass && !items.isEmpty && state.tabsAddressStyle != .title {
+        if colors.glass && !items.isEmpty && addressOnly && state.tabsAddressStyle != .title {
             GlassControlGroup(colors: colors, height: state.tabsFieldHeight) { row }
         } else {
             row.environment(\.inGlassGroup, true)
@@ -63,6 +63,8 @@ private struct TabsAddressField: View {
     let chrome: ChromeModel
     let palette: CommandPaletteModel
     weak var commands: BrowserCommands?
+    /// On Top Tabs' card (not the Sidebar layout's bar above the page): a quiet filled field, never a piece of glass.
+    var onCard = false
     @State private var hovering = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -112,12 +114,12 @@ private struct TabsAddressField: View {
             } else if style == .title {
                 // Page Title: no field at rest, just the words on the bar; a soft fill shows it can be clicked.
                 shape.fill(colors.text.opacity(hovering ? 0.06 : 0))
-            } else if !colors.glass {
+            } else if onCard || !colors.glass {
                 shape.fill(colors.text.opacity(hovering ? 0.08 : 0.05))
             }
         }
-        // At rest with Liquid Glass on, the field is a piece of glass like the controls beside it.
-        .glassControl(shape, colors, active: !editing && style != .title)
+        // At rest with Liquid Glass on, the field above the page is a piece of glass like the controls beside it.
+        .glassControl(shape, colors, active: !onCard && !editing && style != .title)
         .overlay {
             // A soft accent ring while typing.
             shape.strokeBorder(colors.accent.opacity(editing ? 0.55 : 0), lineWidth: 1.5)
@@ -133,8 +135,8 @@ private struct TabsAddressField: View {
     }
 
     private var style: TabsAddressStyle { state.tabsAddressStyle }
-    /// Room at the field's end for the controls inside it.
-    private var controlsRoom: CGFloat { max(64, CGFloat(state.chromeLayout.address.count) * 28 + 8) }
+    /// Room at the field's end for the controls inside it, the bookmark star included.
+    private var controlsRoom: CGFloat { max(64, CGFloat(state.chromeLayout.address.count + 1) * 28 + 8) }
 
     @ViewBuilder private func restingLabel(_ tab: TabItem?, colors: Palette) -> some View {
         if let tab {

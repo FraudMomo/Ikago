@@ -74,11 +74,21 @@ enum NestedGroupChecks {
         let hiddenGroup = state.createFolder(named: "Hidden")
         let hiddenTab = state.newTab(url: "about:blank#hidden", select: false, folderID: hiddenGroup.id)!
         browser.hideGroup(hiddenGroup.id)
+        // Where the fallback button shows in this layout: the sidebar's bottom row, or in Top Tabs the rail's foot (or the
+        // tab row's start without the rail).
+        let place: ChromeZone = !state.usesTabsLayout ? .sidebarBottom : state.sidebarVisible ? .rail : .tabRowLeading
         check(!state.listedFolders.contains { $0.id == hiddenGroup.id } && !state.navigationOrder.contains { $0.id == hiddenTab.id }
-              && state.addsTabGroupsButton(in: .sidebarBottom), "a hidden group leaves the lists and the Tab Groups button shows")
+              && state.addsTabGroupsButton(in: place), "a hidden group leaves the lists and the Tab Groups button shows")
         state.reopenFolder(hiddenGroup.id, selecting: false)
-        check(state.listedFolders.contains { $0.id == hiddenGroup.id } && !state.addsTabGroupsButton(in: .sidebarBottom)
+        check(state.listedFolders.contains { $0.id == hiddenGroup.id } && !state.addsTabGroupsButton(in: place)
               && state.folders.first { $0.id == hiddenGroup.id }?.isOpen == false, "shown again, it is back in the list, collapsed")
+        // Hide All in the Tab Groups menu: every shown group leaves, each to come back from Hidden Groups.
+        let shownBefore = state.listedFolders.map(\.id)
+        TabGroupsMenu.hideAll(state.listedFolders, state: state, commands: browser)
+        check(!shownBefore.isEmpty && state.listedFolders.isEmpty && Set(state.closedFolders.map(\.id)).isSuperset(of: shownBefore),
+              "Hide All hides every shown group (\(shownBefore.count))")
+        for id in shownBefore { state.reopenFolder(id, selecting: false) }
+        check(state.listedFolders.map(\.id) == shownBefore, "and Show All brings them back in their places")
         state.closeTab(hiddenTab.id); state.deleteFolder(hiddenGroup.id)
         // Groups among tabs: placed after a loose tab, kept in place when that tab goes, back to the block on request.
         let la = state.newTab(url: "about:blank#la", select: false)!, lb = state.newTab(url: "about:blank#lb", select: false)!

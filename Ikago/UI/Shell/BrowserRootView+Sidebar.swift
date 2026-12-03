@@ -11,16 +11,22 @@ extension BrowserRootView {
                 // Reduce Motion: the sidebar cross-fades, and the page takes its place at once instead of sliding with it.
                 .transaction(value: docksSidebar) { if reduceMotion { $0.animation = nil } }
         }
-        // Every margin of the window moves it, the side ones too when the sidebar is hidden (bars and the page are on top).
-        .background(WindowDragArea())
+        // The window's surface: with Liquid Glass, glass over the window's color, running past the window's edges so its own
+        // rim is never seen. Every margin of the window moves it, the side ones too when the sidebar is hidden (bars and
+        // the page are on top).
+        .background {
+            if state.windowIsGlass {
+                Color.clear.surface(Rectangle(), state.palette).padding(-Radius.window).allowsHitTesting(false)
+            }
+            WindowDragArea()
+        }
     }
 
-    /// The page. In Top Tabs the tab row (`SidebarTopTabs`) and the address bar (`TabsToolbar`) sit above it, each
-    /// in its own host like the sidebar; the address bar is the top of the page's card, and the active tab arches into
-    /// it, so tab, address and page read as one sheet. One content card either way, so switching never moves the page
-    /// between hosts.
+    /// The page. In Top Tabs the tab row (`SidebarTopTabs`) sits on the window's surface above the page's card, in its own
+    /// host like the sidebar, and the card holds the address bar (`TabsToolbar`, in its own host too), the bookmarks bar and
+    /// the page (`topTabsCard`). One content card either way, so switching never moves the page between hosts.
     private var pageColumn: some View {
-        let trailing = inset + (chrome.showPageAssistant && state.browserPreferences.pageIntelligence == true ? PageAssistantView.width : 0)
+        let trailing = inset + pageAssistantWidth
         return VStack(spacing: 0) {
             if state.showsSidebarTopTabs {
                 IsolatedHost(chrome: chrome) {
@@ -29,31 +35,11 @@ extension BrowserRootView {
                 .frame(height: SidebarTopTabs.height(state))
                 .padding(.trailing, trailing)
                 .transition(.opacity.combined(with: .offset(y: -8)))
-                // In split view each pane has its own bar (`PaneBar`); this one gives way to them.
-                if !state.showsPaneBars {
-                IsolatedHost(chrome: chrome) {
-                    TabsToolbar(state: state, chrome: chrome, palette: palette, commands: commands)
-                }
-                .frame(height: state.tabsToolbarHeight)
-                .background {
-                    UnevenRoundedRectangle(topLeadingRadius: state.pageCornerRadius, topTrailingRadius: state.pageCornerRadius,
-                                           style: .continuous)
-                        .fill(state.tabSheetColor)
-                }
-                // No rule under it: tab, address and page are one sheet in one color, so the active tab's arch runs
-                // straight down into the page.
-                .padding(.trailing, trailing)
-                .transition(.opacity)
-                }
-                if state.showsBookmarksBar {
-                    IsolatedHost(chrome: chrome) { TopBookmarksBar(state: state, commands: commands) }
-                        .frame(height: TopBookmarksBar.height)
-                        .background(Rectangle().fill(state.tabSheetColor))
-                        .padding(.trailing, trailing)
-                        .transition(.opacity.combined(with: .move(edge: .top)))
-                }
+                topTabsCard
+                    .padding(.trailing, trailing)
+                    .padding(.bottom, inset)
             }
-            // The Sidebar layout's address bar above the page (Dia's place for it): the top of the page's card, the
+            // The Sidebar layout's address bar above the page: the top of the page's card, the
             // address only, since the sidebar keeps the controls.
             if state.showsPageAddressBar {
                 IsolatedHost(chrome: chrome) {
@@ -63,13 +49,48 @@ extension BrowserRootView {
                 .background {
                     UnevenRoundedRectangle(topLeadingRadius: state.pageCornerRadius, topTrailingRadius: state.pageCornerRadius,
                                            style: .continuous)
-                        .fill(state.tabSheetColor)
+                        .fill(state.pageBarColor)
                 }
-                .padding(.top, inset > 1 ? 0 : inset)
+                .padding(.top, inset)
                 .padding(.trailing, trailing)
                 .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: -8)))
             }
-            contentCard
+            if !state.showsSidebarTopTabs { contentCard }
+        }
+    }
+
+    /// Top Tabs' page card: the address bar and the bookmarks bar (the card's own color in both address styles, so the
+    /// active tab grows out of it), and the page. It runs to the window's right, bottom and (with the rail hidden) left
+    /// edges with no margin and square corners: the window's own corner rounds it, so no line or sliver of the surface
+    /// shows around it. Beside the docked rail its top-left corner is inside the window, and rounds (`topTabsCardCorner`). Only its top edge has a hairline, which the tab row draws (`PageCardTopEdge`) so the active tab
+    /// can open it.
+    private var topTabsCard: some View {
+        VStack(spacing: 0) {
+            VStack(spacing: 0) {
+                // In split view each pane has its own bar (`PaneBar`); this one gives way to them.
+                if !state.showsPaneBars {
+                    IsolatedHost(chrome: chrome) {
+                        TabsToolbar(state: state, chrome: chrome, palette: palette, commands: commands)
+                    }
+                    .frame(height: state.tabsToolbarHeight)
+                    .transition(.opacity)
+                }
+                if state.showsBookmarksBar {
+                    IsolatedHost(chrome: chrome) { TopBookmarksBar(state: state, commands: commands) }
+                        .frame(height: TopBookmarksBar.height)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                }
+            }
+            pageView
+        }
+        .background {
+            UnevenRoundedRectangle(topLeadingRadius: state.topTabsCardCorner, style: .continuous).fill(state.palette.tabSheet)
+        }
+        // The top edge's hairline turns down the rounded corner (the tab row draws the rest of it).
+        .overlay(alignment: .topLeading) {
+            if state.topTabsCardCorner > 0 {
+                PageCardCornerEdge(radius: state.topTabsCardCorner, color: state.palette.ring)
+            }
         }
     }
 
@@ -77,7 +98,7 @@ extension BrowserRootView {
     /// with the rail shown or hidden, so the row doesn't shift when the rail comes and goes.
     private var tabRowLeadingReserve: CGFloat {
         guard !state.isFullScreen else { return 0 }  // the lights are in macOS's titlebar then
-        let column = docksSidebar ? inset + BrowserState.sidebarRailWidth + CGFloat(state.sidebarGap) : inset
+        let column = docksSidebar ? BrowserState.sidebarRailWidth + CGFloat(state.sidebarGap) : inset
         return max(0, 87 - column)
     }
 
@@ -101,13 +122,10 @@ extension BrowserRootView {
         }
         .frame(width: sidebarShownWidth, alignment: .leading)
         // Top Tabs: the rail starts under the tab row, level with the address bar.
-        .padding(.top, state.showsSidebarTopTabs ? SidebarTopTabs.height(state) - inset : 0)
+        .padding(.top, state.showsSidebarTopTabs ? SidebarTopTabs.height(state) : 0)
         .clipped()
-        // Joined to the window (glass off), the sidebar draws nothing of its own: it and the tab row above the page are
-        // one surface, the window's, and only the page is a card. With glass on it keeps its glass panel.
-        .modifier(SidebarDockSurface(state: state, radius: radius))
-        .padding([.leading, .top, .bottom], inset)
-        .frame(width: sidebarShownWidth + inset)
+        // The sidebar draws nothing of its own: it, the tab row above the page and the margins around the page are one
+        // surface, the window's, and only the page is a card.
         .transition(reduceMotion ? .opacity : .move(edge: .leading))
     }
 }
@@ -116,15 +134,6 @@ extension BrowserRootView {
     /// The sidebar's contents as it changes form: a fade with a short travel toward the window's leading edge.
     func formTransition(_ travel: CGFloat) -> AnyTransition {
         reduceMotion ? .opacity : .opacity.combined(with: .offset(x: -travel))
-    }
-}
-
-private struct SidebarDockSurface: ViewModifier {
-    let state: BrowserState
-    let radius: CGFloat
-    func body(content: Content) -> some View {
-        if state.sidebarJoinsWindow { content }
-        else { content.sidebarPanel(state.palette, radius: radius, translucent: state.browserPreferences.translucentSidebar == true) }
     }
 }
 

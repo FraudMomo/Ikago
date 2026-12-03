@@ -86,7 +86,7 @@ struct WelcomeLayoutStep: View {
             StepHeading(title: "Choose a layout", subtitle: "Every tab in the sidebar, or tabs above the page. Change it any time in Settings.")
             HStack(spacing: 14) {
                 ForEach(LayoutChoice.allCases) { choice in
-                    LayoutCard(choice: choice, selected: choice.isSelected(in: state), colors: state.palette) { choice.apply(to: state) }
+                    LayoutCard(choice: choice, selected: choice.isSelected(in: state), colors: state.palette, tabsStyle: state.topTabsStyle) { choice.apply(to: state) }
                 }
             }
         }
