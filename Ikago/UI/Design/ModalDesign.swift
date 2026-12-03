@@ -1,28 +1,24 @@
 import SwiftUI
 
-/// Every card, prompt, sheet and popover Ikago draws over the window shares one look: an opaque sheet (white in light,
-/// a raised gray in dark) so a busy page never shows through, no outline (a faint light edge in dark only), and one
-/// soft shadow. Text on it uses `Palette.card`, so it reads whatever the Space's color is.
+/// Every card, prompt, sheet and popover Ikago draws over the window shares one look (`ModalSurface`): one corner
+/// (`Radius.card`), a lit top edge, a deep shadow with a crisp contact line under it, and no outline. With the glass
+/// setting on it is frosted: a thick material tinted with the card's color, so the page shows through blurred and text
+/// still reads; with glass off, or Reduce Transparency, it is opaque (white in light, a raised gray in dark). Text on it
+/// uses `Palette.card`, so it reads whatever the Space's color is.
 extension View {
     func modalCard(_ colors: Palette, width: CGFloat) -> some View {
         padding(20).frame(width: width).modalSurface(colors)
     }
 
     func modalSurface(_ colors: Palette, radius: CGFloat = ModalMetrics.radius) -> some View {
-        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        return background(shape.fill(ModalMetrics.card(colors)))
-            .softEdge(shape, colors)
-            .background {
-                CardShadow(shape: shape, color: .black.opacity(colors.isDark ? 0.38 : 0.11), radius: 22, y: 10)
-                CardShadow(shape: shape, color: .black.opacity(colors.isDark ? 0.2 : 0.05), radius: 1.5, y: 0.5)
-            }
+        modifier(ModalSurface(colors: colors, radius: radius))
     }
 
     /// The edge of a card: none in light mode (the fill and the soft shadow define it), and in dark a very faint light line
-    /// that fades from the top, never a dark outline.
+    /// that fades from the top, never a dark outline. Not on glass (`onGlass`), which draws its own edge.
     @ViewBuilder
-    func softEdge<S: InsettableShape>(_ shape: S, _ colors: Palette) -> some View {
-        if colors.isDark {
+    func softEdge<S: InsettableShape>(_ shape: S, _ colors: Palette, onGlass: Bool = false) -> some View {
+        if colors.isDark && !onGlass {
             overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.1), .white.opacity(0)], startPoint: .top, endPoint: .bottom),
                                        lineWidth: 0.5).allowsHitTesting(false))
         } else {
@@ -44,7 +40,7 @@ extension View {
 }
 
 enum ModalMetrics {
-    static let radius: CGFloat = Radius.sheet
+    static let radius: CGFloat = Radius.card
     /// Small cards at the window's corner (save a password, a permission, an update): this wide.
     static let promptWidth: CGFloat = 340
     static let padding: CGFloat = 16
@@ -55,6 +51,50 @@ enum ModalMetrics {
 extension Palette {
     /// The palette for content on a card: ink chosen for the card's own color, not the Space's.
     var card: Palette { Palette(self, over: NSColor(ModalMetrics.card(self)), panelIsSurface: true) }
+}
+
+private struct ModalSurface: ViewModifier {
+    let colors: Palette
+    let radius: CGFloat
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        let frosted = colors.glass && !reduceTransparency
+        content
+            .background {
+                if frosted {
+                    // The material follows the card's ink, not the window's appearance: a light Space in dark mode
+                    // still gets a light card.
+                    ZStack {
+                        shape.fill(.regularMaterial)
+                        shape.fill(ModalMetrics.card(colors).opacity(colors.isDark ? 0.35 : 0.4))
+                    }
+                    .environment(\.colorScheme, colors.isDark ? .dark : .light)
+                } else {
+                    shape.fill(ModalMetrics.card(colors))
+                }
+            }
+            .overlay {
+                // Light from above: a bright top edge that fades down the sides, on dark cards and on frosted light ones.
+                if colors.isDark || frosted {
+                    shape.strokeBorder(LinearGradient(colors: [.white.opacity(colors.isDark ? 0.16 : 0.7), .white.opacity(0)],
+                                                      startPoint: .top, endPoint: .center), lineWidth: 0.5)
+                        .allowsHitTesting(false)
+                }
+            }
+            .background {
+                CardShadow(shape: shape, color: .black.opacity(colors.isDark ? 0.45 : 0.14), radius: 28, y: 14)
+                CardShadow(shape: shape, color: .black.opacity(colors.isDark ? 0.25 : 0.06), radius: 6, y: 3)
+                CardShadow(shape: shape, color: .black.opacity(colors.isDark ? 0.35 : 0.08), radius: 1, y: 0.5)
+            }
+    }
+}
+
+/// The dim behind a modal: the page steps back without vanishing.
+struct ModalBackdrop: View {
+    let isDark: Bool
+    var body: some View { Color.black.opacity(isDark ? 0.35 : 0.16) }
 }
 
 /// The top of a prompt card: an icon on a quiet tile, the title and a line under it, and Close.
@@ -69,10 +109,10 @@ struct CardHeader<Icon: View>: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             icon()
-                .frame(width: 30, height: 30)
+                .frame(width: 32, height: 32)
                 .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(ModalMetrics.field(colors)))
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(colors.text)
+                Text(title).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(colors.text)
                     .fixedSize(horizontal: false, vertical: true)
                 if let subtitle {
                     Text(subtitle).font(.system(size: 11.5)).foregroundStyle(colors.secondary)

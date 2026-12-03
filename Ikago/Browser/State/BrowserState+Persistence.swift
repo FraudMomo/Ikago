@@ -48,7 +48,7 @@ extension BrowserState {
         session.layout = "vertical"  // read by older builds; the Top Bar layout is gone
         session.colorMode = colorMode.rawValue
         session.sidebarWidth = sidebarWidth
-        session.ui = UISettings(glass: useGlass, inset: frameInset, history: searchShowsHistory, devTools: developerTools,
+        session.ui = UISettings(glass: useGlass, inset: 1,  /* kept for older builds, which read it */ history: searchShowsHistory, devTools: developerTools,
                                 gap: sidebarGap, address: addressStyle.rawValue)
         session.chrome = chromeLayout
         session.chromeOther = otherChromeLayout

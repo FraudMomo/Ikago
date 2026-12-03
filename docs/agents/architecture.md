@@ -17,21 +17,34 @@
   updates don't re-render the whole window. Anchors can't cross hosts: frames reach the shell through `ChromeModel`.
 - **Pages.** `WebContentViewController` / `ContentHost` hold the page views in plain AppKit. Switching tabs moves page
   views between panes and a hidden parking view.
+- **Window corners and margins.** The window is non-opaque with a clear background, and macOS clips everything in it to
+  its own corner shape, so web apps and full screen put no margin around the page (`BrowserState.pageMargin`,
+  `tabs-and-sidebar.md`). In the Sidebar layout the page is a card on the window's surface, `pageGap` (3 pt) from the
+  edges, curved to `Radius.window` minus its margin; in Top Tabs it runs to the edges with square corners and the window's
+  own corner rounds it. There is no API for that corner. `Radius.window` (16 pt) was measured on macOS 26 for this window style (full-size content view,
+  unified toolbar): the driver's `windowfill:<png>` lays a color over the whole window, a `@2x.png` name saves it at
+  2x, and the corner's edge (where the alpha reaches 0.5, row by row) was fitted with SwiftUI's continuous corner:
+  best at 15.5 pt, 16 reads the same. Measure again when macOS changes it.
 - **Overlays** (site card, prompts, password list, command bar, update card) live in the window's SwiftUI tree and
   show through `ChromeModel`. The command bar is in `coversTabs` while it floats, not while it is Ikago Home's search
   field (`paletteInHome`): a new Home tab keeps its hover and × in the sidebar. Every card, prompt, sheet and dropdown is one design (`UI/Design/ModalDesign.swift`): an
-  opaque `modalSurface` (never see-through, so a busy page can't show through), no outline (`softEdge`), one soft shadow,
+  `modalSurface` with one corner for everything that floats (`Radius.card`, 12 pt, below the window's 16), a lit top edge,
+  a deep shadow over a crisp contact line, no outline; frosted (regular material tinted with the card color, which blurs
+  the page behind) while glass is on, opaque with glass off or Reduce Transparency; modals dim the page (`ModalBackdrop`),
   content in `Palette.card` (ink chosen for the card, not the Space), `CardHeader` (an icon on a quiet tile, title,
   subtitle, Close), `CardActions` with `InkButtonStyle` buttons (ink for the primary, never the accent),
   `CardLinkButtonStyle` for a quiet leading action, `modalInset` for grouped rows and `modalInput` for fields, all
-  without outlines. Prompts at the corner are `ModalMetrics.promptWidth` wide. Settings keeps its own controls. The agent chip and the update card are the
+  without outlines. Prompts at the corner are `ModalMetrics.promptWidth` wide. Settings keeps its own controls, and its small window drawings (`SettingFigures`, `TabsMockup`, `LayoutCard`) are drawn like
+  the window: the page a rounded card on the window's surface, and for Top Tabs running to the window's edges, with its address
+  style (`FigureTabRow`, `FigureCard`, `TabRowStyle`'s shapes), so a change to the window's look changes them too. The agent chip and the update card are the
   top-right stack's first items; with the full sidebar docked they are footer cards in the sidebar's own host instead
   (`tabs-and-sidebar.md`). The only exception is the icon rail's hover
   effects (`RailOverlay`), a click-through child window (see `tabs-and-sidebar.md`).
 - **Toolbar controls** come from `state.chromeLayout` (`ChromeLayout`, `ChromeItem`): the person places them in Settings
-  ▸ Customize, in ten places (`ChromeZone`): the sidebar's top row (beside the traffic lights and at its end) and
-  bottom row, the Top Tabs toolbar's left and right, inside the address field in every layout (`AddressFieldControls`),
-  left and right of the address above the page, and the icon rail's top and foot. Placing an item takes it out of the
+  ▸ Customize, in twelve places (`ChromeZone`): the sidebar's top row (beside the traffic lights and at its end) and
+  bottom row, the Top Tabs toolbar's left and right and the tab row's start and far end (one family; Tab Groups placed
+  in any of them replaces the row's own hidden-groups button), inside the address field in every layout (`AddressFieldControls`),
+  left and right of the address above the page, and the icon rail's top and foot. Settings ▸ Layout ▸ Buttons draws the window for the layout in use (`SidebarMockup`, `TabsMockup`: the Top Tabs one has the tab row with its two places, the rail down its left with both of its own, and the card with the toolbar's), with a list of unplaced controls per family. Placing an item takes it out of the
   other places in its family (`ChromeZone.family`). Never reuse a retired place's key for a new one. A new control gets a
   `ChromeItem` case. Places that were retired are read once into the nearest one (`ChromeLayout.Retired`). "Chrome" in
   names means Ikago's own UI. The address in the sidebar and the address in a bar (above the page, or Top Tabs) each
@@ -65,6 +78,10 @@
 
 ## Traps
 
+- **Moving the traffic lights.** `positionTrafficLights` moves the system's buttons, and AppKit works out the titlebar's
+  pointer areas from where they were, redoing them only when the window is activated again. Until then nothing in the
+  titlebar's strip (the sidebar's top row, the Top Tabs row) lit up under the pointer, so it refreshes them after a move.
+  The driver's `eventlog` and `hitat` show what the pointer reaches; hover needs a real pointer to check.
 - AppKit views in SwiftUI that fill their space conform to `FillingViewRepresentable`. A plain `NSViewRepresentable`
   makes SwiftUI solve Auto Layout on every layout, which is slow.
 - A host's `updateNSView` sets `rootView` inside `withTransaction(context.transaction)`, or animations stop at the host

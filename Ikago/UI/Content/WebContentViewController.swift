@@ -119,7 +119,8 @@ final class WebContentViewController: NSViewController {
         _ = state.isDark
         _ = state.activeTabID
         _ = state.palette.nsTint
-        _ = state.frameInset
+        _ = state.pageCornerRadius
+        _ = state.pageTopIsSquare
         _ = state.isFullScreen
     }
 
@@ -164,7 +165,7 @@ final class WebContentViewController: NSViewController {
         let switchedTab = state.activeTabID != lastActiveID
         let radius: CGFloat = state.pageCornerRadius
         // Under the Top Tabs address bar the page's top corners are square: the bar is the card's top.
-        let squareTop = state.pageHasTopBar
+        let squareTop = state.pageTopIsSquare
         if WebTabContainerView.cornerRadius != radius || WebTabContainerView.squareTop != squareTop {
             WebTabContainerView.cornerRadius = radius
             WebTabContainerView.squareTop = squareTop

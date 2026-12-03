@@ -22,9 +22,10 @@ struct SidebarMaterialSurface<S: Shape>: ViewModifier {
 
 struct SidebarVisualEffect: FillingViewRepresentable {
     let tint: NSColor
+    var material: NSVisualEffectView.Material = .sidebar
     func makeNSView(context: Context) -> NSVisualEffectView {
         let view = NSVisualEffectView()
-        view.material = .sidebar
+        view.material = material
         view.blendingMode = .behindWindow
         view.state = .followsWindowActiveState
         return view
@@ -33,5 +34,32 @@ struct SidebarVisualEffect: FillingViewRepresentable {
         let rgb = tint.usingColorSpace(.sRGB) ?? tint
         let dark = 0.2126 * rgb.redComponent + 0.7152 * rgb.greenComponent + 0.0722 * rgb.blueComponent < 0.5
         view.appearance = NSAppearance(named: dark ? .vibrantDark : .vibrantLight)
+    }
+}
+
+/// A frosted backing for something small that floats over the page (the icon sidebar's Magnify islands): the system's blur
+/// with the Space's tint over it, never an outline. `amount` is how much frost there is, 0 (clear) to 1 (the most): what
+/// lies behind is always blurred, and more amount only makes it milkier, so a row can be frosted in proportion to how much
+/// it stands out without the page showing through sharp. A solid panel under Reduce Transparency.
+struct FrostedBacking<S: Shape>: View {
+    let shape: S
+    let colors: Palette
+    var amount: Double = 1
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    var body: some View {
+        if reduceTransparency {
+            shape.fill(colors.panel).opacity(min(1, amount * 3))
+        } else {
+            // The blur arrives within the first third of the amount, so an island fading in is never see-through and sharp.
+            let blur = min(1, amount * 3)
+            ZStack {
+                SidebarVisualEffect(tint: colors.nsTint, material: .popover)
+                colors.tint.opacity(0.12 + 0.4 * amount)
+            }
+            .clipShape(shape)
+            .opacity(blur)
+            .allowsHitTesting(false)
+        }
     }
 }

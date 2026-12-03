@@ -33,7 +33,7 @@ struct PaneBar: View {
         .padding(.horizontal, 8)
         .opacity(focused ? 1 : 0.62)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Rectangle().fill(state.tabSheetColor).onTapGesture { perform(.focus) })
+        .background(Rectangle().fill(state.cardBarColor).onTapGesture { perform(.focus) })
         .environment(\.colorScheme, colors.isDark ? .dark : .light)
         .animation(.ikagoQuick, value: focused)
     }

@@ -59,7 +59,7 @@ struct DownloadsDropdown: View {
         }
         .foregroundStyle(colors.text)
         .tint(colors.text)
-        .clipShape(.rect(cornerRadius: Radius.sheet))
+        .clipShape(.rect(cornerRadius: ModalMetrics.radius))
         .modalSurface(colors)
         .animation(reduceMotion ? nil : .ikagoQuick, value: center.items.map(\.id))
     }

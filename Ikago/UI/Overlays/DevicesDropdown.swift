@@ -26,7 +26,7 @@ struct DevicesDropdown: View {
         }
         .foregroundStyle(colors.text)
         .tint(colors.text)
-        .clipShape(.rect(cornerRadius: Radius.sheet))
+        .clipShape(.rect(cornerRadius: ModalMetrics.radius))
         .modalSurface(colors)
         .task {
             await model.refresh(force: true)
@@ -250,6 +250,7 @@ struct DevicesToolbarButton: View {
             Image(systemName: "iphone").font(.system(size: 14, weight: .medium))
                 .frame(width: size, height: size)
                 .background(Circle().fill(commands?.devicesPresented == true ? colors.selected : .clear))
+                .chromeHover(Circle(), colors)
                 .contentShape(Circle())
                 .glassControl(Circle(), colors)
         }

@@ -24,9 +24,11 @@ struct Palette: Equatable {
     let nsAccent: NSColor
     /// Behind web pages before they paint.
     let pageBackground: Color
-    /// The active tab in Top Tabs and the address bar under it. In dark mode a darker Space color has the page's
-    /// own dark gray as its sheet; a near-black one gets a raised gray instead, or the active tab would barely show.
+    /// The page card's own color in Top Tabs: the card's top rows (the address bar) and the active tab that grows out of it.
     let tabSheet: Color
+    /// The 0.5 pt hairline along the page card's top edge and around the active tab: strong enough that a page the same
+    /// color as the window's surface still reads as a card.
+    let ring: Color
 
     init(colors: SpaceColors, isDark: Bool, glass: Bool = true) {
         self.isDark = isDark
@@ -46,20 +48,15 @@ struct Palette: Equatable {
         nsAccent = .controlAccentColor
         accent = Color(nsColor: .controlAccentColor)
         pageBackground = isDark ? Color(hex: 0x1C1C1E) : .white
-        tabSheet = Self.tabSheet(over: rgb, isDark: isDark, page: pageBackground)
-    }
-
-    /// 0x1C1C1E has a luminance of about 0.11: a window color within reach of it needs the raised 0x2C2C2E.
-    private static func tabSheet(over window: NSColor, isDark: Bool, page: Color) -> Color {
-        guard isDark else { return page }
-        let luminance = 0.2126 * window.redComponent + 0.7152 * window.greenComponent + 0.0722 * window.blueComponent
-        return luminance > 0.17 ? page : Color(hex: 0x2C2C2E)
+        tabSheet = pageBackground
+        ring = (isDark ? Color.white : Color.black).opacity(isDark ? 0.16 : 0.14)
     }
 }
 
 extension Palette {
-    /// The same palette drawn over a page-colored bar: ink flips to whatever reads on `bar`.
-    init(_ base: Palette, over bar: NSColor, panelIsSurface: Bool = false) {
+    /// The same palette drawn over a page-colored bar: ink flips to whatever reads on `bar`. Over a photo (`onPhoto`) the
+    /// quieter inks are brighter: the picture shows through them.
+    init(_ base: Palette, over bar: NSColor, panelIsSurface: Bool = false, onPhoto: Bool = false) {
         let c = bar.usingColorSpace(.sRGB) ?? bar
         let luminance = 0.2126 * c.redComponent + 0.7152 * c.greenComponent + 0.0722 * c.blueComponent
         let dark = luminance < 0.5
@@ -69,8 +66,8 @@ extension Palette {
         nsTint = c
         tint = Color(nsColor: c)
         text = ink.opacity(dark ? 0.92 : 0.86)
-        secondary = ink.opacity(dark ? 0.6 : 0.55)
-        tertiary = ink.opacity(dark ? 0.32 : 0.28)
+        secondary = ink.opacity(onPhoto ? 0.78 : dark ? 0.6 : 0.55)
+        tertiary = ink.opacity(onPhoto ? 0.6 : dark ? 0.32 : 0.28)
         hover = ink.opacity(dark ? 0.1 : 0.07)
         selected = dark ? Color.white.opacity(0.16) : Color.white.opacity(0.55)
         separator = ink.opacity(dark ? 0.12 : 0.1)
@@ -79,6 +76,7 @@ extension Palette {
         nsAccent = base.nsAccent
         pageBackground = base.pageBackground
         tabSheet = base.tabSheet
+        ring = base.ring
     }
 }
 
@@ -116,7 +114,7 @@ extension NSColor {
     }
 }
 
-/// Shared motion: one spring for everything that moves, so the app feels consistent. Short, like Chrome's tab strip
+/// Shared motion: one spring for everything that moves, so the app feels consistent. Short
 /// (about 125–200 ms): chrome answers at once and never makes the person wait for it.
 extension Animation {
     static let ikago = Animation.spring(duration: 0.16, bounce: 0)

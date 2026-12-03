@@ -31,7 +31,7 @@ struct ContentHost: View {
                 guard let container = link.container else { return }
                 let animated = transaction.animation != nil && !transaction.disablesAnimations
                 let hold = container.change(chrome: chrome, animated: animated,
-                                            radius: state.pageCornerRadius, squareTop: state.pageHasTopBar)
+                                            radius: state.pageCornerRadius, squareTop: state.pageTopIsSquare)
                 if let hold {
                     transaction.addAnimationCompletion(criteria: .removed) { MainActor.assumeIsolated { container.animationEnded(hold) } }
                 }
