@@ -5,6 +5,21 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 
 ## Unreleased
 
+- **A new look for Top Tabs:** the tabs sit just above the page, the active tab grows out of it, and the page runs to
+  the window's edges with clean, rounded corners. Drag a group's chip to move the whole group.
+- **Frosted cards and dialogs:** one corner shape across the app, and with Liquid Glass on, cards, prompts and menus
+  let the page show through softly.
+- **Photo of the day:** Ikago Home can show a new landscape photo every day, with the photographer's credit. Turn it on
+  in Settings ▸ Tabs & Links.
+- **Easier bookmarks:** a star in the address field bookmarks the page in one click, and bookmarks drag smoothly on
+  Ikago Home and the Bookmarks page, into folders too.
+- **Video that won't play:** when a Chromium page can't play a video or song, Ikago offers to open the site in WebKit.
+  Engine by Site is also easier to read and search.
+- **Agents in the background:** hide the Agents group while agents keep working; it fades away when they're done.
+- **Updates on your terms:** updates download in the background and install when you restart or quit, never on their
+  own.
+- **Squashed some bugs:** buttons light up under the pointer right after launch, Home with your own colour no longer
+  goes blank, the sidebar's media player stays while something plays, and scroll bars are whole again.
 
 ## 0.10.1 — 2026-12-03
 
