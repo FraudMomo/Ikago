@@ -5,6 +5,8 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 
 ## Unreleased
 
+## 0.11.0 — 2026-12-03
+
 - **A new look for Top Tabs:** the tabs sit just above the page, the active tab grows out of it, and the page runs to
   the window's edges with clean, rounded corners. Drag a group's chip to move the whole group.
 - **Frosted cards and dialogs:** one corner shape across the app, and with Liquid Glass on, cards, prompts and menus
