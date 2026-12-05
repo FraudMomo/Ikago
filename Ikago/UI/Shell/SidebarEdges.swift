@@ -3,10 +3,19 @@ import SwiftUI
 extension View {
     /// The card of a sidebar that slides in over the page: glass, or a flat panel. It casts its shadow from its outline
     /// (`CardShadow`), never with `.shadow`, which would re-render every tab title on each scroll frame.
-    func sidebarPanel(_ colors: Palette, radius: CGFloat, shadow: Double = 0, translucent: Bool = false, tintOpacity: Double = 0.4) -> some View {
+    /// `solid`: the window's surface isn't glass (Liquid Glass on the controls only), so neither is the sidebar that
+    /// slides in: it is the window's color, as it is docked.
+    func sidebarPanel(_ colors: Palette, radius: CGFloat, shadow: Double = 0, translucent: Bool = false, solid: Bool = false,
+                      tintOpacity: Double = 0.4) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        return surface(shape, colors, translucentSidebar: translucent, tintOpacity: tintOpacity)
-            .background { if shadow > 0 { CardShadow(shape: shape, color: .black.opacity(shadow), radius: 16, x: 2, y: 3) } }
+        return Group {
+            if solid && !translucent {
+                background(shape.fill(colors.tint))
+            } else {
+                surface(shape, colors, translucentSidebar: translucent, tintOpacity: tintOpacity)
+            }
+        }
+        .background { if shadow > 0 { CardShadow(shape: shape, color: .black.opacity(shadow), radius: 16, x: 2, y: 3) } }
     }
 }
 
@@ -88,7 +97,7 @@ struct SidebarPeek: View {
                     // The icon rail's glass is tinted deeper than the sidebar's: over a busy page its icons alone, with
                     // no names beside them, got lost.
                     .sidebarPanel(state.palette, radius: Radius.window - BrowserState.cardMargin, shadow: 0.18,
-                                  translucent: state.browserPreferences.translucentSidebar == true,
+                                  translucent: state.browserPreferences.translucentSidebar == true, solid: !state.glassSurface,
                                   tintOpacity: state.usesTabsLayout ? 0.85 : 0.4)
                     .padding(BrowserState.cardMargin)
                     .padding(.top, state.showsSidebarTopTabs ? SidebarTopTabs.height(state) : 0)

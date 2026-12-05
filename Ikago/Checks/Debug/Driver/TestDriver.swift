@@ -955,6 +955,7 @@ enum TestDriver {
             print("IKTEST glasscensus \(arg) count=\(list.count)")
             for line in list.sorted() { print("IKTEST glasscensus   \(line)") }
         case "glass": state.useGlass = arg != "off"
+        case "glasswindow": state.browserPreferences.glassWindow = arg == "off" ? false : nil  // off: glass on the controls only
         case "addressbuttons":  // <reload|site>:<on|off>
             let p = arg.split(separator: ":").map(String.init)
             let item: ChromeItem? = p.first == "reload" ? .reload : p.first == "site" ? .siteInfo : nil

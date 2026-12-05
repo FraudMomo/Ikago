@@ -34,6 +34,9 @@ struct BrowserPreferences: Codable, Equatable {
     var bookmarkMatchDomain: Bool? = nil
     var loadBackgroundTabs: Bool? = nil
     var translucentSidebar: Bool? = nil
+    /// With Liquid Glass on, the window's own surface (the sidebar, the rail, the tab row) is glass too, not only the
+    /// controls and overlays on it. Unset: on.
+    var glassWindow: Bool? = nil
     /// The shown sidebar is a rail of icons (`SidebarRail`) instead of the full list. Unset: full.
     var sidebarCompact: Bool? = nil
     /// Top Tabs: where tab groups show (`GroupPlacement`). Unset: the tab row.

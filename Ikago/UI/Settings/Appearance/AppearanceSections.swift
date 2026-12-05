@@ -4,6 +4,11 @@ import SwiftUI
 struct AppearanceSection: View {
     let state: BrowserState
 
+    private var glassSubtitle: String {
+        !state.useGlass ? "Flat toolbars and overlays"
+            : state.glassSurface ? "Glass on toolbars, overlays and the sidebar" : "Glass on toolbars and overlays; the sidebar and tab row stay solid"
+    }
+
     var body: some View {
         PageSection(title: "Color & Theme") {
             PageRow(title: "Appearance") {
@@ -15,9 +20,14 @@ struct AppearanceSection: View {
             SpaceColorEditor(state: state)
         }
         PageSection(title: "Materials") {
-            PageRow(title: "Liquid Glass", subtitle: "Glass on toolbars and overlays") {
-                Toggle("", isOn: Binding(get: { state.useGlass }, set: { on in withAnimation(.ikago) { state.useGlass = on } }))
-                    .labelsHidden().toggleStyle(.switch)
+            PageRow(title: "Liquid Glass", subtitle: glassSubtitle) {
+                SettingsSegmented(selection: Binding(
+                    get: { state.useGlass ? (state.glassSurface ? 2 : 1) : 0 },
+                    set: { level in withAnimation(.ikago) {
+                        state.useGlass = level > 0
+                        if level > 0 { state.browserPreferences.glassWindow = level == 2 ? nil : false }
+                    } }),
+                    options: [(0, "Off"), (1, "Controls"), (2, "Everywhere")])
             }
             PageDivider()
             PageRow(title: "Translucent sidebar", subtitle: "Frosted material tinted with your Space color") {
