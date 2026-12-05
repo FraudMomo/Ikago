@@ -57,27 +57,25 @@ enum RailHoverEffect: String, Codable, CaseIterable, Identifiable {
     var name: String { self == .magnify ? "Magnify" : "Expand" }
 }
 
-/// How the address bar above the page reads, in Top Tabs and in the Sidebar layout's bar above the page: Full Width
-/// (unset) spans the bar with the address at its start; Title spans it too but shows the page's title and site, with
-/// the full address on hover.
+/// The bar above the page in either layout. Keep the saved keys when changing a style's display name.
 enum TabsAddressStyle: String, Codable, CaseIterable, Identifiable {
     case wide, title
     var id: String { rawValue }
 
-    /// A saved style this version no longer has (Centered) reads as Full Width, so it never fails the session.
+    /// Retired styles, including Centered and Soft Edge, restore as Address Field.
     init(from decoder: Decoder) throws {
         self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .wide
     }
     var name: String {
         switch self {
-        case .wide: "Full Width"
-        case .title: "Page Title"
+        case .wide: "Address Field"
+        case .title: "Site and Title"
         }
     }
     var summary: String {
         switch self {
         case .wide: "The whole address across the bar"
-        case .title: "The page's title and site; the address on hover"
+        case .title: "The site and page title, with the address on hover"
         }
     }
 }

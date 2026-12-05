@@ -7,6 +7,8 @@ A map of the features around the page. Each one works on both engines unless it 
 - **Address bar and command bar.** `CommandPaletteModel` drives every address style. `OmniboxEngine` ranks
   suggestions on Chromium's relevance scale. The field is AppKit (`AddressTextField`). Commands and settings are
   results too (`PaletteActionCatalog`). Remote suggestions are opt-in and use cookie-free sessions.
+  Above the page, Address Field shows the URL and Site and Title reveals it on hover.
+  Sidebar and Top Tabs remember their address styles independently.
 - **Peek** (`LivePeekPanel`): a link in a floating card over the window. Keeping it moves the same live page into a
   tab without reloading. `LinkPeek` decides which clicks peek.
 - **Find** (`FindBarModel`): per tab. Chromium counts matches itself; on WebKit `FindHighlights` counts and marks them.

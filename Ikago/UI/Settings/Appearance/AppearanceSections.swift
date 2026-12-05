@@ -62,7 +62,7 @@ struct AddressBarSection: View {
             }
             if tabs || above {
                 if !tabs { PageDivider() }
-                let current = tabs ? state.tabsAddressStyle : state.browserPreferences.pageBarStyle ?? .wide
+                let current = state.tabsAddressStyle
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Style").font(.system(size: 13, weight: .medium))
                     HStack(spacing: 14) {
@@ -70,7 +70,11 @@ struct AddressBarSection: View {
                             TabsAddressCard(style: style, tabs: tabs, selected: current == style, colors: state.palette) {
                                 withAnimation(.ikago) {
                                     let saved: TabsAddressStyle? = style == .wide ? nil : style
-                                    if tabs { state.browserPreferences.tabsAddressStyle = saved } else { state.browserPreferences.pageBarStyle = saved }
+                                    if tabs {
+                                        state.browserPreferences.tabsAddressStyle = saved
+                                    } else {
+                                        state.browserPreferences.pageBarStyle = saved
+                                    }
                                 }
                             }
                         }

@@ -67,6 +67,18 @@ enum TopBarGroupChecks {
         check(!state.sidebarEdgePeek, "the edge reveal can be turned off")
         check(state.pinsInTabRow, "with the sidebar hidden and no edge reveal, pins lead the tab row")
         check(state.tabsAddressStyle == .wide, "the address bar is full width by default")
+        func legacyAddressPreferences() throws -> BrowserPreferences? {
+            let defaults = try JSONEncoder().encode(BrowserPreferences())
+            guard var fields = try JSONSerialization.jsonObject(with: defaults) as? [String: Any] else { return nil }
+            fields["pageBarStyle"] = "fade"
+            fields["tabsAddressStyle"] = "title"
+            fields["tabsSoftEdge"] = true
+            let saved = try JSONSerialization.data(withJSONObject: fields)
+            return try JSONDecoder().decode(BrowserPreferences.self, from: saved)
+        }
+        let recoveredAddress = try? legacyAddressPreferences()
+        check(recoveredAddress?.pageBarStyle == .wide && recoveredAddress?.tabsAddressStyle == .title,
+              "a retired Soft Edge style restores as Address Field and leaves Site and Title selected")
         let address = TabItem(url: "https://www.example.com/docs/a%20b?x=1")
         check(address.shortAddress == "example.com/docs/a b?x=1", "Full Width shows the address without scheme or www")
         check(TabItem(url: "https://example.com/").shortAddress == "example.com", "a lone trailing slash is dropped")
