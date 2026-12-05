@@ -5,6 +5,13 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 
 ## Unreleased
 
+- **Show Names after Magnify.** Switching from Magnify to Show Names or Full Sidebar no longer leaves the sidebar ignoring clicks, and resting on a tab there shows its card with the page preview and memory use.
+- **Smoother icon sidebar.** Show Names, Full Sidebar and Magnify fade in and out over the icons instead of popping at the start or end.
+- **Nothing cut off in the sidebar.** With many Spaces the bottom row scrolls with faded edges, the tab list fades out above the bottom controls, and long names fade instead of ending in "…".
+- **Hidden pinned tabs and groups come back.** With Top Tabs, or with New Tab turned off, the sidebar always keeps a way to show them again, and the icon sidebar no longer shows a cut-off New Tab button.
+- **Simpler Space colors.** Settings ▸ Appearance has one Space theme row: pick a preset, or set the light and dark colors with Ikago's color picker. Your colors now win over light and dark mode, with translucency and Liquid Glass too.
+- **A shorter update card.** It fits narrower sidebars, and Settings ▸ About has a What's New button for the update on offer.
+
 ## 0.12.0 — 2026-12-05
 
 - **Show Names on hover.** The icon sidebar widens to show tab, group and Space names. Show Names and Full Sidebar both use the same Liquid Glass selection as the docked sidebar and keep the page underneath from reacting to the pointer.
