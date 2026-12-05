@@ -114,6 +114,7 @@ extension TestDriver {
         case "sizingchecks": await LayoutChecks.run(c)
         case "hiddenreachchecks": await HiddenReachChecks.run(c)
         case "transitionchecks": await TransitionChecks.run(c)
+        case "overlayhoverchecks": await OverlayHoverChecks.run(c)
         case "layoutmetrics": LayoutChecks.dump(c)
         case "splitinteractionchecks":
             await SplitInteractionChecks.run(c)

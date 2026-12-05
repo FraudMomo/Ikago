@@ -66,12 +66,19 @@ struct ContentHost: View {
 }
 
 /// The page's host view: fills the page to its bounds, except while the chrome around it animates (`holdPage`).
+///
+/// AppKit sends pointer moves to every tracking area under the pointer, whatever covers it: a card, a sheet or Peek over
+/// the page left the page hovering, with its link cursor, underneath. So the host follows the pointer itself, and while
+/// something else is on top where it is (what a click there would reach), the page's tracking region steps out from
+/// under it: the page gets a real exit, on WebKit and Chromium alike, and hovers again as the pointer comes back.
 final class ContentContainerView: NSView {
     private weak var content: NSView?
     // AppKit clips subviews' tracking to this frame, even when layers can still draw outside it. Move only the
     // tracking edge: the page's window position and size stay fixed, and frosted chrome can sample its pixels.
-    private let viewport = NSView()
+    private let viewport = PageViewport()
     private var coveredLeadingEdge: CGFloat?
+    /// Where the pointer is over the host (host coordinates) while something other than the page is on top there.
+    private var coveredPointer: NSPoint?
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -191,16 +198,81 @@ final class ContentContainerView: NSView {
             min(bounds.width, max(0, convert(NSPoint(x: edge, y: 0), from: nil).x - bounds.minX))
         } ?? 0
         let exposed = NSRect(x: bounds.minX + inset, y: bounds.minY, width: bounds.width - inset, height: bounds.height)
-        if viewport.frame != exposed { viewport.frame = exposed }
+        viewport.exposed = exposed
+        let tracked = coveredPointer.map { Self.region(of: exposed, avoiding: $0) } ?? exposed
+        if viewport.frame != tracked { viewport.frame = tracked }
 
-        // From the host's top edge, as live layout would put it. Only the viewport moves when the sidebar covers it.
+        // From the host's top edge, as live layout would put it. Only the viewport moves when something covers it.
         let size = heldSize ?? bounds.size
-        let frame = NSRect(x: -inset, y: bounds.height - size.height, width: size.width, height: size.height)
+        let frame = NSRect(x: bounds.minX - tracked.minX, y: bounds.maxY - size.height - tracked.minY, width: size.width, height: size.height)
         if content.frame != frame {
             #if DEBUG
             if content.frame.size != frame.size { Self.resizes += 1 }
             #endif
             content.frame = frame
         }
+    }
+
+    // MARK: Pointer
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.filter { $0.owner === self }.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect],
+                                       owner: self))
+    }
+
+    override func mouseEntered(with event: NSEvent) { pointerMoved(to: event.locationInWindow) }
+    override func mouseMoved(with event: NSEvent) { pointerMoved(to: event.locationInWindow) }
+    override func mouseExited(with event: NSEvent) { pointerMoved(to: nil) }
+
+    /// The pointer is at `location` (window coordinates; nil when it left the host). Whether the page is on top there is
+    /// what a click would reach: anything else over it (a card, a modal's backdrop, Peek) takes the pointer from it.
+    func pointerMoved(to location: NSPoint?) {
+        var covered: NSPoint?
+        if let location, let window, let content, let root = window.contentView, let frameView = root.superview,
+           let hit = root.hitTest(frameView.convert(location, from: nil)), !hit.isDescendant(of: content) {
+            covered = convert(location, from: nil)
+        }
+        if covered != nil, coveredPointer == nil { NSCursor.arrow.set() }
+        let moves = switch (coveredPointer, covered) {
+        case (nil, nil): false
+        // Still covered: the region moves only when the pointer comes near it.
+        case (.some, .some(let point)): viewport.frame.insetBy(dx: -8, dy: -8).contains(point)
+        default: true
+        }
+        coveredPointer = covered
+        if moves { place() }
+    }
+
+    #if DEBUG
+    /// Where AppKit tracks the pointer for the page (window coordinates): it clips the page's tracking to the viewport.
+    var trackedRect: NSRect { viewport.convert(viewport.bounds, to: nil) }
+    #endif
+
+    /// The largest part of `exposed` on one side of `point`, well clear of it, so that small moves over a card don't
+    /// move the region again.
+    static func region(of exposed: NSRect, avoiding point: NSPoint) -> NSRect {
+        let gap: CGFloat = 160
+        let sides = [
+            NSRect(x: exposed.minX, y: exposed.minY, width: point.x - gap - exposed.minX, height: exposed.height),
+            NSRect(x: point.x + gap, y: exposed.minY, width: exposed.maxX - point.x - gap, height: exposed.height),
+            NSRect(x: exposed.minX, y: exposed.minY, width: exposed.width, height: point.y - gap - exposed.minY),
+            NSRect(x: exposed.minX, y: point.y + gap, width: exposed.width, height: exposed.maxY - point.y - gap),
+        ].filter { $0.width > 0 && $0.height > 0 }
+        return sides.max { $0.width * $0.height < $1.width * $1.height } ?? NSRect(origin: exposed.origin, size: .zero)
+    }
+}
+
+/// Clips the page's tracking to its frame; clicks still reach the page wherever it is exposed.
+private final class PageViewport: NSView {
+    /// The part of the host the page shows in (host coordinates), whatever part of it is tracked.
+    var exposed: NSRect = .zero
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard !isHidden, exposed.contains(point) else { return nil }
+        let local = convert(point, from: superview)
+        for view in subviews.reversed() { if let hit = view.hitTest(local) { return hit } }
+        return nil
     }
 }

@@ -5,6 +5,8 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 
 ## Unreleased
 
+- **Cards and sheets take the pointer.** Pages no longer react to the pointer under a card, a sheet or Peek, so links don't light up and the cursor doesn't change behind them.
+
 ## 0.12.1 — 2026-12-05
 
 - **Show Names after Magnify.** Switching from Magnify to Show Names or Full Sidebar no longer leaves the sidebar ignoring clicks, and resting on a tab there shows its card with the page preview and memory use.

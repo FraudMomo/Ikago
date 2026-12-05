@@ -90,6 +90,8 @@ Standards every change keeps, each with the check that holds it (run by `scripts
 - Motion is continuous: nothing swaps in one frame as a transition starts or ends. `transitionchecks`.
 - An overlay never takes the pointer or hover where it draws nothing: buttons under it keep their hover and the tab
   hover card still shows. `railhoverchecks`.
+- What is on top takes the pointer: under a card, a sheet or Peek the page has no hover and no cursor of its own.
+  `overlayhoverchecks`.
 - Every control answers the pointer (a hover fill or a lift) and has a tooltip or name.
 - Exceptions fail test runs instead of being swallowed. A new feature gets its check in the same change.
 

@@ -41,6 +41,11 @@
   top-right stack's first items; with the full sidebar docked they are footer cards in the sidebar's own host instead
   (`tabs-and-sidebar.md`). Full Sidebar Expand and Show Names use the browser window for active Liquid Glass.
   The page's AppKit tracking region stops at the sidebar's edge. Magnify uses a click-through child window (`RailOverlay`).
+  AppKit sends pointer moves to every tracking area under the pointer whatever covers it, so the page's host
+  (`ContentContainerView`) follows the pointer itself: wherever a click would reach something other than the page (a
+  card, a modal's backdrop, Peek), the page's tracking region steps out from under the pointer and the page gets a real
+  exit, on both engines. The page never moves for it, and clicks still reach it wherever it shows. An overlay in the
+  window's SwiftUI tree needs nothing more; one that must let the pointer through returns nil from its hit test.
 - **Toolbar controls** come from `state.chromeLayout` (`ChromeLayout`, `ChromeItem`): the person places them in Settings
   ▸ Customize, in twelve places (`ChromeZone`): the sidebar's top row (beside the traffic lights and at its end) and
   bottom row, the Top Tabs toolbar's left and right and the tab row's start and far end (one family; Tab Groups placed
