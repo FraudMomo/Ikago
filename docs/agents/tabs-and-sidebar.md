@@ -67,7 +67,13 @@
   reads these values, never a literal. `UISettings.inset` is still written for older builds and read by nothing.
   literal. `UISettings.inset` is still written for older builds and read by nothing.
 - **Sidebar modes** (`sidebarMode`): Full, Icons (`SidebarRail`), Hidden (slides in at the window's edge) or Off. Top
-  Tabs has no Full.
+  Tabs has no Full. The edge strip (`SidebarPeek`) peeks it through `RailPointerTracker`; leaving the strip starts
+  `endPeek`, which waits while the sidebar is hovered or in use, so a reveal the pointer never reached still goes.
+  `RailTrackingView` catches up with a pointer resting where a view arrives or changes, but never opens from it: a
+  resize or move of the window, the window or app coming forward, or the view arriving all hold it (`stillAt`) until
+  the pointer moves. Its `contains` must use `bounds`, not `visibleRect` alone, which for the 10 pt strip counted the
+  whole window (every resize then "found" the pointer on the edge). `edgepeekchecks` resizes the window in steps with
+  `RailTrackingView.pretendScreenPointer`.
 - **The page while the chrome around it animates** (sidebar Full/Icons/Hidden, the page assistant, the address bar
   moving above the page): `ContentHost` resizes the page once, never per frame (a Chromium page's layers drift: after
   each animated move of the address bar its content layer was taller than its view by a growing amount and the page's

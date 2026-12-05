@@ -73,7 +73,10 @@ struct SidebarPeek: View {
                 .frame(maxHeight: .infinity)
                 // AppKit's tracking (`RailPointerTracker`), not SwiftUI's hover, which missed a pointer arriving fast or
                 // already resting there as the window came forward.
-                .background(RailPointerTracker { if $0 != nil && state.sidebarEdgePeek { chrome.peek() } })
+                // Leaving the edge starts the usual way back: it stays only while the pointer is on the sidebar or it's in use.
+                .background(RailPointerTracker { point in
+                    if point != nil { if state.sidebarEdgePeek { chrome.peek() } } else if chrome.peeking { chrome.endPeek() }
+                })
             if chrome.peeking {
                 IsolatedHost(chrome: chrome) {
                     // Top Tabs has no full sidebar: its rail slides in instead, under the tab row.

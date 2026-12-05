@@ -83,8 +83,11 @@ final class ChromeModel {
     var inlineAddress = false
     /// The tab whose address is being edited; switching to another tab ends editing.
     var editingTabID: String?
-    /// Collapsed sidebar slid in from the left edge.
-    var peeking = false
+    /// Collapsed sidebar slid in from the left edge. Gone, nothing is hovered any more: the sidebar's hover never reports
+    /// leaving a view that was removed.
+    var peeking = false {
+        didSet { if !peeking { peekHovered = false } }
+    }
     /// The icon sidebar's hover effects (`RailHover`).
     let rail = RailHoverModel()
     /// A sidebar tab is being dragged (drag-to-split targets appear only then).

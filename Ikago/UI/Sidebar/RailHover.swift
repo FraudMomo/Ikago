@@ -248,7 +248,8 @@ struct RailPointerTracker: FillingViewRepresentable {
 
 /// Tracks in any window of the active app, checks every report against where the view is now, and catches up with a
 /// pointer already inside when the view arrives, changes size or its window comes forward, none of which AppKit
-/// reports as an entry.
+/// reports as an entry. Anything that changes under a still pointer (the view arriving, the window coming forward,
+/// resizing or moving) holds it back from opening anything until the pointer moves (`stillAt`).
 final class RailTrackingView: NSView {
     var onMove: (NSPoint?) -> Void = { _ in }
     private var isInside = false
@@ -258,6 +259,20 @@ final class RailTrackingView: NSView {
     /// sidebar button.
     private var stillAt: NSPoint?
     private var observers: [NSObjectProtocol] = []
+
+    #if DEBUG
+    /// Checks put the pointer here (screen coordinates), with the app counted as active and the window in front; nil is
+    /// the real pointer.
+    nonisolated(unsafe) static var pretendScreenPointer: NSPoint?
+    #endif
+
+    /// Where the pointer is on screen.
+    private var pointerOnScreen: NSPoint {
+        #if DEBUG
+        if let pretend = Self.pretendScreenPointer { return pretend }
+        #endif
+        return NSEvent.mouseLocation
+    }
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
@@ -275,7 +290,7 @@ final class RailTrackingView: NSView {
     /// A move the person made: ignored while the pointer is still where it was when things changed under it.
     private func moved(_ point: NSPoint) {
         if let still = stillAt {
-            let now = NSEvent.mouseLocation
+            let now = pointerOnScreen
             guard hypot(now.x - still.x, now.y - still.y) >= 3 else { return }
             stillAt = nil
         }
@@ -283,7 +298,7 @@ final class RailTrackingView: NSView {
     }
 
     /// Something changed under a pointer that may not have moved: wait for it to move before opening anything.
-    private func holdStill() { stillAt = NSEvent.mouseLocation }
+    private func holdStill() { stillAt = pointerOnScreen }
     override func mouseExited(with event: NSEvent) { leave() }
 
     override func viewDidMoveToWindow() {
@@ -296,6 +311,13 @@ final class RailTrackingView: NSView {
         for name in [NSWindow.didBecomeKeyNotification, NSWindow.didBecomeMainNotification] {
             observers.append(center.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.holdStill(); self?.sync() }
+            })
+        }
+        // The window changed under a pointer that didn't move (a resize drags the edge strip along with the pointer, a
+        // tiling move puts it under one): nothing opens until the person moves from there.
+        for name in [NSWindow.didResizeNotification, NSWindow.didEndLiveResizeNotification, NSWindow.didMoveNotification] {
+            observers.append(center.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.holdStill() }
             })
         }
         observers.append(center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
@@ -314,15 +336,28 @@ final class RailTrackingView: NSView {
 
     /// Whether the pointer is over this view now, in this window and not under another window in front of it.
     private func sync() {
-        guard let window, NSApp.isActive, !isHiddenOrHasHiddenAncestor else { leave(); return }
-        let point = window.mouseLocationOutsideOfEventStream
-        let frontmost = NSWindow.windowNumber(at: NSEvent.mouseLocation, belowWindowWithWindowNumber: 0) == window.windowNumber
+        guard let window, isAppActive, !isHiddenOrHasHiddenAncestor else { leave(); return }
+        let screen = pointerOnScreen
+        let point = window.convertPoint(fromScreen: screen)
+        let frontmost = isPretending || NSWindow.windowNumber(at: screen, belowWindowWithWindowNumber: 0) == window.windowNumber
         // Catching up only keeps something already open; it never opens it (`stillAt`).
         if frontmost && contains(point) { if isInside || stillAt == nil { report(point) } } else { leave() }
     }
 
+    private var isAppActive: Bool { isPretending || NSApp.isActive }
+
+    private var isPretending: Bool {
+        #if DEBUG
+        return Self.pretendScreenPointer != nil
+        #else
+        return false
+        #endif
+    }
+
+    /// Within the view's own bounds (and not clipped). `visibleRect` alone can reach past them: a 10 pt edge strip counted
+    /// the whole window, so every catch-up (a resize) found the pointer "on the edge".
     private func contains(_ windowPoint: NSPoint) -> Bool {
-        visibleRect.contains(convert(windowPoint, from: nil))
+        visibleRect.intersection(bounds).contains(convert(windowPoint, from: nil))
     }
 
     private func follow(_ point: NSPoint) {
@@ -333,6 +368,15 @@ final class RailTrackingView: NSView {
         isInside = true
         onMove(point)
     }
+
+    #if DEBUG
+    /// What AppKit's tracking reports when the person moves the pointer to `screen` (a move or an exit).
+    func simulatePointer(at screen: NSPoint) {
+        Self.pretendScreenPointer = screen
+        let point = window?.convertPoint(fromScreen: screen) ?? .zero
+        if contains(point) { moved(point) } else { leave() }
+    }
+    #endif
 
     private func leave() {
         guard isInside else { return }
