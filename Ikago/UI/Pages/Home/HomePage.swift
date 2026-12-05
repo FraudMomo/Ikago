@@ -168,7 +168,6 @@ struct HomePage: View {
                             }
                         }
                         .font(.system(size: 13))
-                        .homeLegible()
                         .frame(maxWidth: .infinity, alignment: .leading)
                     } else {
                         // Drag a tile to a new place, onto a folder to put it inside, or onto the heading to move it up.
@@ -403,7 +402,7 @@ private struct HomeSection<Content: View>: View {
             if back != nil {
                 Image(systemName: "chevron.left").font(.system(size: 12, weight: .semibold)).frame(width: 14)
             }
-            Text(title).font(.system(size: 13, weight: .semibold)).homeLegible()
+            Text(title).font(.system(size: 13, weight: .semibold))
         }
         .foregroundStyle(back != nil && hovering ? colors.text : colors.secondary)
         if let back {
@@ -501,7 +500,6 @@ private struct HomeTile<Icon: View>: View {
                 // A long name fades out at the end of its second line.
                 TwoLineFadingText(text: title, size: 11.5).foregroundStyle(colors.text)
                     .multilineTextAlignment(.center)
-                    .homeLegible()
                     .frame(maxWidth: 92)
             }
             .contentShape(Rectangle())
@@ -554,8 +552,8 @@ extension EnvironmentValues {
     /// A picture lies behind Ikago Home: the scheme its frost takes (dark over the photo of the day, whose ink is light),
     /// or nil over a plain colour.
     @Entry var homeFrost: ColorScheme? = nil
-    /// The sections sit on Home's panel over a picture: their tiles are drawn as on a plain colour (the panel is the
-    /// ground), while the names keep their soft shadows.
+    /// The sections sit on Home's panel over a picture: their tiles are drawn flat, as on a plain colour (the panel is
+    /// the ground).
     @Entry var homeOnPanel = false
 }
 
@@ -566,11 +564,9 @@ extension View {
         modifier(HomeFrosted(shape: shape, colors: colors, tint: tint))
     }
 
-    /// Text straight on Home: over a picture a soft shadow in the frost's dark (or a glow in its light) keeps it legible.
-    fileprivate func homeLegible() -> some View { modifier(HomeLegible()) }
-
-    /// Home's sections over a picture: one frosted panel, like a widget, so every header, name and tile reads on calm
-    /// frost instead of the photo. Inside it they are drawn as on a plain colour. Over a colour nothing changes.
+    /// Home's sections over a picture: one lightly blurred panel, like a widget, so every header, name and tile reads on
+    /// calm ground instead of the photo, with no shadows or glows. Inside it they are drawn flat. Over a colour nothing
+    /// changes.
     fileprivate func homePanel(_ colors: Palette) -> some View { modifier(HomePanel(colors: colors)) }
 }
 
@@ -586,11 +582,10 @@ private struct HomePanel: ViewModifier {
                 .environment(\.homeOnPanel, true)
                 .padding(.horizontal, 24).padding(.top, 20).padding(.bottom, 24)
                 .background {
-                    // A veil, not frost: no blur, so the picture stays sharp behind the tiles and the panel reads as a
-                    // quiet shade rather than the page's main object. The names stay legible through their own shadows.
-                    shape.fill(dark ? Color.black.opacity(0.28) : Color.white.opacity(0.3))
-                        .overlay(shape.strokeBorder((dark ? Color.white : Color.black).opacity(0.06), lineWidth: 0.5))
-                        .shadow(color: .black.opacity(dark ? 0.1 : 0.04), radius: 24, y: 8)
+                    // A little blur, so the photo stays itself behind the tiles while every name reads on calm ground.
+                    shape.fill(.ultraThinMaterial).environment(\.colorScheme, frost)
+                        .overlay(shape.fill(dark ? Color.black.opacity(0.16) : Color.white.opacity(0.2)))
+                        .overlay(shape.strokeBorder((dark ? Color.white : Color.black).opacity(dark ? 0.08 : 0.05), lineWidth: 0.5))
                 }
         } else {
             content
@@ -598,8 +593,9 @@ private struct HomePanel: ViewModifier {
     }
 }
 
-/// With Liquid Glass on, Home's surfaces are glass. Otherwise, over a picture (on the panel too) they are a blurred
-/// material under the tint, so an icon reads on frost rather than on the photo; over a plain colour, a tint.
+/// Home's surfaces. On the panel they are flat tints: the panel is their ground, and glass or frost on it only adds
+/// edges and glows. Elsewhere, with Liquid Glass on, they are glass; over a picture, a blurred material under the tint,
+/// so an icon reads on frost rather than on the photo; over a plain colour, a tint.
 private struct HomeFrosted<S: Shape>: ViewModifier {
     let shape: S
     let colors: Palette
@@ -609,31 +605,18 @@ private struct HomeFrosted<S: Shape>: ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     func body(content: Content) -> some View {
-        if colors.glass && !reduceTransparency {
+        if colors.glass && !reduceTransparency && !onPanel {
             content.glassEffect(.regular.tint(colors.text.opacity(tint)), in: shape)
         } else {
             content.background {
-                if let frost, !reduceTransparency {
+                if let frost, !onPanel, !reduceTransparency {
                     shape.fill(.regularMaterial)
                         .overlay(shape.fill(colors.text.opacity(tint)))
                         .environment(\.colorScheme, frost)
-                        .shadow(color: .black.opacity(onPanel ? 0 : frost == .dark ? 0.18 : 0.08), radius: 8, y: 2)
                 } else {
                     shape.fill(colors.text.opacity(tint * 1.6))
                 }
             }
-        }
-    }
-}
-
-private struct HomeLegible: ViewModifier {
-    @Environment(\.homeFrost) private var frost
-
-    func body(content: Content) -> some View {
-        switch frost {
-        case .dark?: content.shadow(color: .black.opacity(0.55), radius: 3, y: 1)
-        case .light?: content.shadow(color: .white.opacity(0.7), radius: 3)
-        default: content
         }
     }
 }

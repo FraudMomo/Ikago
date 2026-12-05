@@ -11,8 +11,9 @@ extension Animation {
     static let homePhoto = Animation.easeOut(duration: 0.25)
 }
 
-/// The photo of the day behind Ikago Home: it fills the page, centered and never stretched, under a dark wash that keeps
-/// the search field, tiles and names readable over any photo, in light and dark mode alike.
+/// The photo of the day behind Ikago Home: it fills the page, centered and never stretched, under a light wash. The
+/// search field and the sections have their own blurred ground, so the wash only steadies the photo, a little more at the
+/// bottom where the credit sits.
 struct HomePhotoLayer: View {
     let image: NSImage
     let blur: Bool
@@ -25,10 +26,10 @@ struct HomePhotoLayer: View {
                     .blur(radius: blur ? 28 : 0, opaque: true)
             }
             .overlay {
-                LinearGradient(stops: [.init(color: .black.opacity(0.55), location: 0),
-                                       .init(color: .black.opacity(0.46), location: 0.4),
-                                       .init(color: .black.opacity(0.46), location: 0.7),
-                                       .init(color: .black.opacity(0.62), location: 1)],
+                LinearGradient(stops: [.init(color: .black.opacity(0.32), location: 0),
+                                       .init(color: .black.opacity(0.2), location: 0.4),
+                                       .init(color: .black.opacity(0.22), location: 0.7),
+                                       .init(color: .black.opacity(0.45), location: 1)],
                                startPoint: .top, endPoint: .bottom)
             }
             .clipped()
@@ -53,7 +54,6 @@ struct HomePhotoCredit: View {
             }
         }
         .font(.system(size: 11))
-        .shadow(color: .black.opacity(0.55), radius: 2, y: 0.5)
     }
 }
 
