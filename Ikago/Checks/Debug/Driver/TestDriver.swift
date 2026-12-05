@@ -446,6 +446,7 @@ enum TestDriver {
         case "updatenotes": c.chrome.showsUpdateNotes = arg != "off"  // the release notes of the update on offer
         case "agentlist": c.chrome.showsAgentList = arg != "off"  // the agent card, opened in place
         case "agentshover": AgentsHideProbe.shared.isForced = arg != "off"  // the Agents group's hide button, shown without a pointer
+        case "groupsbarhover": AgentsHideProbe.shared.isBarForced = arg != "off"  // the groups' bar's buttons, shown without a pointer
         case "agentdismiss": c.chrome.dismissedAgents = AgentOverview(state: state, activity: .shared).signature  // closes the agent card
         case "whatsnew":  // pill | sheet | off: Ikago just updated, with sample notes
             WhatsNew.shared.showSample(arg == "off" ? nil : WhatsNew.Notes(version: "0.9.1", security: false, chromium: nil, notes: [
@@ -455,6 +456,7 @@ enum TestDriver {
             c.chrome.showWhatsNew = arg == "sheet"
         case "foldgroups": state.setSpaceGroupsOpen(arg == "open")  // closed | open: every group of the Space
         case "tabnumbers": c.chrome.showsTabNumbers = arg != "off"  // on | off: the ⌘-held tab numbers
+        case "showgroups": withAnimation(.ikago) { state.setSpaceGroupsHidden(false) }  // as a click on the "groups hidden" line does, not waited for
         case "hidegroups": state.setSpaceGroupsHidden(arg != "off")  // on | off: the sidebar's Hide Groups
         case "popovershot":  // <png>: the open popover's own window
             if let popover = NSApp.windows.first(where: { $0.isVisible && String(describing: type(of: $0)).contains("Popover") }) {
@@ -970,6 +972,9 @@ enum TestDriver {
             if parts.count == 2, let tab = state.sidebarOrder[safe: (Int(parts[0]) ?? 1) - 1], let edge = edges[parts[1]] {
                 state.splitWithDropped(tab.id, edge: edge)
             }
+        case "groupcolors":  // colors every group of the Space in turn (blue, green, purple, orange…), for pill screenshots
+            for (index, folder) in state.spaceFolders.enumerated() { state.setFolderTag(folder.id, to: [.blue, .green, .purple, .orange, .red][index % 5]) }
+        case "groupedge": state.groupsShowColorEdge = arg != "off"  // on | off: the color pill's bar along its leading edge
         case "foldercolor": if let f = state.spaceFolders.first { state.setFolderTag(f.id, to: FolderTag(rawValue: arg)) }
         case "groupstyle": if let style = GroupLabelStyle(rawValue: arg) { withAnimation(.ikago) { state.groupLabelStyle = style } }
         case "bookmarkbar": state.showsBookmarksBar = arg != "off"

@@ -363,7 +363,7 @@ struct OutlineGroupHeader: View {
                 } else if pill {
                     let shape = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
                     shape.fill(tint.opacity(colors.isDark ? 0.18 : 0.12))
-                        .overlay(alignment: .leading) { Rectangle().fill(tint).frame(width: 3) }
+                        .overlay(alignment: .leading) { if state.groupsShowColorEdge { Rectangle().fill(tint).frame(width: 3) } }
                         .clipShape(shape)
                 }
             }

@@ -28,11 +28,21 @@ struct GroupAppearanceSection: View {
                 }
             } else {
                 PageRow(title: "Color pill", subtitle: "Colored names in tinted cards. Off, a small color marker in a folder list",
-                        figure: AnyView(GroupStyleFigure(pills: state.groupsAsPills, colors: state.palette))) {
+                        figure: AnyView(GroupStyleFigure(pills: state.groupsAsPills, edge: state.groupsShowColorEdge, colors: state.palette))) {
                     Toggle("Color pill", isOn: Binding(
                         get: { state.groupsAsPills },
                         set: { on in withAnimation(.ikago) { state.groupLabelStyle = on ? .colorPill : .minimal } }))
                         .labelsHidden().toggleStyle(.switch)
+                }
+                if state.groupsAsPills {
+                    PageDivider()
+                    PageRow(title: "Color edge", subtitle: "A bar of the group's color along the pill's leading edge. Off, the pill is only its tint",
+                            figure: AnyView(GroupStyleFigure(pills: true, edge: state.groupsShowColorEdge, colors: state.palette))) {
+                        Toggle("Color edge", isOn: Binding(
+                            get: { state.groupsShowColorEdge },
+                            set: { on in withAnimation(.ikago) { state.groupsShowColorEdge = on } }))
+                            .labelsHidden().toggleStyle(.switch)
+                    }
                 }
             }
         }

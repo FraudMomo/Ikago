@@ -35,7 +35,7 @@ struct SidebarEssentials: View {
             }
             Spacer(minLength: 0)
             if Self.hasGroupsBar(state) {
-                SidebarGroupsBar(state: state).frame(height: Self.groupsBar).padding(.top, -Self.barOverlap(state))
+                SidebarGroupsBar(state: state, commands: commands).frame(height: Self.groupsBar).padding(.top, -Self.barOverlap(state))
             }
         }
         .animation(reduceMotion ? nil : .ikagoQuick, value: state.sidebarGridPinnedTabs.map(\.id))

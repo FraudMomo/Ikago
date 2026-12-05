@@ -11,6 +11,12 @@ extension BrowserState {
     /// Groups as color pills in tinted cards; off, a small color marker in an indented folder list (Settings ▸ Tab Groups).
     var groupsAsPills: Bool { groupLabelStyle == .colorPill }
 
+    /// A color pill's bar of the group's color along its leading edge (Settings ▸ Tab Groups ▸ Color edge). Unset shows it.
+    var groupsShowColorEdge: Bool {
+        get { browserPreferences.groupColorEdge ?? true }
+        set { browserPreferences.groupColorEdge = newValue ? nil : false }
+    }
+
     /// Top Tabs: where groups show. The Sidebar layout always lists them in the sidebar.
     var groupPlacement: GroupPlacement { browserPreferences.groupPlacement ?? .topBar }
     /// Top Tabs: where groups sit among the tabs of the row (`TabRowGroupOrder`).

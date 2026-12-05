@@ -280,7 +280,7 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
             outline = new
             update(to: new, animated: animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
         }
-        noteChangedHeights()
+        noteChangedHeights(animated: false)
         maskUnderEssentials()
         place(rebuilding: restyle)
     }
@@ -291,6 +291,10 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
     /// of a list afterwards is no longer there and goes. A shut group holds no rows, so a group opens by taking its
     /// rows (AppKit reads them as it expands it) and shuts by losing them.
     private func update(to new: SidebarOutline, animated: Bool) {
+        // The rows that change height with the model (the essentials' row gains or loses the groups' bar's space as the
+        // groups come and go) change in the animation of the rows that arrive: noted after it, they moved at once under
+        // rows still sliding in, which ended in the places the old height gave them and then jumped.
+        noteChangedHeights(animated: animated)
         // What the outline holds now, list by list (nil: the top level): the top and every open group's rows.
         var held: [ObjectIdentifier?: [OutlineNode]] = [:]
         var heldParent: [ObjectIdentifier: OutlineNode?] = [:]
@@ -373,7 +377,7 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
     }
 
     /// Tells the outline about rows whose height changed (a group nested or not, a split row's tiles).
-    private func noteChangedHeights() {
+    private func noteChangedHeights(animated: Bool) {
         var changed = IndexSet()
         for row in 0..<outlineView.numberOfRows {
             guard let node = outlineView.item(atRow: row) as? OutlineNode, let shown = node.shownHeight else { continue }
@@ -381,8 +385,8 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
         }
         guard !changed.isEmpty else { return }
         NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0
-            outlineView.noteHeightOfRows(withIndexesChanged: changed)
+            if !animated { context.duration = 0 }
+            (animated ? outlineView.animator() : outlineView).noteHeightOfRows(withIndexesChanged: changed)
         }
     }
 

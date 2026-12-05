@@ -431,6 +431,8 @@ private struct TabsWindow<Row: View, Rail: View>: View {
 struct GroupStyleFigure: View {
     /// Color pills in tinted cards; off, a small marker over an indented folder list.
     let pills: Bool
+    /// A pill's bar of the group's color along its leading edge.
+    var edge = true
     let colors: Palette
 
     var body: some View {
@@ -439,6 +441,8 @@ struct GroupStyleFigure: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 3) {
                     RoundedRectangle(cornerRadius: 1).fill(tint.opacity(pills ? 0.35 : 1)).frame(width: pills ? 26 : 5, height: 4)
+                        .overlay(alignment: .leading) { if pills && edge { Rectangle().fill(tint).frame(width: 1.5) } }
+                        .clipShape(RoundedRectangle(cornerRadius: 1))
                     RoundedRectangle(cornerRadius: 1).fill(colors.text.opacity(0.4)).frame(width: 20, height: 3)
                 }
                 ForEach(0..<3, id: \.self) { _ in

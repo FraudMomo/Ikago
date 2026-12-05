@@ -151,6 +151,8 @@ struct BrowserPreferences: Codable, Equatable {
     var showSwitchToTabSuggestions: Bool? = nil
     var searchEngineAutocomplete: Bool? = nil
     var groupLabelStyle: String? = nil
+    /// Color pills draw a bar of the group's color along their leading edge; nil shows it, false leaves the tint alone.
+    var groupColorEdge: Bool? = nil
     var showBookmarksBar: Bool? = nil
     var sidebarBookmarksExpanded: Bool? = nil
     var newTabPosition: String? = nil

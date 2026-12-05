@@ -41,8 +41,10 @@
   (`WebTabContainerView.show`).
 - **Fixed design.** Most of the look is fixed, not a setting: the sidebar is on the left, no gap between sidebar and
   page (`sidebarGap`), the Top Tabs bar 34 pt (`tabsToolbarHeight`), the
-  address Full Width or Page Title. Groups have one switch, Color pill (`groupsAsPills`): pills in tinted cards, or a
-  small marker in a folder list; no tab counts. Essentials have three or four columns. A setting that is removed keeps
+  address Full Width or Page Title. Groups have a switch, Color pill (`groupsAsPills`): pills in tinted cards, or a
+  small marker in a folder list; and, with pills, Color edge (`groupsShowColorEdge`, saved as
+  `BrowserPreferences.groupColorEdge`, nil = shown): the 3 pt bar of the group's color along the pill's leading edge.
+  The Agents group draws no edge. No tab counts. Essentials have three or four columns. A setting that is removed keeps
   its saved field ignored, or reads an old value as the nearest one (`TabsAddressStyle`, `GroupPlacement` decode an
   unknown value as the default).
 - **The window's surface and the page card.** The docked sidebar (Full or Icons) draws no card: it is content on the
@@ -247,8 +249,10 @@
     What's New, which opens `WhatsNewSheet` over the window. Closing it or opening the notes ends it
     (`WhatsNew.dismiss`); Ikago ▸ What's New in Ikago keeps the notes for that version.
 - **The groups bar** (`SidebarGroupsBar`) sits at the foot of the essentials row whenever the Space lists groups, so it
-  floats with the grid. On hover: Fold / Unfold every group (`BrowserState.setSpaceGroupsOpen`) and Hide Groups
-  (`setSpaceGroupsHidden`, saved as `SpaceProfile.hidesGroups`). Hidden groups leave `sidebarOutline` (so ⌃Tab skips
+  floats with the grid. On hover: Fold / Unfold every group (`BrowserState.setSpaceGroupsOpen`), Tuck Groups Away
+  (`setSpaceGroupsHidden`, saved as `SpaceProfile.hidesGroups`) and Hide All Groups (`TabGroupsMenu.hideAll`, the Tab
+  Groups menu's own Hide All: each group hides as its own Hide does, the Agents group as `hideAgentsFolder`, and they
+  come back from the menu). Tucked-away groups leave `sidebarOutline` (so ⌃Tab skips
   them) but their pages keep running; pins placed after them stay. Choosing a tab inside one (`select` →
   `reopenFolderIfClosed`) shows the groups again; while hidden there is no bar: the line above New Tab reads
   "N groups hidden" in its middle for a moment, then on hover, and a click shows them (`OutlineNewTabRow`). Views in a
@@ -332,7 +336,10 @@
 - **A row's look follows its place:** indent and card come from where it is now (`place(rebuilding:)`), so a row moved
   out of a group stops looking like a member.
 - **Tell the outline when a row's height changes** (`noteChangedHeights`). Stale cached heights crashed inside AppKit
-  when a drag opened its gap.
+  when a drag opened its gap. Changes the model makes together with row changes (the essentials row's height differs
+  with the groups shown or tucked away) are noted inside the same animation, before the rows are inserted
+  (`update(to:)`): noted after it, with no duration, the list relaid its rows at once under rows still sliding in, so
+  the new groups overlapped (no gap between them) and all jumped when the slide ended.
 - **One list, never two.** A second list above the essentials crashed AppKit three ways: rows changed in the list a drag
   came from, a list emptied by its only row being dragged out (AppKit divided by its height), and a list resized while
   it was a drag's source. Everything the sidebar lists is a row of the one outline.
@@ -348,7 +355,8 @@
 - **Split panes:** never `removeArrangedSubview`, and a parked view goes back to autoresizing (Auto Layout sized it
   0×0). Corner flipping follows the view's own `isFlipped`, not the layer's.
 - **Tab drags never use plain text** on the pasteboard: web views would take it.
-- Checks: `outlinechecks` tests the rule without the list. `outlinebugchecks`, `outlinedropchecks`,
+- Checks: `groupsmotionchecks` captures the window while groups show again, fold and open (pill spacing at every frame,
+  no jump at the end), and covers Hide All Groups and the color edge. `outlinechecks` tests the rule without the list. `outlinebugchecks`, `outlinedropchecks`,
   `outlinedragchecks`, `outlinestresschecks` and the `rail…` variants drive the real outline with a pretend drag;
   `IKAGO_SHOTS=<folder>` saves window shots of the bug cases. The stress run checks every drop against the rule and
   the outline against the model. A pretend drag goes through `draggingEntered` to `performDragOperation` and

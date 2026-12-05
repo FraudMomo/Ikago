@@ -99,6 +99,16 @@ extension TestDriver {
         case "groupprobe":  // <group number>[,<scroll fraction 0…1>]
             let p = arg.split(separator: ",").map(String.init)
             await GroupDisclosureProbe.shared.run(c, group: Int(p.first ?? "") ?? 1, scrollTo: p.count > 1 ? Double(p[1]) : nil)
+        case "groupsmotionprobe":  // <show|fold|unfold>,<x>,<top>,<bottom>,<captures>,<red of a group's pill>[,<folder for the captures>]: where the pills are drawn, capture by capture
+            let parts = arg.split(separator: ",").map(String.init), p = parts.dropFirst().compactMap { Int($0) }
+            if p.count >= 5 {
+                let samples = await GroupsShowProbe.record(c, doing: GroupsMotionChecks.change(parts[0], state), column: p[0], rows: p[1]...p[2], captures: p[3],
+                                                           saveTo: parts.count > 6 ? parts[6] : nil)
+                for sample in samples {
+                    print("IKTEST motionprobe t=\(Int(sample.time)) " + GroupsShowProbe.runs(sample.column, lit: p[4]).map { "\($0.lowerBound + p[1])-\($0.upperBound + p[1])" }.joined(separator: " "))
+                }
+            }
+        case "groupsmotionchecks": await GroupsMotionChecks.run(c)
         case "layoutdemo": LayoutChecks.seed(c)
         case "sizingchecks": await LayoutChecks.run(c)
         case "layoutmetrics": LayoutChecks.dump(c)
