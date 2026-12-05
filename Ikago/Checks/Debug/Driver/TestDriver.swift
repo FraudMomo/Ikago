@@ -423,7 +423,7 @@ enum TestDriver {
             let grant = arg == "allow" ? .always : PermissionGrant(rawValue: arg)
             c.finishPermission(grant.map { .allow($0) } ?? (arg == "block" ? .block : .dismiss))
         case "snapshot": snapshot(c.window, to: arg)
-        case "updatecard":  // security | features | both | download | downloading | installing | uptodate | off, then ",ready" for one downloaded,
+        case "updatecard":  // security | features | both | download | downloading | installing | uptodate | later | off, then ",ready" for one downloaded, ",settings" for Settings ▸ About's rows,
                             // ",host" to show it as in the window that was frontmost last, ",nohost" as in any other
             let kind = arg.split(separator: ",").first.map(String.init) ?? ""
             let chromiumNote = "**Chromium 157.0.8123.45:** the latest security and stability fixes from the Chromium project."
@@ -436,11 +436,14 @@ enum TestDriver {
                                         chromium: security ? "157.0.8123.45" : nil, notes: notes,
                                         downloadPage: kind == "download" ? URL(string: "https://github.com/FraudMomo/Ikago/releases/latest") : nil)
             // Shots are taken with the window behind others; host / nohost show what an inactive Ikago does.
+            AppUpdates.showsRowsForShots = arg.contains(",settings")  // Settings ▸ About's rows too, for screenshots
             let host = arg.hasSuffix(",host"), live = host || arg.hasSuffix(",nohost")
             UpdatePrompt.presentsInBackground = !live
             AppUpdates.shared.prompt.host = host ? ObjectIdentifier(c.chrome) : nil
+            // "later": the card put away, the update still on offer (Settings ▸ About's row and its What's New).
+            AppUpdates.shared.prompt.available = kind == "off" ? nil : summary
             AppUpdates.shared.prompt.phase = switch kind {
-            case "off": nil
+            case "off", "later": nil
             case "downloading": .downloading(summary, fraction: 0.42)
             case "installing": .installing(summary)
             case "uptodate": .upToDate

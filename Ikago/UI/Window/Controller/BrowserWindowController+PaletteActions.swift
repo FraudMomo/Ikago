@@ -32,6 +32,12 @@ extension BrowserWindowController {
         chrome.showWhatsNew = true
     }
 
+    /// The notes of the update on offer, from Settings ▸ About.
+    @objc func showUpdateNotes(_ sender: Any?) {
+        dismissCommandPalette()
+        withAnimation(.ikago) { chrome.showsUpdateNotes = true }
+    }
+
     func showClearData() {
         dismissCommandPalette()
         chrome.showClearData = true

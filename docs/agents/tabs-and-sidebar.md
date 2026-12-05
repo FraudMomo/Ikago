@@ -298,12 +298,16 @@
     when it is open; not while the sidebar
     peeks).
   - `SidebarUpdatePill` holds an update that is available, ready, downloading or installing (`Phase.livesInFooter`): its
-    ink button is Update (downloads in the background) or, once ready, Restart. A downloaded update never restarts
+    ink button is Update (downloads in the background) or, once ready, Restart. Its lines stay short enough for a
+    narrow sidebar beside the button: "New update" / "Update ready" over "Version x.y". A downloaded update never restarts
     Ikago by itself: it waits for Restart, and Sparkle installs it when Ikago quits. Progress is the card's second line.
     Close is Later (`UpdatePrompt.later`); Ikago ▸ Check for Updates… brings it back. Checking, up to date, failed and
     an update that needs a new download stay the top-right `UpdateCard`, and so does everything where there is no
     footer.
-  - `UpdatedPill`: after an update installed (`WhatsNew`, which `UpdatePrompt.install` fills), "Updated · Ikago x.y" with
+  - Settings ▸ About keeps an update put away with Later (`UpdatePrompt.available`): its kind, What's New (the same
+    `UpdateNotesSheet`, through `showUpdateNotes`; with no card its Update checks again) and Update. Notes are
+    Markdown: never show them in a plain-text subtitle.
+  - `UpdatedPill`: after an update installed (`WhatsNew`, which `UpdatePrompt.install` fills), "Updated · Version x.y" with
     What's New, which opens `WhatsNewSheet` over the window. Closing it or opening the notes ends it
     (`WhatsNew.dismiss`); Ikago ▸ What's New in Ikago keeps the notes for that version.
 - **The rail's line** above New Tab (`RailSectionHandle`) turns into a chevron on hover; a click hides the Space's

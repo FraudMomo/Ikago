@@ -13,9 +13,11 @@ extension UpdatePrompt.Phase {
 }
 
 /// An update in the sidebar's footer, one line of what it is and one button:
-/// - available: "Ikago 0.10.1 · Security update" and Update, which downloads it in the background;
+/// - available: "New update · Version 0.10.1" and Update, which downloads it in the background;
 /// - downloading or unpacking: a progress bar in place of the second line;
-/// - ready: "Ready to update · Or it installs on quit" and Restart, so nothing open is lost unless the person chooses.
+/// - ready: "Update ready · Version 0.10.1" and Restart, so nothing open is lost unless the person chooses (it also
+///   installs on quit, which Restart's help and the notes say).
+/// Every line is short enough for the sidebar at its narrower widths, next to the button.
 /// A click on the card opens the release notes over the window (`UpdateNotesSheet`). Close is Later (or Cancel while it
 /// downloads): the card goes until the next check, or Ikago ▸ Check for Updates… brings it back.
 struct SidebarUpdatePill: View {
@@ -36,35 +38,41 @@ struct SidebarUpdatePill: View {
             let summary = UpdatePrompt.summary(of: phase)
             HStack(spacing: 8) {
                 Button { withAnimation(.ikago) { chrome.showsUpdateNotes = true } } label: {
-                    HStack(spacing: 9) {
-                        Image(systemName: symbol(phase, summary))
-                            .font(.system(size: 16)).foregroundStyle(colors.text.opacity(0.8)).frame(width: 22)
-                            .contentTransition(.symbolEffect(.replace))
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack(spacing: 6) {
-                                Text(title(phase, summary)).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(colors.text)
-                                    .fadeTruncated()
-                                Spacer(minLength: 0)
-                                if case .downloading(_, let fraction?) = phase {
-                                    Text("\(Int((fraction * 100).rounded()))%").font(.system(size: 11).monospacedDigit())
-                                        .foregroundStyle(colors.secondary).fixedSize()
-                                }
+                    let lines = VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 6) {
+                            Text(title(phase)).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(colors.text)
+                                .fadeTruncated()
+                            Spacer(minLength: 0)
+                            if case .downloading(_, let fraction?) = phase {
+                                Text("\(Int((fraction * 100).rounded()))%").font(.system(size: 11).monospacedDigit())
+                                    .foregroundStyle(colors.secondary).fixedSize()
                             }
-                            second(phase, summary)
                         }
-                        Spacer(minLength: 0)
+                        second(phase, summary)
+                    }
+                    // A narrow sidebar drops the icon before it cuts the words.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 9) {
+                            Image(systemName: symbol(phase, summary))
+                                .font(.system(size: 16)).foregroundStyle(colors.text.opacity(0.8)).frame(width: 22)
+                                .contentTransition(.symbolEffect(.replace))
+                            lines
+                            Spacer(minLength: 0)
+                        }
+                        HStack(spacing: 0) { lines; Spacer(minLength: 0) }
                     }
                     .padding(.leading, 10).padding(.vertical, 8)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(PressDip())
-                .help("Release notes")
+                .help("What’s new in this update")
                 .layoutPriority(1)
                 if case .found(_, let ready) = phase {
                     Button(ready ? "Restart" : "Update") { withAnimation(.ikago) { prompt.install() } }
                         .buttonStyle(InkButtonStyle(colors: colors, prominent: true, compact: true))
                         .fixedSize()
-                        .help(ready ? "Restart Ikago now to install the update; your tabs come back" : "Download the update in the background")
+                        .help(ready ? "Restart Ikago now to install the update, or it installs when you quit; your tabs come back"
+                                    : "Download the update in the background")
                 }
             }
             .padding(.trailing, 10).frame(minHeight: 50)
@@ -74,7 +82,7 @@ struct SidebarUpdatePill: View {
             .onHover { hovering = $0 }
             .animation(reduceMotion ? nil : .ikagoQuick, value: hovering)
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(title(phase, summary))
+            .accessibilityLabel(title(phase))
             .transition(.opacity.combined(with: .scale(scale: 0.97)))
         }
     }
@@ -99,13 +107,12 @@ struct SidebarUpdatePill: View {
         }
     }
 
-    private func title(_ phase: UpdatePrompt.Phase, _ summary: UpdateSummary?) -> String {
-        let version = summary.map { "Ikago \($0.version)" } ?? "Ikago"
+    private func title(_ phase: UpdatePrompt.Phase) -> String {
         switch phase {
-        case .found(_, true): return "Ready to update"
-        case .found: return version
-        case .downloading: return "Downloading"
-        default: return "Installing"
+        case .found(_, true): "Update ready"
+        case .found: "New update"  // the shield icon marks a security update
+        case .downloading: "Downloading"
+        default: "Installing"
         }
     }
 
@@ -116,8 +123,8 @@ struct SidebarUpdatePill: View {
             UpdateProgressLine(fraction: fraction, colors: colors, height: 4).padding(.vertical, 4)
         case .installing:
             UpdateProgressLine(fraction: nil, colors: colors, height: 4).padding(.vertical, 4)
-        case .found(_, let ready):
-            Text(ready ? "Or it installs on quit" : summary?.shortKind ?? "Update available")
+        case .found:
+            Text(summary.map { "Version \($0.version)" } ?? "Ikago")
                 .font(.system(size: 11)).foregroundStyle(colors.secondary).fadeTruncated()
         default:
             EmptyView()
@@ -125,7 +132,7 @@ struct SidebarUpdatePill: View {
     }
 }
 
-/// After an update: "Ikago updated · 0.9.1" and What's New, which opens the notes over the window (`WhatsNewSheet`).
+/// After an update: "Updated · Version 0.9.1" and What's New, which opens the notes over the window (`WhatsNewSheet`).
 /// Closing it, or opening the notes, puts it away for good; Ikago ▸ What's New in Ikago keeps the notes.
 struct UpdatedPill: View {
     let chrome: ChromeModel
@@ -136,10 +143,14 @@ struct UpdatedPill: View {
     var body: some View {
         if let notes = WhatsNew.shared.notes {
             HStack(spacing: 9) {
-                Image(systemName: "checkmark.circle").font(.system(size: 17)).foregroundStyle(colors.text.opacity(0.8)).frame(width: 22)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Updated").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(colors.text).lineLimit(1)
-                    Text("Ikago \(notes.version)").font(.system(size: 11)).foregroundStyle(colors.secondary).lineLimit(1)
+                // A narrow sidebar drops the icon, then the word "Version", before it cuts anything.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 9) {
+                        Image(systemName: "checkmark.circle").font(.system(size: 17)).foregroundStyle(colors.text.opacity(0.8)).frame(width: 22)
+                        lines("Version \(notes.version)")
+                    }
+                    lines("Version \(notes.version)")
+                    lines(notes.version)
                 }
                 .layoutPriority(1)
                 Spacer(minLength: 0)
@@ -158,6 +169,15 @@ struct UpdatedPill: View {
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Ikago updated to version \(notes.version)")
             .transition(.opacity.combined(with: .scale(scale: 0.97)))
+        }
+    }
+}
+
+extension UpdatedPill {
+    private func lines(_ version: String) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text("Updated").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(colors.text).fadeTruncated()
+            Text(version).font(.system(size: 11)).foregroundStyle(colors.secondary).fadeTruncated()
         }
     }
 }

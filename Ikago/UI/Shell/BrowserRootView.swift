@@ -44,9 +44,10 @@ struct BrowserRootView: View {
                 ImportAccessSheet(prompt: .shared, kind: kind, colors: state.palette.card)
                     .frame(maxWidth: .infinity, maxHeight: .infinity).transition(.opacity.combined(with: .scale(scale: 0.98)))
             }
-            if chrome.showsUpdateNotes, let phase = AppUpdates.shared.prompt.phase, let summary = UpdatePrompt.summary(of: phase) {
+            // The card's update, or (from Settings, after Later put the card away) the update still on offer.
+            if chrome.showsUpdateNotes, let summary = AppUpdates.shared.prompt.phase.flatMap(UpdatePrompt.summary(of:)) ?? AppUpdates.shared.prompt.available {
                 ModalBackdrop(isDark: state.isDark).onTapGesture { chrome.showsUpdateNotes = false }
-                UpdateNotesSheet(prompt: AppUpdates.shared.prompt, phase: phase, summary: summary, palette: state.palette) {
+                UpdateNotesSheet(prompt: AppUpdates.shared.prompt, summary: summary, palette: state.palette) {
                     withAnimation(.ikago) { chrome.showsUpdateNotes = false }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity).transition(.opacity.combined(with: .scale(scale: 0.98)))

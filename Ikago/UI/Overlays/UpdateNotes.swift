@@ -123,19 +123,32 @@ struct WhatsNewSheet: View {
     }
 }
 
-/// The notes of the update on offer, from its card in the sidebar's footer, with what can be done with it now: Update
-/// (downloads in the background), Restart once it is ready, or Later.
+/// The notes of the update on offer, from its card in the sidebar's footer or Settings ▸ About, with what can be done
+/// with it now: Update (downloads in the background), Restart once it is ready, or Later. With the card put away
+/// (Later), Update checks again, which brings the card back.
 struct UpdateNotesSheet: View {
     let prompt: UpdatePrompt
-    let phase: UpdatePrompt.Phase
     let summary: UpdateSummary
     let palette: Palette
     let close: () -> Void
     private var colors: Palette { palette.card }
+    private var phase: UpdatePrompt.Phase? { prompt.phase }
 
     var body: some View {
         ReleaseNotesSheet(title: "Ikago \(summary.version)", subtitle: subtitle, summary: summary, palette: palette, close: close) {
             switch phase {
+            case nil:
+                CardActions {
+                    Button("Done", action: close).buttonStyle(InkButtonStyle(colors: colors))
+                    if let page = summary.downloadPage {
+                        Button("Download") { close(); NSWorkspace.shared.open(page) }
+                            .buttonStyle(InkButtonStyle(colors: colors, prominent: true)).keyboardShortcut(.defaultAction)
+                    } else {
+                        Button("Update") { close(); AppUpdates.shared.checkForUpdates(nil) }
+                            .buttonStyle(InkButtonStyle(colors: colors, prominent: true)).keyboardShortcut(.defaultAction)
+                            .disabled(!AppUpdates.shared.canCheck)
+                    }
+                }
             case .found(_, let ready):
                 CardActions {
                     if !summary.security && !ready {
@@ -159,6 +172,7 @@ struct UpdateNotesSheet: View {
 
     private var subtitle: String {
         switch phase {
+        case nil: "Downloads in the background. Nothing closes until you restart."
         case .found(_, true): "Downloaded. Restart Ikago to install it, or it installs when you quit."
         case .found: "Downloads in the background. Nothing closes until you restart."
         case .downloading(_, let fraction?): "Downloading… \(Int((fraction * 100).rounded()))%"

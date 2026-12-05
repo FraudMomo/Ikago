@@ -46,15 +46,6 @@ struct UpdateSummary: Equatable {
         }
     }
 
-    /// The same, short enough for the sidebar's card.
-    var shortKind: String {
-        switch (security, hasFeatures) {
-        case (true, true): "Security & features"
-        case (true, false): "Security update"
-        default: "New features"
-        }
-    }
-
     private var hasFeatures: Bool { notes.contains { !$0.contains("Chromium") } }
 }
 

@@ -8,9 +8,11 @@ struct AppUpdateRows: View {
     var body: some View {
         // An update the card offered and that wasn't installed (Later): it stays here until it is.
         if let update = updates.prompt.available {
-            PageRow(title: "Ikago \(update.version) is available", subtitle: availableSubtitle(update)) {
+            PageRow(title: "Ikago \(update.version) is available", subtitle: update.kind) {
                 HStack(spacing: 8) {
                     Circle().fill(Color.settingsAccent).frame(width: 8, height: 8).accessibilityHidden(true)
+                    // The notes over the window, as the sidebar's card opens them: a big release doesn't fit a row.
+                    Button("What’s New") { NSApp.sendAction(#selector(BrowserWindowController.showUpdateNotes(_:)), to: nil, from: nil) }
                     if let page = update.downloadPage {
                         Button("Download") { NSWorkspace.shared.open(page) }.buttonStyle(SettingsButtonStyle(prominent: true))
                     } else {
@@ -36,11 +38,6 @@ struct AppUpdateRows: View {
                                                                   set: { updates.setInstallsAutomatically($0) }))
                 .labelsHidden().toggleStyle(.switch).disabled(!updates.checksAutomatically)
         }
-    }
-
-    private func availableSubtitle(_ update: UpdateSummary) -> String {
-        let first = update.notes.first { !$0.contains("Download needed") }
-        return update.kind + (first.map { " · " + String($0.prefix(120)) } ?? "")
     }
 
     private var subtitle: String {

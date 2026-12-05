@@ -20,7 +20,15 @@ final class AppUpdates: NSObject, NSMenuItemValidation {
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
 
     /// A release build with a feed and the key its updates are signed with.
+    #if DEBUG
+    /// The driver's `updatecard:…,settings`: Settings ▸ About shows its update rows in test mode, for screenshots.
+    static var showsRowsForShots = false
+    #endif
+
     static var isAvailable: Bool {
+        #if DEBUG
+        if showsRowsForShots { return true }
+        #endif
         guard !WebProfiles.isTestMode, let feed = Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") as? String,
               let key = Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") as? String else { return false }
         return feed.hasPrefix("https://") && !key.isEmpty
