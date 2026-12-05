@@ -49,20 +49,31 @@ enum RailHoverShots {
     /// The browser window with the effects' window lying over it, as one image at the display's scale: each window's own
     /// image (no permission needed), the second drawn over the first.
     static func save(_ c: BrowserWindowController, to path: String) {
-        guard let parent = c.window else { return }
+        guard let parent = c.window, let image = stack(parent) else { print("IKTEST railshot no-image"); return }
+        try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+    }
+
+    /// Compose only the browser and its visible children. Including windows below the overlay also captures other apps.
+    private static func stack(_ parent: NSWindow, rect: CGRect = .null) -> CGImage? {
         typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
-        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else { return }
+        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage"),
+              let screen = NSScreen.screens.first else { return nil }
         let capture = unsafeBitCast(symbol, to: Capture.self)
-        func image(_ window: NSWindow) -> CGImage? { capture(.null, 8, UInt32(window.windowNumber), 1 | 8)?.takeRetainedValue() }
-        guard let base = image(parent) else { print("IKTEST railshot no-image"); return }
-        let overlays = NSApp.windows.filter { $0.parent === parent && $0.isVisible && $0.alphaValue > 0 }
-        let width = base.width, height = base.height
-        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-                                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
-        context.draw(base, in: CGRect(x: 0, y: 0, width: width, height: height))
-        for overlay in overlays { if let extra = image(overlay) { context.draw(extra, in: CGRect(x: 0, y: 0, width: width, height: height)) } }
-        guard let composed = context.makeImage() else { return }
-        try? NSBitmapImageRep(cgImage: composed).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+        let bounds = rect.isNull ? CGRect(x: parent.frame.minX, y: screen.frame.maxY - parent.frame.maxY,
+                                          width: parent.frame.width, height: parent.frame.height) : rect
+        func image(_ window: NSWindow) -> CGImage? {
+            guard window.windowNumber > 0 else { return nil }
+            return capture(bounds, CGWindowListOption.optionIncludingWindow.rawValue, UInt32(window.windowNumber), 1 | 8)?.takeRetainedValue()
+        }
+        guard let base = image(parent),
+              let context = CGContext(data: nil, width: base.width, height: base.height, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        let target = CGRect(x: 0, y: 0, width: base.width, height: base.height)
+        context.draw(base, in: target)
+        for child in parent.childWindows ?? [] where child.isVisible && child.alphaValue > 0 {
+            if let overlay = image(child) { context.draw(overlay, in: target) }
+        }
+        return context.makeImage()
     }
 
     /// `railhoverat:<points from the rail's top>|off[,<png>]`: the pretend pointer on the rail, then a picture of the result.
@@ -71,13 +82,60 @@ enum RailHoverShots {
         let parts = arg.split(separator: ",", maxSplits: 1).map(String.init)
         if parts.first == "off" {
             model.pretendPointer = .some(nil)
-        } else if let surface = model.surface, let rect = surface.windowRect, let effect = c.state.browserPreferences.railHover {
+        } else if let surface = model.surface, let rect = surface.windowRect, let effect = c.state.browserPreferences.railHoverEffect {
             model.pretendPointer = .some(NSPoint(x: rect.midX, y: rect.maxY - (Double(parts.first ?? "") ?? 100)))
             model.startForCheck(rail: surface, effect: effect)
         }
         try? await Task.sleep(for: .milliseconds(900))
         if parts.count > 1 { save(c, to: parts[1]) }
         print("IKTEST railhoverat phase=\(model.phase) hovered=\(model.hovered.map { "\($0.key.kind) \(Int($0.tile.midY))" } ?? "none") neighbours=\(model.neighbours.count)")
+    }
+
+    /// `railcloseprobe:<points from the rail's top>,<folder>`: Magnify opens there, the pointer leaves, and the rail is
+    /// captured from the browser and its child windows over
+    /// and over until it has closed; each picture is saved as <n>.png, with its time and the machine's state printed.
+    static func closeProbe(_ arg: String, _ c: BrowserWindowController) async {
+        let parts = arg.split(separator: ",", maxSplits: 1).map(String.init)
+        guard parts.count == 2, let window = c.window, let y = Double(parts[0]) else { return }
+        let model = c.chrome.rail
+        await point(parts[0], c)
+        guard let overlay = NSApp.windows.first(where: { $0.parent === window }), let rail = model.surface?.windowRect,
+              let screen = NSScreen.screens.first else { print("IKTEST railcloseprobe none"); return }
+        // The rail around the pointer's tile, in global screen coordinates from the top.
+        let top = screen.frame.maxY - (window.frame.minY + rail.maxY - y) - 80
+        let rect = CGRect(x: window.frame.minX + rail.minX, y: top, width: rail.width + 200, height: 160)
+        model.pretendPointer = .some(nil)
+        await record(rect: rect, overlay: overlay, model: model, seconds: 1.4, to: parts[1])
+    }
+
+    /// `railwatch:<seconds>,<folder>`: the whole rail and what Magnify draws beside it captured from Ikago’s own windows,
+    /// over and over while a real pointer is used, with the machine's state for each picture.
+    static func watch(_ arg: String, _ c: BrowserWindowController) async {
+        let parts = arg.split(separator: ",", maxSplits: 1).map(String.init)
+        guard parts.count == 2, let window = c.window, let seconds = Double(parts[0]) else { return }
+        let model = c.chrome.rail
+        // The overlay window is made as the pointer first reaches the rail.
+        var overlay: NSWindow?
+        for _ in 0..<600 where overlay == nil {
+            overlay = NSApp.windows.first { $0.parent === window }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        guard let overlay, let rail = model.surface?.windowRect, let screen = NSScreen.screens.first else { print("IKTEST railwatch none"); return }
+        let rect = CGRect(x: window.frame.minX + rail.minX, y: screen.frame.maxY - (window.frame.minY + rail.maxY), width: rail.width + 260, height: rail.height)
+        await record(rect: rect, overlay: overlay, model: model, seconds: seconds, to: parts[1])
+    }
+
+    private static func record(rect: CGRect, overlay: NSWindow, model: RailHoverModel, seconds: Double, to folder: String) async {
+        guard let parent = overlay.parent else { return }
+        let start = CACurrentMediaTime()
+        var n = 0
+        while CACurrentMediaTime() - start < seconds {
+            try? await Task.sleep(for: .milliseconds(2))
+            guard let image = stack(parent, rect: rect) else { continue }
+            try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(folder)/\(n).png"))
+            print("IKTEST railcloseprobe \(n) t=\(Int((CACurrentMediaTime() - start) * 1000)) phase=\(String(describing: model.phase).prefix(8)) hovered=\(model.hovered.map { Int($0.tile.midY) } ?? 0) covered=\(model.covered) alpha=\(overlay.alphaValue)")
+            n += 1
+        }
     }
 
     /// `tooltipprobe:<layout name>`: a synthetic pointer rests on a recorded control; prints the help tips that open

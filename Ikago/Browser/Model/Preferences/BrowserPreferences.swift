@@ -94,7 +94,17 @@ struct BrowserPreferences: Codable, Equatable {
     /// A hidden sidebar slides in when the pointer reaches the window's edge. Unset: on.
     var sidebarEdgePeek: Bool? = nil
     /// How the icon sidebar responds to the pointer (`RailHoverEffect`). Unset: no effect.
-    var railHover: RailHoverEffect? = nil
+    private var railHover: RailHoverEffect? = nil
+    private var railShowsNames: Bool? = nil
+
+    /// Older releases recognize Expand. The optional flag keeps Show Names readable by both builds.
+    var railHoverEffect: RailHoverEffect? {
+        get { railHover == .expand && railShowsNames == true ? .widen : railHover }
+        set {
+            railHover = newValue == .widen ? .expand : newValue
+            railShowsNames = newValue == .widen ? true : nil
+        }
+    }
     /// On by default. Sessions from before that default get it once (`httpsDefaultApplied`), after which
     /// the setting is the person's own.
     var forceHTTPS: Bool? = true

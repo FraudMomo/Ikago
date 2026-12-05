@@ -223,6 +223,7 @@ final class OutlineHostingCell: NSTableCellView {
     var kind: SidebarOutline.Row.Kind = .divider
     /// Icon sidebar tiles: the tile's body is the outline's (select, drag); its sound badge at the corner is its own.
     var railInset: CGFloat?
+    var namedRail = false
     /// The Agents group's header: its Hide button at the trailing end is its own, as a tab's close button is.
     var hasTrailingControl = false
     var root: AnyView = AnyView(EmptyView()) { didSet { host.rootView = root } }
@@ -254,7 +255,12 @@ final class OutlineHostingCell: NSTableCellView {
         if let railInset {
             let local = convert(point, from: superview)
             let corner = isFlipped ? local.y > bounds.height - 16 : local.y < 16
-            if case .tabs = kind, corner, local.x > railInset + 22 { return hit }
+            if case .tabs = kind {
+                if namedRail {
+                    if local.x > bounds.width - railInset - 64 { return hit }
+                } else if corner && local.x > railInset + 22 { return hit }
+            }
+            if namedRail, hasTrailingControl, local.x > bounds.width - railInset - 60 { return hit }
             if case .divider = kind { return hit }
             return nil
         }
@@ -280,16 +286,19 @@ struct OutlineTabRow: View {
     let chrome: ChromeModel
     let colors: Palette
     weak var commands: BrowserCommands?
+    var namedRail = false
 
     var body: some View {
         if let tab = state.tab(id) {
-            TabRowView(tab: tab, isActive: tab.id == state.activeTabID, isInSplit: false, colors: colors, commands: commands)
+            TabRowView(tab: tab, isActive: tab.id == state.activeTabID,
+                       isInSplit: namedRail && state.splitGroup(of: id) != nil,
+                       colors: colors, commands: commands, namedRail: namedRail)
                 .tabSelectionTint(chrome.selectedTabIDs.contains(tab.id), colors: colors)
                 .tabNumber(tab.id, state: state, chrome: chrome, colors: colors, padding: EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 8))
                 .contextMenu { TabContextMenu(tab: tab, state: state, commands: commands) }
                 .onMiddleClick { withAnimation(.ikago) { commands?.closeTab(tab.id) } }
                 .travellingWithDrag(tab.id, chrome: chrome)
-                .recordLayout("sidebar-tab-\(tab.id)")
+                .recordLayout("sidebar-tab-\(tab.id)", enabled: !namedRail)
         }
     }
 }
@@ -317,6 +326,7 @@ struct OutlineGroupHeader: View {
     let chrome: ChromeModel
     let colors: Palette
     weak var commands: BrowserCommands?
+    var namedRail = false
     @State private var hovering = false
 
     var body: some View {
@@ -335,9 +345,12 @@ struct OutlineGroupHeader: View {
             HStack(spacing: 9) {
                 if agents {
                     AgentsGroupGlyph(members: members, colors: colors).recordLayout("folder-icon-symbol-\(folder.id)")
+                        .frame(width: namedRail ? 36 : nil)
+                        .padding(.trailing, namedRail ? -9 : 0)
                 } else {
-                    FolderIcon(folder: folder, colors: colors, size: 13).frame(width: 16, height: 16)
+                    FolderIcon(folder: folder, colors: colors, size: 13).frame(width: namedRail ? 36 : 16, height: 16)
                         .recordLayout("folder-icon-symbol-\(folder.id)")
+                        .padding(.trailing, namedRail ? -9 : 0)
                 }
                 HStack(spacing: 5) {
                     Text(folder.name).lineLimit(1).font(.system(size: 13, weight: .semibold))
@@ -358,7 +371,8 @@ struct OutlineGroupHeader: View {
                 }
                 if pill { chevron(open: folder.isOpen).frame(width: 12) }
             }
-            .padding(.horizontal, 10)
+            .padding(.leading, namedRail ? 0 : 10)
+            .padding(.trailing, 10)
             .frame(maxHeight: .infinity)
             .background {
                 if agents {
@@ -383,7 +397,7 @@ struct OutlineGroupHeader: View {
             .sidebarHover($hovering)
             .animation(.ikagoQuick, value: hovering)
             .contextMenu { FolderContextMenu(folder: folder, state: state, commands: commands) }
-            .recordLayout("sidebar-folder-\(folder.id)")
+            .recordLayout("sidebar-folder-\(folder.id)", enabled: !namedRail)
             .accessibilityElement(children: .combine)
             .accessibilityLabel(folder.name)
             .accessibilityValue(folder.disclosureValue(count: members.count))
@@ -408,7 +422,6 @@ struct OutlineNewTabRow: View {
     let state: BrowserState
     let colors: Palette
     let action: () -> Void
-    @State private var hovering = false
     @State private var lineHovering = false
     /// The groups were hidden a moment ago: the line says so before the note fades.
     @State private var justHidden = false
@@ -422,23 +435,7 @@ struct OutlineNewTabRow: View {
     var body: some View {
         VStack(spacing: 0) {
             line.frame(height: Self.lineBand).padding(.horizontal, 10)
-            HStack(spacing: 8) {
-                Image(systemName: "plus").font(.system(size: 12, weight: .semibold)).frame(width: 16)
-                Text("New Tab")
-                Spacer()
-            }
-            .font(.system(size: 13))
-            .foregroundStyle(hovering ? colors.text : colors.secondary)
-            .padding(.horizontal, 10)
-            .frame(height: 34)
-            .background {
-                let shape = RoundedRectangle(cornerRadius: Radius.row, style: .continuous)
-                // Fainter than a hovered tab at rest, so it reads as a button and not as a tab.
-                shape.fill(colors.hover.opacity(hovering ? 1 : 0.45))
-            }
-            .sidebarHover($hovering)
-            .animation(.ikagoQuick, value: hovering)
-            .help("New Tab (⌘T)")
+            SidebarNewTabLabel(colors: colors)
         }
     }
 
@@ -478,5 +475,29 @@ struct OutlineNewTabRow: View {
                 withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.4)) { justHidden = false }
             }
         }
+    }
+}
+
+struct SidebarNewTabLabel: View {
+    let colors: Palette
+    var namedRail = false
+    @State private var hovering = false
+
+    var body: some View {
+        HStack(spacing: namedRail ? 0 : 8) {
+            Image(systemName: "plus").font(.system(size: 12, weight: .semibold)).frame(width: namedRail ? 36 : 16)
+            Text("New Tab")
+            Spacer()
+        }
+        .font(.system(size: 13))
+        .foregroundStyle(hovering ? colors.text : colors.secondary)
+        .padding(.leading, namedRail ? 0 : 10)
+        .padding(.trailing, 10)
+        .frame(height: namedRail ? 32 : 34)
+        .background(RoundedRectangle(cornerRadius: Radius.row).fill(colors.hover.opacity(hovering ? 1 : 0.45)))
+        .contentShape(Rectangle())
+        .sidebarHover($hovering)
+        .animation(.ikagoQuick, value: hovering)
+        .help("New Tab (⌘T)")
     }
 }

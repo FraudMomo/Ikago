@@ -98,6 +98,7 @@ struct TabRowView: View {
     let isInSplit: Bool
     let colors: Palette
     weak var commands: BrowserCommands?
+    var namedRail = false
     @State private var hovering = false
 
     var body: some View {
@@ -108,16 +109,15 @@ struct TabRowView: View {
                     .opacity(tab.isLoading ? 0.35 : 1)
                 if tab.isLoading { ProgressView().controlSize(.mini).scaleEffect(0.7) }
             }
-            .frame(width: 16, height: 16)
+            .frame(width: namedRail ? 36 : 16, height: 16)
+            .padding(.trailing, namedRail ? -9 : 0)
 
             Text(tab.displayTitle)
                 .foregroundStyle(isActive ? colors.text : colors.text.opacity(0.85))
                 .fadeTruncated()
 
             Spacer(minLength: 4)
-            if tab.isUnloaded {
-                Image(systemName: "moon.zzz").font(.system(size: 10)).foregroundStyle(colors.secondary)
-            }
+            if tab.isUnloaded { SleepingTabIcon(colors: colors) }
             TabMediaIndicators(tab: tab, colors: colors, commands: commands)
             if hovering {
                 Button { withAnimation(.ikago) { commands?.closeTab(tab.id) } } label: {
@@ -134,8 +134,9 @@ struct TabRowView: View {
             }
         }
         .font(.system(size: 13, weight: isActive ? .medium : .regular))
-        .padding(.horizontal, 10)
-        .frame(height: 34)
+        .padding(.leading, namedRail ? 0 : 10)
+        .padding(.trailing, 10)
+        .frame(height: namedRail ? 36 : 34)
         .background {
             TabSelectionHighlight(shape: RoundedRectangle(cornerRadius: Radius.row, style: .continuous), active: isActive,
                                   colors: colors)
@@ -150,6 +151,17 @@ struct TabRowView: View {
         .sidebarHover($hovering)
         .animation(.ikagoQuick, value: hovering)
         .opacity(tab.isUnloaded ? 0.48 : 1)
+    }
+}
+
+struct SleepingTabIcon: View {
+    let colors: Palette
+
+    var body: some View {
+        Image(systemName: "moon.zzz")
+            .font(.system(size: 10))
+            .foregroundStyle(colors.secondary)
+            .accessibilityLabel("Sleeping tab")
     }
 }
 

@@ -322,6 +322,10 @@ enum TestDriver {
         case "pin": c.togglePinTab(nil)
         case "next": c.nextTab(nil)
         case "select": state.selectTab(at: (Int(arg) ?? 1) - 1)
+        case "sleeptab":
+            if let number = Int(arg), number > 0, let tab = state.orderedSidebarTabs[safe: number - 1] {
+                _ = state.unloadTab(tab.id)
+            }
         case "sidebar": c.toggleSidebar()
         case "rail": c.toggleCompactSidebar(nil)
         case "frames":  // window, shell and active page geometry
@@ -473,6 +477,7 @@ enum TestDriver {
             let menu = list.first { $0[kCGWindowOwnerPID as String] as? Int == pid && $0[kCGWindowLayer as String] as? Int == Int(CGWindowLevelForKey(.popUpMenuWindow)) }
             if let number = menu?[kCGWindowNumber as String] as? Int { PeekShot.save(window: number, to: arg) }
             print("IKTEST menushot \(menu == nil ? "none" : "saved")")
+        case "windowstack": RailHoverShots.save(c, to: arg)
         case "windowfill":  // <png>: the window with a saturated color over all of it, so the window's own corner shape shows
             if let window = c.window, let content = window.contentView {
                 let fill = NSView(frame: content.bounds)
@@ -663,15 +668,17 @@ enum TestDriver {
             // ,<ms> after the prefix captures that soon instead, mid-animation.
             let parts = arg.split(separator: ",", maxSplits: 2).map(String.init)
             if parts.first == "off" { model.pretendPointer = .some(nil) }
-            else if let surface = model.surface, let rect = surface.windowRect, let effect = state.browserPreferences.railHover {
+            else if let surface = model.surface, let rect = surface.windowRect, let effect = state.browserPreferences.railHoverEffect {
                 model.pretendPointer = .some(NSPoint(x: rect.midX, y: rect.maxY - (Double(parts.first ?? "") ?? 100)))
                 model.startForCheck(rail: surface, effect: effect)
             }
             try? await Task.sleep(for: .milliseconds(parts.count > 2 ? Int(parts[2]) ?? 700 : 700))
             let windows = NSApp.windows.filter { ($0 === c.window || $0.parent === c.window) && $0.isVisible }
             if parts.count > 1 { for (n, window) in windows.enumerated() { PeekShot.save(window: window.windowNumber, to: "\(parts[1])-\(n).png") } }
-            print("IKTEST railpoint phase=\(model.phase) windows=\(windows.count)")
+            print("IKTEST railpoint phase=\(model.phase) windows=\(windows.count) button=\(model.buttonLabel?.text ?? "none") overlay=\(model.overlayOnScreen)")
             print("IKTEST railpoint hovered=\(model.hovered.map { "\($0.key.kind) \(Int($0.tile.midY))" } ?? "none") neighbours=\(model.neighbours.map { "\($0.key.kind) \(Int($0.tile.midY))" })")
+            print("IKTEST railpoint registered=\(model.registrationsForCheck)")
+            print("IKTEST railpoint tiles=\(model.growableTilesForCheck.map { Int($0.tile.midY) }) rail=\(model.surface?.windowRect.map { "\(Int($0.minY))-\(Int($0.maxY))" } ?? "none")")
         case "dragregion":  // <x>,<y from the window's top>…: whether macOS itself moves the window at each point (`TitlebarDragRegion`)
             if let window = c.window {
                 let region = TitlebarDragRegion(window: window)
@@ -681,6 +688,24 @@ enum TestDriver {
                     return "\(Int(p[0])),\(Int(p[1]))=\(drags.map { $0 ? "drags" : "-" } ?? "unknown")"
                 }.joined(separator: " "))
             }
+        case "railclickat":  // <points from the rail's top>[,<points from its left>]: a click sent to the window that takes it (Magnify's overlay
+            // while it takes the pointer, else the browser window), then what the rail hides
+            let overlay = NSApp.windows.first { $0.parent === c.window && $0.isVisible && $0.alphaValue > 0 && !$0.ignoresMouseEvents }
+            let offsets = arg.split(separator: ",").compactMap { Double($0) }
+            if let window = overlay ?? c.window, let rect = c.chrome.rail.surface?.windowRect, let y = offsets.first {
+                let point = NSPoint(x: offsets[safe: 1].map { rect.minX + $0 } ?? rect.midX, y: rect.maxY - y)
+                let hit = window.contentView?.superview?.hitTest(window.contentView?.superview?.convert(point, from: nil) ?? point)
+                print("IKTEST railclickat window=\(overlay == nil ? "browser" : "overlay") hit=\(hit.map { String(describing: type(of: $0)) } ?? "none")")
+                for type: NSEvent.EventType in [.mouseMoved, .leftMouseDown, .leftMouseUp] {
+                    if let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                      windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) {
+                        window.sendEvent(event)
+                    }
+                    try? await Task.sleep(for: .milliseconds(80))
+                }
+                try? await Task.sleep(for: .milliseconds(400))
+            }
+            print("IKTEST railclickat pins=\(state.hidesRailPins) groups=\(state.hidesSpaceGroups) compact=\(state.sidebarIsRail) palette=\(c.chrome.showPalette)")
         case "railhit":  // what receives a click on each of the rail's drawn traffic lights
             if let host = c.railControls.hostView, let window = c.window, let frame = window.contentView?.superview {
                 // The lights where they are now (window coordinates); the host can be larger than them in the rail.
@@ -861,6 +886,11 @@ enum TestDriver {
                 view.subviews.forEach(walk)
             }
             if let root = c.window?.contentView { walk(root) }
+        case "railsections":  // hide | show: the rail's pinned tabs and groups, as its line's click does
+            withAnimation(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : .ikago) {
+                state.setRailPinsHidden(arg == "hide")
+                state.setSpaceGroupsHidden(arg == "hide")
+            }
         case "pinsome":  // <n>: pins the Space's first n loose tabs into the essentials grid
             for tab in state.looseTabs.prefix(Int(arg) ?? 4) { state.movePin(tab.id, intoGrid: true) }
         case "groupamong":  // <name>: a group of the Space's last two loose tabs, placed after the first loose tab
@@ -945,7 +975,7 @@ enum TestDriver {
             } else { print("IKTEST liftimage none") }
         case "railstyle":  // expand | magnify | off: the icon sidebar, with that hover effect
             state.browserPreferences.sidebarCompact = true; state.sidebarVisible = true
-            state.browserPreferences.railHover = RailHoverEffect(rawValue: arg)
+            state.browserPreferences.railHoverEffect = RailHoverEffect(rawValue: arg)
         case "sidebartoptabs": state.browserPreferences.sidebarTopTabs = arg == "on" ? true : nil
         case "sidebartranslucency": state.browserPreferences.translucentSidebar = arg == "on"
         case "glasscensus":  // the window's Liquid Glass layers: class, and where each is
@@ -957,7 +987,11 @@ enum TestDriver {
                 }
                 for sub in layer.sublayers ?? [] { walk(sub, in: root) }
             }
-            if let root = c.window?.contentView?.layer { walk(root, in: root) }
+            if arg.hasPrefix("overlay-") {
+                for child in c.window?.childWindows ?? [] where child.isVisible && child.alphaValue > 0 {
+                    if let root = child.contentView?.layer { walk(root, in: root) }
+                }
+            } else if let root = c.window?.contentView?.layer { walk(root, in: root) }
             print("IKTEST glasscensus \(arg) count=\(list.count)")
             for line in list.sorted() { print("IKTEST glasscensus   \(line)") }
         case "glass": state.useGlass = arg != "off"
@@ -1012,6 +1046,8 @@ enum TestDriver {
         case "space":  // name|symbol|isolated
             let p = arg.split(separator: "|").map(String.init)
             state.createSpace(name: p[0], symbol: p.count > 1 ? p[1] : "star", isolated: p.count > 2 && p[2] == "1")
+        case "railbuttons":  // <item>,<item>…: the icons-only sidebar's foot buttons (Customize), by ChromeItem name
+            state.chromeLayout.rail = arg.split(separator: ",").compactMap { ChromeItem(rawValue: String($0)) }
         case "switchspace": if let i = Int(arg), state.spaces.indices.contains(i - 1) { state.switchSpace(state.spaces[i - 1].id) }
         case "spacescollapsed": state.spacesCollapsed = arg != "off"  // on | off: the Space dots' other Spaces as small dots
         case "deletespace": if let i = Int(arg), state.spaces.indices.contains(i - 1) { state.deleteSpace(state.spaces[i - 1].id) }
@@ -1046,7 +1082,7 @@ enum TestDriver {
             print("IKTEST chip at \(Int(p.x)),\(Int(NSScreen.screens[0].frame.height - p.y)) open=\(work.isOpen)"); fflush(stdout)
             try? await Task.sleep(for: .seconds(Double(arg) ?? 5))
             print("IKTEST chipafter open=\(state.folders.first { $0.id == work.id }?.isOpen ?? false)")
-        case "railhover": state.browserPreferences.railHover = RailHoverEffect(rawValue: arg)  // magnify | expand | off
+        case "railhover": state.browserPreferences.railHoverEffect = RailHoverEffect(rawValue: arg)  // magnify | expand | off
         case "savepage": c.chrome.showSavePage = arg != "off"  // Save Page's choices
         case "agent":  // on | off: agent access; prints the test token and address
             state.browserPreferences.agentAccess = arg == "on" ? true : nil

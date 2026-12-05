@@ -17,6 +17,10 @@ struct SpaceProfile: Codable, Identifiable, Hashable {
     /// Optional so older sessions restore with their groups shown.
     var hidesGroups: Bool? = nil
 
+    /// The icon sidebar hides this Space's pinned tabs, to show only its other tabs, until they are shown again or one is
+    /// chosen. Optional so older sessions restore with their pins shown.
+    var railHidesPins: Bool? = nil
+
     /// The engine this Space's pages open in, after the person's per-site rules (`SiteEngines`); nil follows Ikago's
     /// default engine. Optional so older sessions restore, still following the default.
     var engine: BrowserEngine? = nil

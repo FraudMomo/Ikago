@@ -21,6 +21,7 @@ struct BrowserRootView: View {
             if !docksSidebar && state.webApp == nil {
                 SidebarPeek(state: state, chrome: chrome, palette: palette, commands: commands)
             }
+            RailWideLayers(state: state, chrome: chrome, palette: palette, commands: commands)
             overlays
             IntegratedEditors(state: state, chrome: chrome, commands: commands)
             if chrome.showNotes {
@@ -271,7 +272,8 @@ struct BrowserRootView: View {
 
     /// The page itself, inside its card: the Sidebar layout's (`contentCard`) or Top Tabs' (`topTabsCard`).
     var pageView: some View {
-        ContentHost(view: content, state: state, chrome: CGSize(width: pageSideChrome, height: pageVerticalChrome))
+        ContentHost(view: content, state: state, chrome: CGSize(width: pageSideChrome, height: pageVerticalChrome),
+                    coveredLeadingEdge: chrome.rail.widePanelFrame?.maxX)
             .anchorPreference(key: DownloadsAnchorKey.self, value: .bounds) { DownloadAnchors(page: $0) }
             .recordLayout("content")
             .overlay { SplitDropOverlay(state: state, chrome: chrome) }

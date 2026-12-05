@@ -12,13 +12,15 @@ struct SidebarRail: View {
     /// Magnify's copy of the rail (`RailMagnifyLayer`): only the icons, in the same places, growing in the carousel; drawn
     /// over the rail, whose tiles stay and whose own icons step aside, so the rows can lie between the tiles and icons.
     var magnified = false
-    /// One of the copies drawn over the rail by the hover effects, not the rail in the window.
-    private var isCopy: Bool { magnified }
+    /// Show Names uses the same tiles, with room for their names beside the icons.
+    var namedWidth: CGFloat?
+    private var isCopy: Bool { magnified || namedWidth != nil }
     /// This rail for the hover effects (`RailHover`): where its tiles measure themselves (the rail, and its list's own
     /// host), kept apart from any other rail on screen.
     @State private var surface = RailSurface()
     @State private var spaceDrag: SpaceDrag?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     /// Room for the three traffic lights in a column.
     static let lightsHeight: CGFloat = 78
@@ -35,57 +37,67 @@ struct SidebarRail: View {
             // The sidebar button sits where the full sidebar has it: at the top when its top row holds it.
             if toggleOnTop {
                 sidebarToggle(colors)
-                    .modifier(RailButtonGrow(model: model, active: grows))
+                    .modifier(RailButtonGrow(model: model, active: grows, label: toggleLabel, colors: colors))
                     .padding(.leading, Self.tileInset)
-                    .opacity(magnified ? 0 : 1)
+                    .opacity(hidesButtons ? 0 : 1)
                     .modifier(RailButtonArea(key: "top", model: model, reports: !isCopy))
             }
             // The controls placed at the top (Customize ▸ Icons-only sidebar, top), a column like the foot's.
             ForEach(topItems) { item in
                 railItem(item, colors: colors, place: "top")
-                    .modifier(RailButtonGrow(model: model, active: grows))
-                    .opacity(magnified ? 0 : 1)
-                    .frame(width: BrowserState.sidebarRailWidth)
+                    // The Spaces' column: each Space grows and shows its name on its own.
+                    .modifier(RailButtonGrow(model: model, active: grows && !spacesColumn(item), label: label(item), colors: colors))
+                    .opacity(hidesButtons ? 0 : 1)
+                    .frame(width: width, alignment: namedWidth == nil ? .center : .leading)
                     .modifier(RailButtonArea(key: "top-\(item.rawValue)", model: model, reports: !isCopy))
             }
             // Essentials: pinned tabs as tiles at the top (Settings ▸ Show essentials). Off, they are ordinary tiles in the
             // list, or in Top Tabs icon tabs at the start of the tab row.
             if !state.pinnedTabs.isEmpty && state.pinsInRail {
+                let hidden = state.hidesRailPins
+                let height = CGFloat(state.pinnedTabs.count) * 42 - 6
                 VStack(spacing: 6) {
                     ForEach(state.pinnedTabs) { tab in tabTile(tab, colors: colors, essential: true) }
                 }
-                .padding(.leading, Self.tileInset)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, Self.tileInset)
+                .padding(.vertical, 4)
+                .frame(height: hidden ? 0 : height + 8, alignment: .top)
+                .clipped()
+                // The adjacent stacks already provide the vertical padding.
+                .padding(.vertical, -4)
+                .environment(\.railItemsHidden, hidden)
+                .allowsHitTesting(!hidden)
+                .accessibilityHidden(hidden)
             }
             // Top Tabs: loose tabs and the + live in the tab row; the rail keeps pins and groups, under a line.
-            if state.showsSidebarTopTabs && !state.pinnedTabs.isEmpty && state.pinsInRail {
-                Capsule().fill(colors.separator).frame(width: 20, height: 1).frame(width: BrowserState.sidebarRailWidth)
-                    .opacity(magnified ? 0 : 1)
+            if state.showsSidebarTopTabs && !state.pinnedTabs.isEmpty && state.pinsInRail && !state.hidesRailPins {
+                Capsule().fill(colors.separator).frame(width: namedWidth == nil ? 20 : width - 2 * Self.tileInset, height: 1).frame(width: width)
+                    .opacity(hidesButtons ? 0 : 1)
             }
             // The full sidebar's order and list (`SidebarOutlineList`): pinned tabs, groups, a line, New Tab, then the
             // tabs, as tiles. Rows lift and move like the full sidebar's, with the same slot where they will land.
             SidebarOutlineList(state: state, chrome: chrome, colors: colors, commands: commands,
                                rail: railCells(colors, model: model))
             .frame(maxHeight: .infinity)
-            // The foot stays a column of icons, wider or not.
-            Group {
-                if state.spaces.count > 1 { spaces(colors) }
-                ForEach(footItems) { item in railItem(item, colors: colors, place: "foot").modifier(RailButtonGrow(model: model, active: grows)) }
-            }
-            .opacity(magnified ? 0 : 1)
-            .frame(width: BrowserState.sidebarRailWidth)
+            .clipped()
+            railFooter(colors)
+            .opacity(hidesButtons ? 0 : 1)
+            .frame(width: width, alignment: namedWidth == nil ? .center : .leading)
             .modifier(RailButtonArea(key: "foot", model: model, reports: !isCopy))
         }
         .padding(.bottom, 10)
         // While Expand's sidebar lies over this one, this one's items step aside: through a see-through material they
         // would show twice. (Not 0: SwiftUI stops hit-testing a view it no longer draws.)
-        .opacity(!isCopy && model.covered && model.effect == .expand && model.surface === surface ? 0.001 : 1)
+        .opacity(!isCopy && model.covered && model.effect?.slidesOut == true && model.surface === surface ? 0.001 : 1)
         .animation(nil, value: model.covered)
         .frame(width: width, alignment: .leading)
         .railSpace(surface.rail)
+        // Magnify measures each icon to place its islands. Show Names uses the list's own layout.
         .environment(\.railHover, effect == .magnify ? model : nil)
-        .environment(\.railCopy, magnified)
+        .environment(\.railCopy, isCopy)
         // Tabs' hover cards would cover the effects' names.
-        .environment(\.tabHoverCards, effect == nil)
+        .environment(\.tabHoverCards, effect == nil && !isCopy)
         // Only starts the effects: from then on their state machine reads the pointer itself (`RailHoverModel`).
         .background { if !isCopy, effect != nil { RailPointerTracker { if let point = $0 { model.pointerMoved(point, rail: surface, effect: effect) } } } }
         .onAppear { if isCopy { model.adoptOverlayList(surface.list) } else { model.appeared(surface) } }
@@ -99,14 +111,15 @@ struct SidebarRail: View {
         .animation(.ikagoQuick, value: state.activeTabID)
     }
 
-    /// Anything above the New Tab tile (essentials, pinned tiles, groups), so the line before it separates something.
+    /// Anything above the New Tab tile (essentials, pinned tiles, groups), shown or hidden, so the line before it
+    /// separates something (and can hide it or bring it back, `RailSectionHandle`).
     private var hasItemsAboveNewTab: Bool {
         !state.pinnedTabs.isEmpty || (state.showsGroupsInSidebar && !state.blockFolders.isEmpty)
     }
 
     /// Tiles sit this far in from the rail's leading edge: a 36 pt tile centred in its 64 pt column.
     static let tileInset: CGFloat = (BrowserState.sidebarRailWidth - 36) / 2
-    private var width: CGFloat { BrowserState.sidebarRailWidth }
+    private var width: CGFloat { namedWidth ?? BrowserState.sidebarRailWidth }
 
     /// Magnify's rows let go over the rail's own buttons so clicks reach them; the buttons grow on hover themselves.
     private var grows: Bool { effect == .magnify && !isCopy }
@@ -115,32 +128,74 @@ struct SidebarRail: View {
     /// SwiftUI's hover, which AppKit doesn't always end) stays out of the way.
     private var quietHover: Bool { magnified || effect == .magnify }
 
+    /// Magnify's copy leaves the rail's buttons out: the rail's own show through around its tiles. Show Names' copy draws
+    /// them, its panel lying over the rail's; the pointer still goes through to the rail's own (`RailHoverModel.buttons`).
+    private var hidesButtons: Bool { magnified && effect == .magnify }
+
     /// The hover effect in use: none under Reduce Motion.
     private var effect: RailHoverEffect? {
-        reduceMotion ? nil : state.browserPreferences.railHover
+        reduceMotion ? nil : state.browserPreferences.railHoverEffect
     }
 
     /// The controls at the rail's foot (Settings ▸ Layout ▸ Buttons ▸ Icons-only sidebar). Downloads join
     /// them while there are any, unless a toolbar above the page already shows them.
     private var footItems: [ChromeItem] {
-        var items = state.visibleChromeItems(state.chromeLayout.rail).filter { ($0 != .spaces || state.spaces.count < 2) && !($0 == .sidebarToggle && toggleOnTop) }
+        var items = state.visibleChromeItems(state.chromeLayout.rail).filter { !($0 == .sidebarToggle && toggleOnTop) }
         if !state.usesTabsLayout, !items.contains(.downloads), DownloadCenter.shared.showsToolbarButton { items.append(.downloads) }
         if state.addsTabGroupsButton(in: .rail) { items.append(.tabGroups) }
         return items
     }
 
-    /// The controls placed at the rail's top, under the traffic lights.
-    private var topItems: [ChromeItem] {
-        state.visibleChromeItems(state.chromeLayout.railTop).filter { $0 != .spaces || state.spaces.count < 2 }
+    @ViewBuilder private func railFooter(_ colors: Palette) -> some View {
+        let items = footItems
+        let buttons = ForEach(items) { item in
+            railItem(item, colors: colors, place: "foot")
+                .modifier(RailButtonGrow(model: chrome.rail, active: grows && !spacesColumn(item), label: label(item), colors: colors))
+        }
+        if namedWidth != nil && !items.isEmpty {
+            VStack(alignment: .leading, spacing: 3) { buttons }
+                .padding(.vertical, 4)
+                .frame(width: width, alignment: .leading)
+                .background {
+                    if colors.glass && !reduceTransparency {
+                        Color.clear
+                            .glassControl(RoundedRectangle(cornerRadius: Radius.card), colors, reacts: false)
+                            .padding(.horizontal, Self.tileInset - 4)
+                            .allowsHitTesting(false)
+                    }
+                }
+        } else {
+            buttons
+        }
     }
 
+    /// The controls placed at the rail's top, under the traffic lights.
+    private var topItems: [ChromeItem] {
+        state.visibleChromeItems(state.chromeLayout.railTop)
+    }
+
+    /// Spaces placed in the rail (Customize ▸ Icons-only sidebar) with more than one: a column of them, one per Space,
+    /// where the button is placed; with one Space, the button that makes another. Not placed, the rail has none.
+    private func spacesColumn(_ item: ChromeItem) -> Bool { item == .spaces && state.spaces.count > 1 }
+
     @ViewBuilder private func railItem(_ item: ChromeItem, colors: Palette, place: String) -> some View {
-        if item == .sidebarToggle {
+        if spacesColumn(item) {
+            spaces(colors)
+                .padding(.leading, namedWidth == nil ? 0 : Self.tileInset)
+        } else if item == .sidebarToggle {
             sidebarToggle(colors)
+                .padding(.leading, namedWidth == nil ? 0 : Self.tileInset)
         } else {
             ChromeItemView(item: item, state: state, colors: colors, commands: commands, size: 32)
+                .environment(\.railControlLabel, namedWidth.map {
+                    RailControlLabel(name: item == .spaces ? state.activeSpace.name : item.name,
+                                     width: $0 - 2 * Self.tileInset)
+                })
+                .environment(\.inGlassGroup, namedWidth != nil && place == "foot")
+                .modifier(RailTileHover(colors: colors, quiet: quietHover, named: namedWidth != nil))
+                .padding(.leading, namedWidth == nil ? 0 : Self.tileInset)
                 .transition(.opacity.combined(with: .scale(scale: 0.8)))
-                .recordLayout("rail-\(place)-\(item.rawValue)", enabled: !magnified)
+                .recordLayout("rail-\(place)-\(item.rawValue)", enabled: !isCopy)
         }
     }
 
@@ -157,12 +212,17 @@ struct SidebarRail: View {
 
     /// Opens the full sidebar from the icons (the next step up); its menu hides the sidebar. Under Top Tabs, which has no
     /// full sidebar, it hides the rail.
+    private var toggleLabel: String { state.usesTabsLayout ? "Hide Sidebar" : "Show Full Sidebar" }
+
+    /// A control's name on its Magnify island.
+    private func label(_ item: ChromeItem) -> String { item == .sidebarToggle ? toggleLabel : item.name }
+
     private func sidebarToggle(_ colors: Palette) -> some View {
         let tabs = state.usesTabsLayout
-        return tile(symbol: "sidebar.left", label: tabs ? "Hide Sidebar" : "Show Full Sidebar", colors: colors, named: false) {
+        return tile(symbol: "sidebar.left", label: toggleLabel, colors: colors, named: false) {
             if tabs { commands?.cycleSidebar() } else { commands?.showFullSidebar() }
         }
-        .recordLayout("rail-sidebar-toggle", enabled: !magnified)
+        .recordLayout("rail-sidebar-toggle", enabled: !isCopy)
         .contextMenu {
             if !tabs { MenuButton("Show Full Sidebar", "sidebar.left") { commands?.showFullSidebar() } }
             MenuButton("Hide Sidebar", MenuSymbol.hide) { withAnimation(.ikago) { state.sidebarVisible = false } }
@@ -179,20 +239,36 @@ struct SidebarRail: View {
             cell: { row in
                 switch row.kind {
                 case .tabs(let ids):
+                    if let namedWidth {
+                        return AnyView(VStack(alignment: .leading, spacing: 4) {
+                            ForEach(ids, id: \.self) { id in
+                                OutlineTabRow(id: id, state: state, chrome: chrome, colors: colors, commands: commands, namedRail: true)
+                            }
+                        }.frame(width: namedWidth - 2 * Self.tileInset))
+                    }
                     return AnyView(VStack(alignment: .leading, spacing: 4) {
                         ForEach(ids.compactMap(state.tab)) { tab in tabTile(tab, colors: colors, listed: true) }
                     })
                 case .group(let id):
+                    if let namedWidth {
+                        return AnyView(OutlineGroupHeader(id: id, state: state, chrome: chrome, colors: colors,
+                                                          commands: commands, namedRail: true)
+                            .frame(width: namedWidth - 2 * Self.tileInset, height: 36))
+                    }
                     guard let folder = state.folders.first(where: { $0.id == id }) else { return AnyView(EmptyView()) }
                     return AnyView(groupTile(folder, colors: colors))
                 case .divider:
                     return AnyView(VStack(alignment: .leading, spacing: 4) {
                         if rowsAbove {
-                            Capsule().fill(colors.separator).frame(width: 20, height: 1).frame(width: 36)
-                                .padding(.vertical, 4)
-                                .opacity(magnified ? 0 : 1)
+                            RailSectionHandle(state: state, colors: colors, width: width - 2 * Self.tileInset)
                         }
-                        tile(symbol: "plus", label: "New Tab", colors: colors) { commands?.newTab() }
+                        if let namedWidth {
+                            Button { commands?.newTab() } label: { SidebarNewTabLabel(colors: colors, namedRail: true) }
+                                .buttonStyle(.plain)
+                                .frame(width: namedWidth - 2 * Self.tileInset)
+                        } else {
+                            tile(symbol: "plus", label: "New Tab", colors: colors) { commands?.newTab() }
+                        }
                     })
                 case .essentials:
                     return AnyView(EmptyView())
@@ -202,7 +278,7 @@ struct SidebarRail: View {
                 switch row.kind {
                 case .tabs(let ids): CGFloat(ids.count) * 36 + CGFloat(max(0, ids.count - 1)) * 4
                 case .group: 36
-                case .divider: rowsAbove ? 32 + 9 + 4 : 32
+                case .divider: rowsAbove ? 32 + RailSectionHandle.height + 4 : 32
                 case .essentials: 0
                 }
             },
@@ -218,7 +294,7 @@ struct SidebarRail: View {
                             row.children = keep(row.children)
                             return row
                         }
-                        if pinsElsewhere, let id = row.tabIDs.first, state.tab(id)?.pinned == true { return nil }
+                        if pinsElsewhere || state.hidesRailPins, let id = row.tabIDs.first, state.tab(id)?.pinned == true { return nil }
                         return row
                     }
                 }
@@ -227,7 +303,8 @@ struct SidebarRail: View {
             space: surface.list,
             onScroll: { [surface] in model.listScrolled(surface.list) },
             inset: Self.tileInset,
-            isCopy: magnified)
+            pinsHidden: state.hidesRailPins, groupsHidden: state.hidesSpaceGroups,
+            hasSectionHandle: rowsAbove, namedWidth: namedWidth, isCopy: magnified)
     }
 
     /// A group's tile: its icon in its colour (faded while its tabs sleep) and a count badge; a click (the list's) opens
@@ -235,7 +312,7 @@ struct SidebarRail: View {
     private func groupTile(_ folder: TabFolder, colors: Palette) -> some View {
         let tabs = state.tabs(inSubtree: folder)
         let open = folder.isOpen
-        return railIcon(folder.name, colors: colors) {
+        return railIcon(folder.name, colors: colors, weight: .semibold, detail: String(tabs.count)) {
             RailMagnifyIcon(kind: .folder(folder.id), iconSize: 15) { size in FolderIcon(folder: folder, colors: colors, size: size) }
                 .opacity(TabItem.allAsleep(tabs, activeID: state.activeTabID) && !open ? 0.45 : 1)
                 .frame(width: 36, height: 36)
@@ -263,7 +340,9 @@ struct SidebarRail: View {
     @ViewBuilder
     private func tabTile(_ tab: TabItem, colors: Palette, essential: Bool = false, listed: Bool = false) -> some View {
         let active = tab.id == state.activeTabID
-        let face = railIcon(tab.displayTitle, colors: colors) {
+        let accessoryCount = [tab.isUnloaded, tab.cameraActive, tab.microphoneActive, tab.isPlayingAudio || tab.isMuted].filter { $0 }.count
+        let face = railIcon(tab.displayTitle, colors: colors, trailing: 28 + CGFloat(accessoryCount) * 22,
+                            weight: active ? .medium : .regular, dimmed: tab.isUnloaded && !active) {
             RailMagnifyIcon(kind: .tab(tab.id), iconSize: essential ? 18 : 16) { size in FaviconView(tab: tab, size: size) }
                 .opacity(tab.isUnloaded && !active ? 0.55 : 1)
                 .frame(width: 36, height: 36)
@@ -271,14 +350,16 @@ struct SidebarRail: View {
             .frame(height: 36)
             .background {
                 if essential && !colors.glass && !magnified {
-                    RoundedRectangle(cornerRadius: Radius.row, style: .continuous).fill(colors.text.opacity(0.06))
+                    RoundedRectangle(cornerRadius: Radius.row, style: .continuous).fill(colors.hover)
                 }
             }
             // Essentials are glass tiles with Liquid Glass on, like the sidebar's pinned grid.
-            .glassControl(RoundedRectangle(cornerRadius: Radius.row, style: .continuous), colors, active: essential && !magnified)
+            .glassControl(RoundedRectangle(cornerRadius: Radius.row, style: .continuous), colors,
+                          active: essential && !magnified && !reduceTransparency && (namedWidth == nil || !active),
+                          reacts: namedWidth == nil)
             .background {
-                TabSelectionHighlight(shape: RoundedRectangle(cornerRadius: Radius.row, style: .continuous), active: active && !magnified,
-                                      colors: colors)
+                TabSelectionHighlight(shape: RoundedRectangle(cornerRadius: Radius.row, style: .continuous),
+                                      active: active && !magnified, colors: colors)
             }
             .railTileChrome(.tab(tab.id))
             .contentShape(RoundedRectangle(cornerRadius: Radius.row, style: .continuous))
@@ -287,14 +368,14 @@ struct SidebarRail: View {
         if listed {
             face
                 .modifier(RailTileHover(colors: colors, quiet: quietHover))
-                .modifier(RailTileExtras(tab: tab, colors: colors, magnified: magnified, state: state, commands: commands))
+                .modifier(RailTileExtras(tab: tab, colors: colors, magnified: magnified, named: namedWidth != nil, state: state, commands: commands))
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(tab.displayTitle)
                 .accessibilityAddTraits(.isButton)
         } else {
             Button { if NSEvent.modifierFlags.contains(.option) { commands?.peekTab(tab.id) } else { state.select(tab.id) } } label: { face }
-                .buttonStyle(RailButtonStyle(colors: colors, quiet: quietHover))
-                .modifier(RailTileExtras(tab: tab, colors: colors, magnified: magnified, state: state, commands: commands))
+                .buttonStyle(RailButtonStyle(colors: colors, quiet: quietHover, named: namedWidth != nil))
+                .modifier(RailTileExtras(tab: tab, colors: colors, magnified: magnified, named: namedWidth != nil, state: state, commands: commands))
                 // Essentials' drags: reorder among them, onto the page to split it, or out of the window into a new one.
                 .onDrag {
                     chrome.beginTabDrag(tab.id)
@@ -307,24 +388,83 @@ struct SidebarRail: View {
     }
 
     /// A tile's icon in its 36 pt box. Its name shows on hover, or in Magnify's tab row (`RailMagnifyRow`).
-    private func railIcon<Icon: View>(_ name: String? = nil, colors: Palette, @ViewBuilder _ icon: () -> Icon) -> some View {
-        icon().frame(width: 36)
+    @ViewBuilder private func railIcon<Icon: View>(_ name: String? = nil, colors: Palette, trailing: CGFloat = 8,
+                                                weight: Font.Weight = .regular, dimmed: Bool = false, detail: String? = nil,
+                                                @ViewBuilder _ icon: () -> Icon) -> some View {
+        if let namedWidth, let name {
+            HStack(spacing: 4) {
+                icon().frame(width: 36)
+                Text(name).font(.system(size: RailHover.nameSize, weight: weight))
+                    .foregroundStyle(colors.text.opacity(dimmed ? 0.5 : 1)).fadeTruncated()
+                Spacer(minLength: 0)
+                if let detail { Text(detail).font(.caption).foregroundStyle(colors.secondary) }
+            }
+            .padding(.trailing, trailing)
+            .frame(width: namedWidth - 2 * Self.tileInset, alignment: .leading)
+        } else {
+            icon().frame(width: 36)
+        }
     }
 
+    /// The Spaces as a column of icons. Clicking the current one folds the others away, as the sidebar's dots fold
+    /// (`spacesCollapsed`, shared with them): the rail then shows the current Space alone, no dots, and the order is
+    /// changed once they show again.
     private func spaces(_ colors: Palette) -> some View {
-        VStack(spacing: 2) {
+        let collapsed = state.spacesCollapsed
+        return VStack(spacing: 2) {
             ForEach(Array(state.spaces.enumerated()), id: \.element.id) { index, space in
-                let active = space.id == state.activeSpaceID
-                Button { withAnimation(.ikago) { state.switchSpace(space.id) } } label: {
-                    SpaceIcon(icon: space.symbol, size: 12, weight: active ? .semibold : .regular)
-                        .foregroundStyle(active ? colors.text : colors.tertiary)
-                        .frame(width: 30, height: 26)
-                        .contentShape(Rectangle())
+                if space.id == state.activeSpaceID || !collapsed {
+                    Group {
+                        if collapsed { spaceIcon(space, collapsed: true, colors: colors) }
+                        else {
+                            spaceIcon(space, collapsed: false, colors: colors)
+                                .spaceReorder(space.id, index: index, count: state.spaces.count, axis: .vertical, step: 28, drag: $spaceDrag, state: state)
+                        }
+                    }
+                    .transition(.opacity.combined(with: .scale(scale: 0.6)))
                 }
-                .buttonStyle(.plain)
-                .help(space.name)
-                .contextMenu { SpaceContextMenu(space: space, state: state, commands: commands) }
-                .spaceReorder(space.id, index: index, count: state.spaces.count, axis: .vertical, step: 28, drag: $spaceDrag, state: state)
+            }
+        }
+    }
+
+    private func spaceIcon(_ space: SpaceProfile, collapsed: Bool, colors: Palette) -> some View {
+        let active = space.id == state.activeSpaceID
+        return Button { SpaceBar.choose(space.id, state: state, reduceMotion: reduceMotion) } label: {
+            railIcon(space.name, colors: colors, weight: active ? .medium : .regular) {
+                SpaceIcon(icon: space.symbol, size: 12, weight: active ? .semibold : .regular)
+                    .foregroundStyle(active ? colors.text : colors.secondary)
+                    .frame(width: 30, height: 26)
+            }
+            .background {
+                if namedWidth != nil && active {
+                    RoundedRectangle(cornerRadius: Radius.row).fill(colors.hover)
+                }
+            }
+            .overlay(alignment: .trailing) {
+                if namedWidth != nil && active {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(colors.secondary)
+                        .padding(.trailing, 10)
+                        .allowsHitTesting(false)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(RailButtonStyle(colors: colors, quiet: quietHover, named: namedWidth != nil))
+        .modifier(RailButtonGrow(model: chrome.rail, active: grows, label: space.name, colors: colors))
+        .help(effect == .magnify ? "" : active ? "\(space.name): click to \(collapsed ? "show" : "hide") the other Spaces" : space.name)
+        .accessibilityLabel(space.name)
+        .accessibilityAddTraits(active ? .isSelected : [])
+        .accessibilityAction(named: collapsed ? "Show All Spaces" : "Collapse Other Spaces") {
+            SpaceBar.toggleCollapsed(state: state, reduceMotion: reduceMotion)
+        }
+        .contextMenu {
+            SpaceContextMenu(space: space, state: state, commands: commands)
+            Divider()
+            MenuButton(collapsed ? "Show All Spaces" : "Collapse Other Spaces",
+                       collapsed ? MenuSymbol.showSpaces : MenuSymbol.collapseSpaces) {
+                SpaceBar.toggleCollapsed(state: state, reduceMotion: reduceMotion)
             }
         }
     }
@@ -335,10 +475,14 @@ struct SidebarRail: View {
 
     private func tile(symbol: String, label: String, colors: Palette, named: Bool = true, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            railIcon(named ? label : nil, colors: colors) {
+            railIcon(label, colors: colors) {
                 Group {
                     if named && symbol == "plus" {
                         RailMagnifyIcon(kind: .newTab, iconSize: 14) { size in glyph(symbol, size: size, colors: colors) }
+                    } else if namedWidth != nil {
+                        glyph(symbol, size: 14, colors: colors)
+                            .frame(width: 26, height: 26)
+                            .glassControl(Circle(), colors, active: !reduceTransparency)
                     } else {
                         glyph(symbol, size: 14, colors: colors)
                     }
@@ -347,12 +491,52 @@ struct SidebarRail: View {
             }
                 .frame(height: 32)
                 .contentShape(RoundedRectangle(cornerRadius: Radius.row, style: .continuous))
-                .glassControl(RoundedRectangle(cornerRadius: Radius.row, style: .continuous), colors, active: !magnified)
+                .glassControl(RoundedRectangle(cornerRadius: Radius.row, style: .continuous), colors,
+                              active: !magnified && namedWidth == nil)
                 .modifier(RailTileChromeIf(kind: named && symbol == "plus" ? .newTab : nil))
         }
-        .buttonStyle(RailButtonStyle(colors: colors, quiet: quietHover))
-        .help(effect != nil && named ? "" : label)
+        .buttonStyle(RailButtonStyle(colors: colors, quiet: quietHover, named: namedWidth != nil))
+        .help(effect == .magnify || (effect != nil && named) ? "" : label)
         .accessibilityLabel(label)
+    }
+}
+
+/// The label a toolbar control uses when Show Names puts it in a wide rail row.
+struct RailControlLabel {
+    let name: String
+    let width: CGFloat
+}
+
+extension EnvironmentValues {
+    @Entry var railControlLabel: RailControlLabel? = nil
+}
+
+extension View {
+    func namedRailControl(_ colors: Palette) -> some View {
+        modifier(NamedRailControl(colors: colors))
+    }
+}
+
+private struct NamedRailControl: ViewModifier {
+    let colors: Palette
+    @Environment(\.railControlLabel) private var label
+
+    func body(content: Content) -> some View {
+        if let label {
+            HStack(spacing: 4) {
+                content.frame(width: 36)
+                Text(label.name)
+                    .font(.system(size: RailHover.nameSize, weight: .medium))
+                    .foregroundStyle(colors.text)
+                    .fadeTruncated()
+                Spacer(minLength: 0)
+            }
+            .padding(.trailing, 8)
+            .frame(width: label.width, alignment: .leading)
+            .contentShape(Rectangle())
+        } else {
+            content
+        }
     }
 }
 
@@ -369,21 +553,35 @@ private struct RailTileExtras: ViewModifier {
     let tab: TabItem
     let colors: Palette
     let magnified: Bool
+    let named: Bool
     let state: BrowserState
     weak var commands: BrowserCommands?
+    @State private var hovering = false
 
     func body(content: Content) -> some View {
-        content
-            // A mute badge on the tile while it plays or is muted.
-            .overlay(alignment: .bottomTrailing) {
-                if !magnified {
-                    TabAudioButton(tab: tab, colors: colors, commands: commands)
-                        .background { if tab.isMuted || tab.isPlayingAudio { Circle().fill(colors.panel) } }
-                        .offset(x: 5, y: 3)
+        Group {
+            if named {
+                content.overlay(alignment: .trailing) {
+                    HStack(spacing: 3) {
+                        if tab.isUnloaded { SleepingTabIcon(colors: colors) }
+                        TabMediaIndicators(tab: tab, colors: colors, commands: commands)
+                        if hovering { RailTabCloseButton(tab: tab, colors: colors, commands: commands) }
+                    }
+                    .padding(.trailing, 4)
+                }
+                .sidebarHover($hovering)
+            } else {
+                content.overlay(alignment: .bottomTrailing) {
+                    if !magnified {
+                        TabAudioButton(tab: tab, colors: colors, commands: commands)
+                            .background { if tab.isMuted || tab.isPlayingAudio { Circle().fill(colors.panel) } }
+                            .offset(x: 5, y: 3)
+                    }
                 }
             }
-            .tabPeek(tab, commands: commands)
-            .contextMenu { TabContextMenu(tab: tab, state: state, commands: commands) }
+        }
+        .tabPeek(tab, commands: commands)
+        .contextMenu { TabContextMenu(tab: tab, state: state, commands: commands) }
     }
 }
 
@@ -391,11 +589,13 @@ private struct RailTileExtras: ViewModifier {
 private struct RailTileHover: ViewModifier {
     let colors: Palette
     var quiet = false
+    var named = false
     @State private var hovering = false
 
     func body(content: Content) -> some View {
         content
-            .background(RoundedRectangle(cornerRadius: Radius.row, style: .continuous).fill(colors.text.opacity(quiet || !hovering ? 0 : 0.06)))
+            .background(RoundedRectangle(cornerRadius: Radius.row, style: .continuous)
+                .fill(quiet || !hovering ? .clear : named ? colors.hover : colors.text.opacity(0.12)))
             .sidebarHover($hovering)
             .animation(.easeOut(duration: hovering ? 0.1 : 0.2), value: hovering)
     }
@@ -406,32 +606,152 @@ private struct RailButtonStyle: ButtonStyle {
     let colors: Palette
     /// Magnify's copy draws no fill: the rail's own tile under it does.
     var quiet = false
+    var named = false
     @State private var hovering = false
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        let hover = named ? colors.hover : colors.text.opacity(0.12)
+        let pressed = named ? colors.hover.opacity(1.6) : colors.text.opacity(0.19)
+        return configuration.label
             .background(RoundedRectangle(cornerRadius: Radius.row, style: .continuous)
-                .fill(colors.text.opacity(quiet ? 0 : configuration.isPressed ? 0.12 : hovering ? 0.06 : 0)))
+                .fill(quiet ? .clear : configuration.isPressed ? pressed : hovering ? hover : .clear))
             .sidebarHover($hovering)
             .animation(.easeOut(duration: hovering ? 0.1 : 0.2), value: hovering)
     }
 }
 
-/// A rail button under Magnify: Magnify's overlay lets the pointer through over the buttons (a click there is the
-/// button's), so instead of a copy growing in the overlay the button itself grows in place while the pointer is on it,
-/// on Magnify's own curve. Whether it is on it comes from the model, which reads the pointer (`hoveredButton`): the
-/// button's own hover could stay on when the overlay covered it or the app went to the background.
+/// The line above the rail's New Tab tile, which also hides what is above it: on hover it turns into a chevron, and a
+/// click hides the Space's pinned tabs and groups from the rail (pins with `setRailPinsHidden`, groups with
+/// `setSpaceGroupsHidden`, which the full sidebar shares), or, while any is hidden, shows them again; then the chevron
+/// stays, pointing down, so the rail says something is hidden. Its menu hides or shows each on its own.
+///
+/// So that people find it, it shows itself as the rail comes on screen: the chevron nods twice, then settles back into
+/// the line. Under Magnify the overlay takes the pointer over the rail, so there the copy's handle is the one in use and
+/// the rail's own steps aside while it is covered, like the icons (`RailMagnifyIcon`).
+private struct RailSectionHandle: View {
+    let state: BrowserState
+    let colors: Palette
+    @State private var hovering = false
+    @State private var hinting = false
+    @State private var nod = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.railHover) private var model
+    @Environment(\.railCopy) private var copy
+    @Environment(\.railSpace) private var space
+
+    let width: CGFloat
+    static let height: CGFloat = 13
+
+    private var hasPins: Bool { !state.pinnedTabs.isEmpty && (state.pinsInRail || !(state.showsPinnedGrid || state.showsSidebarTopTabs)) }
+    private var hasGroups: Bool { state.showsGroupsInSidebar && !state.listedFolders.isEmpty }
+    private var pinsHidden: Bool { hasPins && state.hidesRailPins }
+    private var groupsHidden: Bool { hasGroups && state.hidesSpaceGroups }
+    private var anyHidden: Bool { pinsHidden || groupsHidden }
+
+    private var label: String {
+        let what = hasPins && hasGroups ? "Pinned Tabs and Groups" : hasPins ? "Pinned Tabs" : "Groups"
+        return (anyHidden ? "Show " : "Hide ") + what
+    }
+
+    /// Magnify's copy lies over this handle: the copy's is the one shown and clicked.
+    private var covered: Bool {
+        guard !copy, let model, let surface = space?.surface else { return false }
+        return model.covered && model.surface === surface
+    }
+
+    var body: some View {
+        let shape = Capsule()
+        let open = hovering || anyHidden || hinting
+        Button(action: toggle) {
+            HStack(spacing: open ? 4 : 0) {
+                Capsule().fill(colors.separator).frame(height: 1)
+                if open {
+                    Image(systemName: anyHidden ? "chevron.compact.down" : "chevron.compact.up")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(hovering || hinting ? colors.secondary : colors.tertiary)
+                        .offset(y: nod ? -2 : 0)
+                }
+                Capsule().fill(colors.separator).frame(height: 1)
+            }
+            .frame(width: width - 16)
+            .frame(width: width - 8, height: Self.height)
+            .background(shape.fill(colors.text.opacity(hovering ? 0.06 : hinting ? 0.04 : 0)))
+            .contentShape(shape)
+            .frame(width: width)
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .animation(.ikagoQuick, value: hovering)
+        .animation(.ikagoQuick, value: anyHidden)
+        .animation(.easeInOut(duration: 0.35), value: hinting)
+        // Not 0: SwiftUI stops hit-testing a view it no longer draws.
+        .opacity(covered ? 0.001 : 1)
+        .animation(nil, value: covered)
+        .help(label)
+        .accessibilityLabel(label)
+        .contextMenu {
+            if hasPins {
+                MenuButton(pinsHidden ? "Show Pinned Tabs" : "Hide Pinned Tabs", pinsHidden ? MenuSymbol.show : MenuSymbol.hide) {
+                    withAnimation(reduceMotion ? nil : .ikago) { state.setRailPinsHidden(!pinsHidden) }
+                }
+            }
+            if hasGroups {
+                MenuButton(groupsHidden ? "Show Groups" : "Hide Groups", groupsHidden ? MenuSymbol.show : MenuSymbol.hide) {
+                    withAnimation(reduceMotion ? nil : .ikago) { state.setSpaceGroupsHidden(!groupsHidden) }
+                }
+            }
+        }
+        .task { await hint() }
+    }
+
+    /// The chevron shows as the rail comes on screen, nods twice and goes back into the line (held still under Reduce
+    /// Motion).
+    private func hint() async {
+        guard !copy, !anyHidden else { return }
+        try? await Task.sleep(for: .milliseconds(500))
+        hinting = true
+        if !reduceMotion {
+            for _ in 0..<2 {
+                try? await Task.sleep(for: .milliseconds(300))
+                withAnimation(.easeOut(duration: 0.18)) { nod = true }
+                try? await Task.sleep(for: .milliseconds(180))
+                withAnimation(.spring(duration: 0.3, bounce: 0.4)) { nod = false }
+            }
+        }
+        try? await Task.sleep(for: .milliseconds(1600))
+        hinting = false
+    }
+
+    private func toggle() {
+        let hide = !anyHidden
+        withAnimation(reduceMotion ? nil : .ikago) {
+            if hasPins { state.setRailPinsHidden(hide) }
+            if hasGroups { state.setSpaceGroupsHidden(hide) }
+        }
+    }
+}
+
+/// A rail button under Magnify, hovered like the tiles: Magnify's overlay lets the pointer through over the buttons (a
+/// click there is the button's), so the button itself grows a little and takes a hover fill in place, and its name shows
+/// on an island beside it in the overlay (`RailButtonLabel`). Whether the pointer is on it comes from the model, which
+/// reads the pointer (`hoveredButton`): the button's own hover could stay on when the overlay covered it or the app went
+/// to the background.
 private struct RailButtonGrow: ViewModifier {
     let model: RailHoverModel
     let active: Bool
+    let label: String
+    let colors: Palette
     @State private var id = UUID()
+    @State private var frame: CGRect?
 
     func body(content: Content) -> some View {
         let key = RailHoverModel.growPrefix + id.uuidString
         let grown = active && model.hoveredButton == key
         if active {
             content
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.reportButton(key, frame: $0) }
+                .background(RoundedRectangle(cornerRadius: Radius.row, style: .continuous).fill(colors.text.opacity(grown ? 0.06 : 0)))
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0; model.reportButton(key, frame: $0, label: label) }
+                .onChange(of: label) { _, now in model.reportButton(key, frame: frame, label: now) }
                 .onDisappear { model.reportButton(key, frame: nil) }
                 .scaleEffect(grown ? RailHover.buttonScale : 1)
                 .animation(RailHover.glide, value: grown)

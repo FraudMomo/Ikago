@@ -46,8 +46,8 @@ extension BrowserWindowController {
             // sidebar is docked. The lights glide between the two with the panel.
             let columnX = (BrowserState.sidebarRailWidth - 14) / 2
             let shift = railControls.placeRail(column: (columnX, state.sidebarRowTop + 16), row: (19, state.sidebarRowCenter),
-                                                     expanded: chrome.rail.expanded, fromRow: changesForm == .toColumn)
-            chrome.rail.lightsMoves += 1
+                                                     expanded: chrome.rail.expanded && chrome.rail.effect == .expand,
+                                                     fromRow: changesForm == .toColumn)
             if let host = railControls.hostView { follow(host, change, shift: shift, showing: showing, glide: glide, hides: true) }
             return
         }

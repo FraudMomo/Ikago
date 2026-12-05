@@ -1,10 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// What the icon sidebar's hover effects draw over the page (`RailHover`), in their own window over the browser window
-/// (`RailOverlay`, the same size, so window coordinates match after flipping). Everything here is placed from
-/// `RailHoverModel`'s state, never measured on the fly.
-struct RailHoverLayers: View {
+/// Full Sidebar and Show Names are hosted in the key browser window, where native Liquid Glass renders active.
+struct RailWideLayers: View {
     let state: BrowserState
     let chrome: ChromeModel
     let palette: CommandPaletteModel
@@ -12,14 +10,33 @@ struct RailHoverLayers: View {
 
     var body: some View {
         GeometryReader { geometry in
-            switch state.browserPreferences.railHover {
-            case .expand: RailExpandPanel(state: state, chrome: chrome, palette: palette, size: geometry.size, commands: commands)
-            case .magnify: RailMagnifyLayer(state: state, chrome: chrome, size: geometry.size, commands: commands)
-            case nil: EmptyView()
+            switch chrome.rail.effect {
+            case .expand:
+                RailExpandPanel(state: state, chrome: chrome, palette: palette, size: geometry.size, commands: commands)
+            case .widen:
+                RailWidenPanel(state: state, chrome: chrome, size: geometry.size, commands: commands)
+            case .magnify, nil: EmptyView()
             }
         }
-        // The overlay is a borderless window the browser window's size, square at its corners: clipped to the window's
-        // own rounded shape, nothing it draws (Expand's sidebar sliding in from past the edge) squares the corner off.
+        .allowsHitTesting(chrome.rail.expanded)
+    }
+}
+
+/// Magnify paints separate islands. Its child window keeps the page from receiving their pointer events.
+struct RailMagnifyLayers: View {
+    let state: BrowserState
+    let chrome: ChromeModel
+    weak var commands: BrowserCommands?
+
+    var body: some View {
+        GeometryReader { geometry in
+            if chrome.rail.effect == .magnify {
+                ZStack {
+                    RailMagnifyLayer(state: state, chrome: chrome, size: geometry.size, commands: commands)
+                    RailButtonLabel(state: state, model: chrome.rail)
+                }
+            }
+        }
         .clipShape(RoundedRectangle(cornerRadius: state.isFullScreen ? 0 : Radius.window, style: .continuous))
         .environment(\.colorScheme, state.isDark ? .dark : .light)
     }
@@ -35,9 +52,7 @@ private func flipped(_ rect: CGRect, in size: CGSize) -> CGRect {
 /// Expand: the full sidebar (`SidebarView`) opens over the rail and the page while the pointer is on it, laid out as
 /// when it is always shown: the same top row, address field, essentials, groups and bottom bar, and the same drags
 /// (reorder, into groups, out to split the page). It sits on the rail's frame from when it opened (`anchor`) and is the
-/// sidebar's own width when out (`RailHoverModel.expandWidth`); its edge grows from the rail's while it fades in. The
-/// window's traffic lights move into its top row meanwhile (`positionTrafficLights`) and stay uncovered: the panel has
-/// a hole where they are, and the pointer goes through it to them.
+/// sidebar's own width when out (`RailHoverModel.expandWidth`). AppKit keeps the traffic lights above the sidebar.
 private struct RailExpandPanel: View {
     let state: BrowserState
     let chrome: ChromeModel
@@ -48,9 +63,6 @@ private struct RailExpandPanel: View {
     var body: some View {
         let model = chrome.rail
         let out = model.expanded
-        // Read where the lights are again each time they move (`lightsMoves`): they leave the rail's column for the
-        // sidebar's top row while it is out.
-        let lights = model.shown && model.lightsMoves >= 0 ? model.lightFrames() : []
         if let anchor = model.anchor {
             let rail = flipped(anchor, in: size)
             let full = model.expandWidth()
@@ -62,6 +74,7 @@ private struct RailExpandPanel: View {
                     .environment(\.sidebarOverRail, true)
             }
             .frame(width: full, height: rail.height)
+            .contentShape(Rectangle())
             .opacity(out ? 1 : 0)
             .offset(x: out ? 0 : -RailHover.slide)
             .animation(out ? RailHover.reveal : RailHover.conceal, value: out)
@@ -71,51 +84,44 @@ private struct RailExpandPanel: View {
             .allowsHitTesting(out)
             .position(x: rail.minX + full / 2, y: rail.midY)
             .frame(width: size.width, height: size.height)
-            .mask { LightsHole(lights: lights.map { flipped($0, in: size) }).animation(out ? RailHover.reveal : RailHover.conceal, value: lights) }
         }
     }
 }
 
-/// Everything, less a round hole over each of the window's traffic lights, so only the lights show through, never what
-/// lies around them in the window below. The holes move with the lights as they glide between the rail's column and the
-/// sidebar's row (on the same curve, set by the caller).
-private struct LightsHole: View {
-    let lights: [CGRect]
-    var body: some View {
-        Rectangle().overlay {
-            ForEach(Array(lights.enumerated()), id: \.offset) { _, light in
-                Circle()
-                    .frame(width: light.width + 0.5, height: light.height + 0.5)
-                    .position(x: light.midX, y: light.midY)
-                    .blendMode(.destinationOut)
-            }
-        }
-        .compositingGroup()
-    }
-}
-
-/// Expand's backdrop: what the rail sits on, carried out over the page. The window's frost when the window is
-/// frosted, else the window's color; with Liquid Glass, glass over the color (glass alone would show the page through).
-/// A hairline rim and a shadow while it is out.
+/// The backdrop of Full Sidebar and Show Names carries the docked sidebar's material over the page.
 private struct RailExpandBackdrop: View {
     let state: BrowserState
     let raised: Bool
+    var named = false
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         let colors = state.palette
-        let glass = state.windowIsGlass
+        let glass = state.windowIsGlass && !reduceTransparency
         let shape = RoundedRectangle(cornerRadius: glass ? Radius.card + 4 : Radius.card, style: .continuous)
         ZStack {
             if state.frostedChrome {
-                SidebarVisualEffect(tint: colors.nsTint).overlay(colors.tint.opacity(WindowBackgroundView.frostTint))
+                // Both sidebars use the same frosted material as the docked sidebar.
+                SidebarVisualEffect(tint: colors.nsTint)
+                    .overlay(colors.tint.opacity(WindowBackgroundView.frostTint))
+            } else if glass {
+                // Match the glass over the Space color in the docked sidebar.
+                colors.tint
+                Color.clear.surface(shape, colors)
             } else {
                 colors.tint
-                if glass { Color.clear.surface(shape, colors) }
             }
         }
         .clipShape(shape)
-        .softEdge(shape, colors)
-        .background(CardShadow(shape: shape, color: .black.opacity(raised ? (colors.isDark ? 0.4 : 0.16) : 0), radius: 14, x: 2))
+        .background {
+            if raised {
+                CardShadow(shape: shape, color: .black.opacity(named ? 0.09 : colors.isDark ? 0.4 : 0.16),
+                           radius: named ? 9 : 14, x: 2)
+            }
+        }
+        .overlay {
+            if !named { Color.clear.softEdge(shape, colors).allowsHitTesting(false) }
+        }
     }
 }
 
@@ -183,6 +189,43 @@ private struct RailMagnifyRow: View {
     }
 }
 
+/// Magnify over one of the rail's own buttons: its name on an island just past the rail, level with it, as the tiles
+/// show theirs. Only a label: the pointer goes through the overlay to the button (`RailHoverModel.buttonLabel`).
+private struct RailButtonLabel: View {
+    let state: BrowserState
+    let model: RailHoverModel
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    var body: some View {
+        let colors = state.palette
+        let shape = RoundedRectangle(cornerRadius: Radius.row, style: .continuous)
+        ZStack(alignment: .topLeading) {
+            if let label = model.buttonLabel, let rail = model.surface?.windowRect {
+                Text(label.text).font(.system(size: RailHover.nameSize, weight: .medium)).foregroundStyle(colors.text)
+                    .lineLimit(1)
+                    .padding(.horizontal, 12)
+                    .frame(height: 30)
+                    .background {
+                        if colors.glass && !reduceTransparency {
+                            Color.clear.glassEffect(.regular.tint(colors.tint.opacity(0.35)), in: shape)
+                        } else {
+                            IslandShadow(shape: shape, color: .black.opacity(colors.isDark ? 0.28 : 0.1), radius: 10)
+                            FrostedBacking(shape: shape, colors: colors)
+                        }
+                    }
+                    .fixedSize()
+                    // Just past the rail, the label's middle level with the button's.
+                    .offset(x: rail.maxX + 6, y: label.frame.midY - 15)
+                    .id(label.text)
+                    .transition(.opacity)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .animation(.ikagoQuick, value: model.buttonLabel?.text)
+        .allowsHitTesting(false)
+    }
+}
+
 /// An island's shadow: cast from a shape a point inside its outline and cut out under the island, so the frost stays clear
 /// and nothing shows around its edge (`CardShadow` cuts a point past the outline, which leaves a bright line between a
 /// frosted island and its shadow).
@@ -215,6 +258,7 @@ private struct RailRowContent: View {
     /// Reports the width the island shows.
     let shows: (CGFloat) -> Void
     @State private var natural: CGFloat = 0
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     static let neighbourWidth: CGFloat = 132
 
@@ -252,8 +296,15 @@ private struct RailRowContent: View {
         .frame(height: height)
         .background { if active { shape.fill(colors.selected.opacity(model.strength)) } }
         // No outline: the frost alone says where the island is, and a soft shadow lifts it off the page.
-        .background { FrostedBacking(shape: shape, colors: colors, amount: frost) }
-        .background(IslandShadow(shape: shape, color: .black.opacity((colors.isDark ? 0.28 : 0.1) * frost), radius: 6 + 8 * scale))
+        // Liquid Glass while glass is on, like the app's other floating surfaces; else frosted with a soft shadow.
+        .background {
+            if colors.glass && !reduceTransparency {
+                Color.clear.glassEffect(.regular.tint(colors.tint.opacity(0.35)), in: shape).opacity(min(1, frost * 3))
+            } else {
+                IslandShadow(shape: shape, color: .black.opacity((colors.isDark ? 0.28 : 0.1) * frost), radius: 6 + 8 * scale)
+                FrostedBacking(shape: shape, colors: colors, amount: frost)
+            }
+        }
         .contentShape(shape)
         // Hidden until measured: an island of unknown width drew full length for a frame before it was cut.
         .opacity(natural == 0 ? 0 : 1)
@@ -269,10 +320,7 @@ private struct RailRowContent: View {
         }
     }
 
-    private var tabItem: TabItem? {
-        if case .tab(let id) = item.key.kind { return state.tab(id) }
-        return nil
-    }
+    private var tabItem: TabItem? { info.tab }
 
     private func title(_ colors: Palette) -> some View {
         HStack(spacing: 6) {
@@ -291,23 +339,42 @@ private struct RailRowContent: View {
         return false
     }
 
-    private var name: String {
-        switch item.key.kind {
+    private var info: RailItemInfo { RailItemInfo(state: state, kind: item.key.kind, commands: commands) }
+    private var name: String { info.name }
+    private var detail: String? { info.detail }
+    private func activate() { info.activate() }
+    private var menu: some View { info.menu }
+}
+
+/// What a rail item is and does, for the rows that stand in for its tile (Magnify's islands, Widen's rows): its name,
+/// a detail (a group's tab count), what a click does, and its menu.
+@MainActor
+struct RailItemInfo {
+    let state: BrowserState
+    let kind: RailItemKind
+    weak var commands: BrowserCommands?
+
+    var name: String {
+        switch kind {
         case .tab(let id): state.tab(id)?.displayTitle ?? ""
         case .folder(let id): state.folders.first { $0.id == id }?.name ?? ""
         case .newTab: "New Tab"
         }
     }
 
-    private var detail: String? {
-        guard case .folder(let id) = item.key.kind, let folder = state.folders.first(where: { $0.id == id }) else { return nil }
+    var detail: String? {
+        guard case .folder(let id) = kind, let folder = state.folders.first(where: { $0.id == id }) else { return nil }
         if folder.isClosed == true { return "Hidden" }
-        let count = state.tabs(inSubtree: folder).count
-        return "\(count)"
+        return "\(state.tabs(inSubtree: folder).count)"
     }
 
-    private func activate() {
-        switch item.key.kind {
+    var tab: TabItem? {
+        if case .tab(let id) = kind { return state.tab(id) }
+        return nil
+    }
+
+    func activate() {
+        switch kind {
         case .tab(let id):
             if NSEvent.modifierFlags.contains(.option) { commands?.peekTab(id) } else { state.select(id) }
         case .folder(let id):
@@ -317,14 +384,50 @@ private struct RailRowContent: View {
         }
     }
 
-    @ViewBuilder private var menu: some View {
-        switch item.key.kind {
+    @ViewBuilder var menu: some View {
+        switch kind {
         case .tab(let id):
             if let tab = state.tab(id) { TabContextMenu(tab: tab, state: state, commands: commands) }
         case .folder(let id):
             if let folder = state.folders.first(where: { $0.id == id }) { FolderContextMenu(folder: folder, state: state, commands: commands) }
         case .newTab:
             EmptyView()
+        }
+    }
+}
+
+// MARK: - Widen
+
+/// A wide copy of the icon rail with labels and the full sidebar’s tab rows.
+private struct RailWidenPanel: View {
+    let state: BrowserState
+    let chrome: ChromeModel
+    let size: CGSize
+    weak var commands: BrowserCommands?
+
+    var body: some View {
+        let model = chrome.rail
+        let out = model.expanded
+        if let anchor = model.anchor {
+            let rail = flipped(anchor, in: size)
+            let full = max(model.expandWidth(), rail.width)
+            ZStack(alignment: .leading) {
+                RailExpandBackdrop(state: state, raised: out, named: true)
+                    .allowsHitTesting(false)
+                SidebarRail(state: state, chrome: chrome, commands: commands, namedWidth: full)
+                    .frame(width: full, height: rail.height)
+                    .frame(width: out ? full : rail.width, alignment: .leading)
+                    .clipped()
+            }
+            .frame(width: out ? full : rail.width, height: rail.height)
+            .contentShape(Rectangle())
+            .opacity(out ? 1 : 0)
+            .animation(out ? RailHover.reveal : RailHover.conceal, value: out)
+            .offset(x: rail.minX, y: rail.minY)
+            .frame(width: size.width, height: size.height, alignment: .topLeading)
+            .opacity(model.shown ? 1 : 0)
+            .animation(nil, value: model.shown)
+            .allowsHitTesting(out)
         }
     }
 }

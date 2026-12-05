@@ -39,8 +39,8 @@
   the window: the page a rounded card on the window's surface, and for Top Tabs running to the window's edges, with its address
   style (`FigureTabRow`, `FigureCard`, `TabRowStyle`'s shapes), so a change to the window's look changes them too. The agent chip and the update card are the
   top-right stack's first items; with the full sidebar docked they are footer cards in the sidebar's own host instead
-  (`tabs-and-sidebar.md`). The only exception is the icon rail's hover
-  effects (`RailOverlay`), a click-through child window (see `tabs-and-sidebar.md`).
+  (`tabs-and-sidebar.md`). Full Sidebar Expand and Show Names use the browser window for active Liquid Glass.
+  The page's AppKit tracking region stops at the sidebar's edge. Magnify uses a click-through child window (`RailOverlay`).
 - **Toolbar controls** come from `state.chromeLayout` (`ChromeLayout`, `ChromeItem`): the person places them in Settings
   ▸ Customize, in twelve places (`ChromeZone`): the sidebar's top row (beside the traffic lights and at its end) and
   bottom row, the Top Tabs toolbar's left and right and the tab row's start and far end (one family; Tab Groups placed

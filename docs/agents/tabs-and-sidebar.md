@@ -43,7 +43,7 @@
   turning glass off left the selection as glass.
 - **Fixed design.** Most of the look is fixed, not a setting: the sidebar is on the left, no gap between sidebar and
   page (`sidebarGap`), the Top Tabs bar 34 pt (`tabsToolbarHeight`), the
-  address Full Width or Page Title. Groups have a switch, Color pill (`groupsAsPills`): pills in tinted cards, or a
+  address style (Address Field or Site and Title). Groups have a switch, Color pill (`groupsAsPills`): pills in tinted cards, or a
   small marker in a folder list; and, with pills, Color edge (`groupsShowColorEdge`, saved as
   `BrowserPreferences.groupColorEdge`, nil = shown): the 3 pt bar of the group's color along the pill's leading edge.
   The Agents group draws no edge. No tab counts. Essentials have three or four columns. A setting that is removed keeps
@@ -114,31 +114,61 @@
   place at once. Icons ↔ Full swaps the lights between Ikago's and the system's without a glide.
   AppKit ignores `miniaturize` while the window's own Minimize button is hidden or clear, as it is on the rail: the
   drawn Minimize shows it for the call (`minimizeBehindDrawnLights`). The drawn lights take a window's first click,
-  like the system's.
+  like the system's. One hover region spans the whole control group, including the gaps between buttons.
+- **The hover sidebar backdrop** (`RailExpandBackdrop`) uses the docked sidebar's frost when translucent, Liquid
+  Glass over the Space's color when glass covers the window, or the Space's color alone. Full Sidebar Expand and Show
+  Names live in the browser's own SwiftUI tree so macOS draws their native glass as active when the window is key.
+  The page's AppKit host moves the leading edge of its tracking region to the sidebar's trailing edge without
+  moving or resizing the page. AppKit's traffic lights sit above the shell and keep receiving input.
+  The debug driver's `windowstack`, `railhoverat`, `railcloseprobe` and `railwatch` compose the browser's own window
+  and children. `railhoverchecks` checks the viewport edges and hit-tests the covered and exposed page before,
+  during and after the sidebar is open.
+- **Show Names** (`RailHoverEffect.widen`) opens a wide `SidebarRail` over the page. The icon, name and selection
+  share one tile in the outline or essentials column. Section changes, scrolling and drags use the rail's layout.
+  When the section handle toggles pins and groups, the pin strip clips to its animated height and the outline
+  applies the restored rows together. Animating each child as its parent reappeared made labels cross.
+  The divider spans the named rows. Spaces and toolbar controls open into labeled buttons. With Liquid Glass on,
+  pinned tiles and the footer have their own native glass. Named rows reuse the full sidebar’s tabs, group headers
+  and New Tab label while keeping icons in the rail column. Show Names stores an Expand fallback for older releases
+  using the same profile. Its sidebar holds and closes like Full Sidebar, and the traffic lights stay in place.
 - **Magnify reaches the list's tiles** through `SidebarOutlineController.railHover`, a property of its own: SwiftUI didn't
   update the list for an environment change alone, and an environment kept and read back later (a row made when a group
-  opens) came back without it. Under Magnify the rail's own buttons grow in place on hover (`RailButtonGrow`): the
-  overlay lets the pointer through over them, so its copy can't grow them. Which button is grown is
+  opens) came back without it. Under Magnify the rail's own buttons (the sidebar button, the controls, the Spaces) grow a
+  little and take a hover fill in place (`RailButtonGrow`), and their name shows on an island just past the rail
+  (`RailButtonLabel`, from `RailHoverModel.buttonLabel`): the overlay lets the pointer through over them, so its copy
+  can't draw them, and the overlay window shows for the label alone too (`syncOverlay`). Which button is hovered is
   `RailHoverModel.hoveredButton`, read from the polled pointer with everything else: a button's own SwiftUI hover
   missed its exit when the overlay covered it or the app went to the background, and stayed grown.
-- **Magnify's look.** A small peak (`RailHover.largest` 1.25, one neighbour either side at 1.1, `Animation.ikago`).
+  The effect closing onto a button keeps the pointer read (`RailHoverModel.phase` going idle stops the timer only off
+  the buttons), or the button's hover went with the timer and came back only when the pointer moved.
+- **A rail row's coordinate space** (`RailSpace`, kept per outline node in `SidebarOutlineList.railSpaces`) belongs to
+  the row's cell in the window. A rebuilt list (a layout or setting change) hands the space to a new cell while the old
+  one, out of the window, can still update: `RailSpaceAnchor` takes the space only for a view in a window, or Magnify
+  measured rows against a detached view and skipped their tiles until the sidebar was expanded and folded again.
+- **Magnify's look.** A small peak (`RailHover.largest` 1.15, one neighbour either side at 1.05, `Animation.ikago`), stepping
+  from tile to tile. In a gap on the rail (the line above New Tab, between sections) it stays on its tile: letting go
+  there made the islands vanish in one frame and the effect close and open again as the pointer crossed it. A continuous Dock-like lens (every item grown by its distance from the pointer, islands scaled with
+  it) was tried and dropped: at a Dock's sizes the islands overlap on a 40 pt pitch.
   Icons are laid out at their grown size (`RailMagnifyIcon` hands its content the size), never `scaleEffect`ed: a
-  scaled bitmap is blurry. Each item sits on an island (`RailRowContent`): `FrostedBacking` (UI/Design/SidebarMaterial)
-  in proportion to the growth (`RailHover.frost`), no outline (not Liquid Glass, whose rim showed while it faded in, and
-  not `CardShadow`, whose cut leaves a bright line round a see-through card: `IslandShadow` cuts exactly at the
-  outline), as tall as the grown icon plus `islandInset` all round, with the name at `nameSize` × the same scale and
-  one font weight (a weight that flips between names flickered). The rail's own tile chrome (glass, highlight) fades
+  scaled bitmap is blurry. Each item sits on an island (`RailRowContent`): Liquid Glass while glass is on (faded with
+  the growth), else `FrostedBacking` (UI/Design/SidebarMaterial) in proportion to the growth (`RailHover.frost`), no
+  outline (not `CardShadow`, whose cut leaves a bright line round a see-through card: `IslandShadow` cuts exactly at the
+  outline), never shorter than its 36 pt tile (`islandHeight`; shorter, the tile's top and bottom showed), with the name
+  at `nameSize` and one font weight (a weight that flips between names flickered). The rail's own icons stay hidden
+  for as long as the overlay covers them and come back at once (never inside the tile's fade) in the update that takes
+  the copy away. The overlay window goes a turn later, and only after the browser window has drawn and committed
+  that update (`RailOverlay.show`: `displayIfNeeded`, `CATransaction.flush`): the window's alpha reaches the window
+  server at once, the views' changes only when the transaction commits. Faded back in under the shrinking copy both
+  drew (brighter); hidden before the rail had drawn there was a frame with neither (a blink). The rail's own tile chrome (glass, highlight) fades
   under an island (`railTileChrome`), or its rim shows through the frost. Magnify's tab tiles take no hover fill of
   their own (`quietHover`). Magnify ignores `holdsChrome` (an address being typed, Downloads open): it kept the
   islands open; only Expand's sidebar holds still for it. `SidebarHover` always clears on exit; only entering waits
   for the list to be still.
-- **Rail hover effects** (Magnify, Expand) are one state machine (`RailHoverModel.phase`) drawn in a click-through child
-  window (`RailOverlay`). The window server sends pointer moves only where a child window draws, so pages under it don't
-  see hovers. Expand opens from anywhere on the rail and its full sidebar slides in whole; Magnify lets clicks through
-  to the rail's own buttons. Look at the graph in its doc comment before changing it.
-  Magnify draws a copy of the rail in that window while the rail's own icons step aside. Only the real rail's icons
-  register with the model; the copy's icons grow by the real rail's keys (`RailMagnify`), or nothing grows on screen.
-  The driver's `railpoint` steps and the checks start the machine directly, so they don't cover real pointer tracking.
+- **Rail hover effects** use one state machine (`RailHoverModel.phase`). Full Sidebar expands from anywhere on the rail
+  and its sidebar slides in whole. Magnify uses a click-through child window (`RailOverlay`): the window server sends it
+  pointer moves where its islands draw, and the rail's own buttons keep their clicks. Magnify draws a copy of the rail
+  while the rail's own icons step aside. Only the real rail's icons register with the model; the copy's icons grow by
+  the real rail's keys (`RailMagnify`). Look at the graph in the model's doc comment before changing it.
 - **Top Tabs** (`SidebarTopTabs`, `TabsToolbar`): the Space's tabs above the page card, groups as chips, an optional rail
   of pins and groups. The strip of tabs is the window's surface and the sheet (the active tab and the toolbar,
   `Palette.tabSheet`) is lighter than it in both modes, as in Chrome: white over the Space's color in light, the Space's
@@ -152,8 +182,8 @@
   inside) carries the hairline up the arch and down, so tab and card are one shape with no line across the tab's base.
   Inactive tabs are pills on the surface with a hover fill, no dividers. The + after the tabs is a glass circle (`glassControl`) with glass on. A group's colored outline replaces the arch's
   hairline on its active tab, and the line under its tabs and chip is as before. The styles differ only in the address
-  bar, which is the card's own color in both (`BrowserState.cardBarColor`, also the pane bars in split view): Full Width
-  has a filled field with the whole address; Page Title has no field at rest, the page's title and site as words on the
+  bar, which is the card's own color (`BrowserState.cardBarColor`, also the pane bars in split view): Address Field
+  has a filled field with the whole address, and Site and Title has the page's title and site as words on the
   bar, and a soft fill on hover.
   In split view `pageTopIsSquare` is false: each pane has its own bar and rounds all its corners. `LayoutSwitch.set` changes layouts in one frame with a cross-fade.
 - **Groups in the tab row.** `TopRowEntry.row` orders the row from `TabRowGroupOrder` (`BrowserPreferences.tabRowGroups`,
@@ -200,12 +230,23 @@
   on `position.x` (12 s, 30 fps at most). The render server does all of it: nothing runs per frame and no SwiftUI body
   re-runs. The animation is removed while the window is hidden or covered (occlusion) and with Reduce Motion (then it is
   the still rainbow), and every instance starts at the same point of the period so they flow as one. Never put it in a
-  `TimelineView`. It takes no hits. `rainbowInk()` draws text or a symbol in it (a picture, `drawsPicture`, gets the still
-  gradient: a lifted row can't hold an AppKit view). The header and chip are solid, black in dark mode and white in
-  light, with plain ink on them (`AgentsGlow.fill` / `ink`); the rainbow shows as `AgentsGlow` behind the shape: a blurred
-  `RainbowFlow(breathes: true)` (it also fades between 45 % and full over 4.5 s) reaching `AgentsGlow.reach` past the edge,
-  stronger in dark mode. A row clips, so the sidebar header's shape is inset by `reach` in its row; the chip's sits in
-  the row's margin. The sparkle (no agent yet) is `rainbowInk()`. In Top Tabs the line under the group's chip and
+  `TimelineView`. Anything that repeats forever and stays on screen is a `RenderServerView` (`UI/Design/`, the base of
+  `RainbowFlowView` and `AgentPulseView`: it removes the animation while the window is hidden or `animates` is off), never
+  a SwiftUI `repeatForever`, which evaluated the window's views on every frame: the working badge's pulse did
+  (`AgentPulse` now), about 20 % of a core in Ikago and 25 points more in WindowServer for as long as an agent had an
+  action open (`begin` without `end`); measured with `sample` (the main thread in `ViewGraphRootValueUpdater.render` every
+  frame), and 0 % after. `agentpulsechecks` guards it. `RainbowFlow` takes no hits. `rainbowInk()` draws text or a symbol in it (a picture, `drawsPicture`, gets the still
+  gradient: a lifted row can't hold an AppKit view). The header and chip are a solid shape, deep black in dark mode and white in light, with plain ink
+  (`AgentsLook.fill` / `ink`, `AgentsBackdrop`). The glow is only for work: while an agent is using one of the group's
+  tabs (`AgentActivity.isUsing`: driven, not resting, not paused) `AgentsGlow` sits behind the shape, a blurred
+  `RainbowFlow(breathes: true)` (it also fades between 45 % and full over 4.5 s) reaching `AgentsLook.reach` past the
+  edge, stronger in dark mode, and the shape's own edge is feathered (`AgentsLook.feather`: the fill seen through a
+  blurred, slightly smaller copy of itself) so black or white melts into the glow with no hard line. Idle, the glow view
+  is not in the tree (so no Core Animation animation runs at all), the edge is crisp, and the shape grows into the room
+  the glow took: a row clips, so the sidebar header's shape is inset by `reach` only while the glow shows, and is the
+  size of the other groups' pills when idle (`.ikago`, none with Reduce Motion, both ways); the chip's sits in the row's
+  margin. The sparkle (no
+  agent yet) is `rainbowInk()`. In Top Tabs the line under the group's chip and
   tabs and the active tab's outline are one still rainbow: `SidebarTopTabs.groupSlices` gives each entry its x-range within
   its group (chip slot plus item widths) and `TopBarGroupLine.slice` draws `AgentsGradient.slice` of it.
   **Hide button** (`AgentsHideButton`): while the pointer is over the header or chip, a small round button (20 pt in the
@@ -262,6 +303,15 @@
   - `UpdatedPill`: after an update installed (`WhatsNew`, which `UpdatePrompt.install` fills), "Updated · Ikago x.y" with
     What's New, which opens `WhatsNewSheet` over the window. Closing it or opening the notes ends it
     (`WhatsNew.dismiss`); Ikago ▸ What's New in Ikago keeps the notes for that version.
+- **The rail's line** above New Tab (`RailSectionHandle`) turns into a chevron on hover; a click hides the Space's
+  pinned tabs (`setRailPinsHidden`, saved as `SpaceProfile.railHidesPins`, the rail only) and groups
+  (`setSpaceGroupsHidden`, shared with the full sidebar) or shows them again, and its menu does each alone. While any is
+  hidden the chevron stays, pointing down. Choosing a pinned tab shows the pins again (`reopenFolderIfClosed`). So
+  people find it, the chevron shows and nods as the rail comes on screen, then goes back into the line. Under Magnify
+  the overlay takes every click over the rail, so the copy's handle is the live one (the rail's steps aside while
+  covered); drawn at opacity 0 it wasn't hit-tested, and a click there did nothing.
+- **The rail's Spaces** column shows only where Spaces is placed (Customize ▸ Icons-only sidebar, top or bottom), one
+  button per Space with more than one; not placed, the rail has none (switch with a swipe or the shortcuts).
 - **The groups bar** (`SidebarGroupsBar`) sits at the foot of the essentials row whenever the Space lists groups, so it
   floats with the grid. On hover: Fold / Unfold every group (`BrowserState.setSpaceGroupsOpen`), Tuck Groups Away
   (`setSpaceGroupsHidden`, saved as `SpaceProfile.hidesGroups`) and Hide All Groups (`TabGroupsMenu.hideAll`, the Tab
@@ -293,6 +343,8 @@
   `BrowserPreferences.spacesCollapsed` (optional, nil = all shown, as before) through `BrowserState.spacesCollapsed`: it
   is saved because a person who folds the row wants it to stay folded. Clicking a small dot switches to its Space and
   the row follows (the old current one folds, the new one opens, on `.ikago`; none with Reduce Motion for the toggle).
+  The icon rail's Spaces column shares the setting: folded, it shows the current Space alone (no dots, a column has
+  no room to spare), and a Space is dragged to a new place only while they all show.
   Reordering takes each dot's own length (`spaceReorder(extents:)`): the nearest slot wins, and the dots passed move by
   the dragged one's length. Tabs still drop on a small dot.
 - **Space order** is `BrowserState.spaces` (`moveSpace`). The sidebar dots, the rail's column and Manage Spaces' rows
@@ -379,7 +431,9 @@
   0×0). Corner flipping follows the view's own `isFlipped`, not the layer's.
 - **Tab drags never use plain text** on the pasteboard: web views would take it.
 - Checks: `groupsmotionchecks` captures the window while groups show again, fold and open (pill spacing at every frame,
-  no jump at the end), and covers Hide All Groups and the color edge. `outlinechecks` tests the rule without the list. `outlinebugchecks`, `outlinedropchecks`,
+  no jump at the end), and covers Hide All Groups and the color edge. `spacebarchecks` covers the collapsed Space dots (the
+  row's drawn motion, saving, switching from a small dot, the reorder rule); `agentpulsechecks` the badge pulse's cost;
+  `glasslaunchchecks` (first in a launch) that the selected row's glass is drawn from the first frames as after a toggle. `outlinechecks` tests the rule without the list. `outlinebugchecks`, `outlinedropchecks`,
   `outlinedragchecks`, `outlinestresschecks` and the `rail…` variants drive the real outline with a pretend drag;
   `IKAGO_SHOTS=<folder>` saves window shots of the bug cases. The stress run checks every drop against the rule and
   the outline against the model. A pretend drag goes through `draggingEntered` to `performDragOperation` and

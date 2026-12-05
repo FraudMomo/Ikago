@@ -1,11 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// The window the icon sidebar's Expand is drawn in (`RailHover`): borderless, transparent, a child of the browser
-/// window and exactly its size, so both share coordinates. The window server gives it the pointer only where it draws,
-/// so the page under the wider rail gets no moves and stops hovering, and everywhere else the browser window gets the
-/// pointer as if it weren't there. It is put in place, invisible, as the pointer arrives on the rail and shown only
-/// while the effects show (`RailHoverModel.shown`).
+/// Magnify's window is a transparent child of the browser window, so they share coordinates. The window server
+/// gives it the pointer only where it draws. The two wider sidebars live in the browser window for active Liquid Glass.
 @MainActor
 final class RailOverlay {
     private let panel: RailOverlayPanel
@@ -24,6 +21,7 @@ final class RailOverlay {
         panel.animationBehavior = .none
         panel.acceptsMouseMovedEvents = true
         panel.collectionBehavior = [.fullScreenAuxiliary, .ignoresCycle]
+        panel.appearanceSource = parent
         let host = RailOverlayHost(rootView: content)
         host.sizingOptions = []
         panel.contentView = host
@@ -43,7 +41,6 @@ final class RailOverlay {
         fit()
         panel.alphaValue = 0
         panel.ignoresMouseEvents = true
-        panel.appearance = parent.effectiveAppearance
         parent.addChildWindow(panel, ordered: .above)
         panel.orderFront(nil)
     }
@@ -54,7 +51,12 @@ final class RailOverlay {
             prepare()
             fit()
             panel.alphaValue = 1
-        } else {
+        } else if isShown {
+            // What the overlay covered (the rail's own icons, back in this update) is drawn and committed first: the
+            // window's alpha reaches the window server at once, the views' changes only when the transaction commits,
+            // so hidden first there was a frame with neither and the icons blinked.
+            parent?.displayIfNeeded()
+            CATransaction.flush()
             panel.alphaValue = 0
             panel.ignoresMouseEvents = true
         }

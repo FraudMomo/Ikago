@@ -13,9 +13,16 @@ enum RailHoverChecks {
             print("IKTEST railhover \(value ? "PASS" : "FAIL") \(title)")
             if !value { failures += 1 }
         }
+        var preferences = BrowserPreferences()
+        preferences.railHoverEffect = .widen
+        let encoded = try? JSONEncoder().encode(preferences)
+        let fields = encoded.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        let decoded = encoded.flatMap { try? JSONDecoder().decode(BrowserPreferences.self, from: $0) }
+        check(fields?["railHover"] as? String == "expand" && decoded?.railHoverEffect == .widen,
+              "Show Names saves an Expand fallback for older Ikago versions")
         let state = browser.state, chrome = browser.chrome, model = chrome.rail
         let prefs = state.browserPreferences
-        let saved = (prefs.railHover, prefs.sidebarCompact, state.sidebarVisible, prefs.sidebarTopTabs, prefs.sidebarEdgePeek)
+        let saved = (prefs.railHoverEffect, prefs.sidebarCompact, state.sidebarVisible, prefs.sidebarTopTabs, prefs.sidebarEdgePeek)
         // A Space of its own, so every tile is on screen whatever earlier checks left: the list only makes the rows it
         // shows, and only those register.
         let home = state.activeSpaceID
@@ -42,9 +49,9 @@ enum RailHoverChecks {
         let settled = Duration.milliseconds(900)
 
         // Magnify: open on the rail with a row for the tile under the pointer; idle once it leaves.
-        state.browserPreferences.railHover = nil
+        state.browserPreferences.railHoverEffect = nil
         try? await Task.sleep(for: .milliseconds(600))
-        state.browserPreferences.railHover = .magnify
+        state.browserPreferences.railHoverEffect = .magnify
         try? await Task.sleep(for: .milliseconds(900))
         check(model.surface?.windowRect != nil, "the rail is followed")
         // Turned on while the rail is showing, Magnify reaches every icon, not only the essentials: the list's tiles,
@@ -52,9 +59,9 @@ enum RailHoverChecks {
         let growable = model.registeredForCheck
         check(made.allSatisfy { id in growable.contains(.tab(id)) } && growable.contains(.newTab),
               "Magnify turned on in the rail grows the list's tabs and New Tab")
-        // The first tile under the traffic lights (an essential, or New Tab without any); the next is just below it.
-        // (Below the sidebar button when it sits at the top: a 32 pt tile and the 8 pt gap.)
-        let top = SidebarRail.lightsHeight + 8 + (SidebarRail.togglesAtTop(state) ? 40 : 0) + 16
+        // Toolbar placement can move the first tile down. Aim at the tile the list actually drew.
+        let railTop = model.surface?.windowRect?.maxY ?? 0
+        let top = railTop - (model.growableTilesForCheck.first?.tile.midY ?? railTop)
         point(onRail: true, effect: .magnify, fromTop: top)
         try? await Task.sleep(for: .milliseconds(400))
         let pointerY = (model.surface?.windowRect?.maxY ?? 0) - top
@@ -126,12 +133,12 @@ enum RailHoverChecks {
         // as its icon grown plus the same room all round.
         check(RailHover.frost(scale: RailHover.largest) == 1 && RailHover.frost(scale: RailHover.neighbour) < 1
               && RailHover.frost(scale: RailHover.neighbour) > 0 && RailHover.frost(scale: 1) == 0, "frost is strongest on the hovered island")
-        check(RailHover.islandHeight(iconSize: 16, scale: RailHover.largest) == 16 * RailHover.largest + 2 * RailHover.islandInset,
-              "the island is as tall as the grown icon plus equal room")
+        check(RailHover.islandHeight(iconSize: 16, scale: RailHover.largest) >= 36 && RailHover.islandHeight(iconSize: 30, scale: RailHover.largest) == 30 * RailHover.largest + 2 * RailHover.islandInset,
+              "the island covers its tile, and a large icon with equal room")
 
         // Magnify never stays open for the window's other controls (an address in use, the downloads list): its islands
         // go with the pointer. (Expand's sidebar holds still for them, and that is its own business.)
-        state.browserPreferences.railHover = .magnify
+        state.browserPreferences.railHoverEffect = .magnify
         try? await Task.sleep(for: .milliseconds(400))
         chrome.showDownloads = true
         point(onRail: true, effect: .magnify, fromTop: top + 50)
@@ -150,8 +157,48 @@ enum RailHoverChecks {
         try? await Task.sleep(for: settled)
         check(again && model.phase == .idle && model.hovered == nil && !model.overlayOnScreen, "Magnify clears when the pointer is gone from the window")
 
+        // Both wide sidebars sit in the key window. The page's AppKit viewport follows their edge while keeping
+        // the page's window position and size fixed. Check hit testing at points on both sides of that edge.
+        if let window = browser.window, let root = window.contentView {
+            let page = browser.content.view
+            func hitsPage(_ point: NSPoint) -> Bool {
+                var hit = root.hitTest(root.convert(point, from: nil))
+                while let view = hit, view !== page { hit = view.superview }
+                return hit === page
+            }
+
+            for effect in [RailHoverEffect.widen, .expand] {
+                state.browserPreferences.railHoverEffect = effect
+                try? await Task.sleep(for: .milliseconds(400))
+                let pageFrame = page.convert(page.bounds, to: nil)
+                let covered = NSPoint(x: pageFrame.minX + 30, y: pageFrame.midY)
+                let exposed = NSPoint(x: pageFrame.midX, y: pageFrame.midY)
+                check(hitsPage(covered), "\(effect) starts with the page available under the sidebar's future position")
+                point(onRail: true, effect: effect)
+                try? await Task.sleep(for: settled)
+                let outlineInBrowser = SidebarOutlineController.made.allObjects.contains {
+                    $0.outlineView.window === window && (effect == .widen ? $0.rail?.namedWidth != nil : $0.rail == nil)
+                }
+                check(model.expanded && outlineInBrowser, "\(effect) renders in the browser window for active glass")
+                let trackingEdge = page.superview.map { $0.convert($0.bounds, to: nil).minX }
+                check(!hitsPage(covered) && hitsPage(exposed) && trackingEdge == model.widePanelFrame?.maxX,
+                      "\(effect) limits the page's input region to the area beside the sidebar")
+                check(page.convert(page.bounds, to: nil) == pageFrame, "\(effect) keeps the page's size and position")
+                if let controls = browser.railControls.hostView,
+                   let light = browser.railControls.lightRects(in: window).first {
+                    var hit = root.hitTest(root.convert(NSPoint(x: light.midX, y: light.midY), from: nil))
+                    while let view = hit, view !== controls { hit = view.superview }
+                    check(hit === controls, "\(effect) leaves the traffic lights above the sidebar")
+                }
+                point(onRail: false, effect: effect)
+                try? await Task.sleep(for: settled)
+                check(model.phase == .idle && !model.covered && hitsPage(covered),
+                      "\(effect) restores the page's input region when it closes")
+            }
+        }
+
         // Expand: out on the rail, always back to idle once the pointer leaves.
-        state.browserPreferences.railHover = .expand
+        state.browserPreferences.railHoverEffect = .expand
         try? await Task.sleep(for: .milliseconds(400))
         var back = true
         for _ in 0..<3 {
@@ -164,17 +211,8 @@ enum RailHoverChecks {
         }
         check(back, "Expand widens on the rail and goes back to idle every time the pointer leaves")
 
-        // The rail's traffic lights take clicks through the wider rail: over them the overlay lets the pointer through.
         point(onRail: true, effect: .expand)
         try? await Task.sleep(for: .milliseconds(300))
-        let takes = model.passingThrough == false
-        if let lights = model.lightsRect() {
-            model.pretendPointer = .some(NSPoint(x: lights.midX, y: lights.midY))
-            try? await Task.sleep(for: .milliseconds(100))
-            check(takes && model.expanded && model.passingThrough == true, "over the traffic lights the wider rail lets clicks through")
-        } else {
-            check(false, "the rail holds the traffic lights")
-        }
         // A tab dragged out of Expand's sidebar over the page: the effect stays out, but the overlay lets the drag through
         // to the browser window (split view's targets); back over the sidebar it takes it again.
         if let rail = model.surface?.windowRect, let window = browser.window, let id = made.first {
@@ -224,7 +262,7 @@ enum RailHoverChecks {
         let buttonNames = ["rail-sidebar-toggle", "rail-foot-tabGroups"]
         if let content = browser.window?.contentView {
             for effect in [RailHoverEffect.magnify] {
-                state.browserPreferences.railHover = effect
+                state.browserPreferences.railHoverEffect = effect
                 try? await Task.sleep(for: .milliseconds(400))
                 for name in buttonNames {
                     guard let frame = LayoutChecks.frames[name] else { check(false, "the rail shows \(name)"); continue }
@@ -290,9 +328,27 @@ enum RailHoverChecks {
         check(peekOut && model.phase == .idle && !model.overlayOnScreen && !chrome.peeking,
               "Top Tabs: Expand on the slid-in rail goes back and the rail slides away")
 
+        // The rail's line hides its pinned tabs: the pinned one in use moves off, choosing a pinned tab brings them back,
+        // and a session saved before the setting restores with them shown.
+        LayoutSwitch.set(tabs: false, state: state)
+        if made.count >= 2 {
+            state.togglePin(made[0])
+            state.select(made[0])
+            state.setRailPinsHidden(true)
+            let hidden = state.hidesRailPins && state.activeTab?.pinned == false
+            state.select(made[0])
+            check(hidden && !state.hidesRailPins, "hiding pinned tabs in the rail moves off one, and choosing one shows them again")
+            state.setRailPinsHidden(true)
+            let encoded = (try? JSONEncoder().encode(state.activeSpace)).flatMap { try? JSONDecoder().decode(SpaceProfile.self, from: $0) }
+            check(encoded?.railHidesPins == true, "hidden pinned tabs are saved with the Space")
+            state.setRailPinsHidden(false)
+            check(state.activeSpace.railHidesPins == nil, "shown again, the Space keeps no setting")
+            state.togglePin(made[0])
+        }
+
         for id in made { state.closeTab(id) }
         LayoutSwitch.set(tabs: saved.3 == true, state: state)
-        state.browserPreferences.railHover = saved.0
+        state.browserPreferences.railHoverEffect = saved.0
         state.browserPreferences.sidebarCompact = saved.1
         state.sidebarVisible = saved.2
         state.browserPreferences.sidebarEdgePeek = saved.4

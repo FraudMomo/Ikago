@@ -30,6 +30,7 @@ struct TabGroupsButton: View {
                 // A menu's label: glass under it doesn't see the pointer, so the fill shows on glass too.
                 .chromeHover(Circle(), colors, glass: false)
                 .contentShape(Circle()).glassControl(Circle(), colors)
+                .namedRailControl(colors)
         }
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
         .help(hidden.isEmpty ? "Tab Groups" : "Tab Groups · \(hidden.count) hidden")

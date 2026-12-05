@@ -106,11 +106,11 @@ struct SidebarSettingsSection: View {
                 // Only with an icon sidebar: on screen, or hidden and sliding in from the window's edge.
                 if state.sidebarMode == .icons || (state.sidebarMode == .hidden && (state.usesTabsLayout || state.browserPreferences.sidebarCompact == true)) {
                     PageDivider()
-                    PageRow(title: "Icon sidebar on hover", subtitle: "Grow the icons near the pointer, or open the full sidebar over the page",
-                            figure: AnyView(RailHoverFigure(effect: state.browserPreferences.railHover, colors: state.palette))) {
+                    PageRow(title: "Icon sidebar on hover", subtitle: "Grow the icons near the pointer, show their names beside them, or open the full sidebar over the page",
+                            figure: AnyView(RailHoverFigure(effect: state.browserPreferences.railHoverEffect, colors: state.palette))) {
                         SettingsMenu(selection: Binding(
-                            get: { state.browserPreferences.railHover },
-                            set: { state.browserPreferences.railHover = $0 }
+                            get: { state.browserPreferences.railHoverEffect },
+                            set: { state.browserPreferences.railHoverEffect = $0 }
                         ), options: [(nil, "Off")] + RailHoverEffect.allCases.map { (Optional($0), $0.name) })
                     }
                 }

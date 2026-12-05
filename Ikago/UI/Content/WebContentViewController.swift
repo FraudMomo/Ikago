@@ -21,6 +21,9 @@ final class WebContentViewController: NSViewController {
     /// False while the user types in the address/command bar: don't hand the keyboard to the page.
     var shouldFocusPage: () -> Bool = { true }
 
+    /// Local event monitors still see events routed to a sidebar drawn above this page in the same window.
+    var pageIsCovered: (NSPoint) -> Bool = { _ in false }
+
     init(state: BrowserState) {
         self.state = state
         super.init(nibName: nil, bundle: nil)
@@ -78,7 +81,7 @@ final class WebContentViewController: NSViewController {
         // In split view, clicking into a pane focuses its tab (the address bar follows it).
         // Swipes Back/Forward across an engine handoff, which neither engine's own gesture can reach.
         historySwipe = HistorySwipe { [weak self] event in
-            guard let self, event.window === self.view.window else { return nil }
+            guard let self, event.window === self.view.window, !self.pageIsCovered(event.locationInWindow) else { return nil }
             return self.state.visibleTabIDs.lazy.compactMap { self.controllers[$0] }.first { controller in
                 controller.hostView.window != nil
                     && controller.hostView.bounds.contains(controller.hostView.convert(event.locationInWindow, from: nil))
@@ -91,7 +94,7 @@ final class WebContentViewController: NSViewController {
     }
 
     private func focusPane(at event: NSEvent) {
-        guard event.window === view.window, state.visibleTabIDs.count > 1 else { return }
+        guard event.window === view.window, state.visibleTabIDs.count > 1, !pageIsCovered(event.locationInWindow) else { return }
         for id in state.visibleTabIDs where id != state.activeTabID {
             guard let host = controllers[id]?.hostView, host.window != nil else { continue }
             if host.bounds.contains(host.convert(event.locationInWindow, from: nil)) {

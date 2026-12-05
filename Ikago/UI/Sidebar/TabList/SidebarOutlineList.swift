@@ -30,7 +30,9 @@ struct SidebarOutlineList: View {
         // essentials row's height too: the list must be told when it changes.
         let outline = Self.shown(state, rail: rail)
         let essentials = rail == nil ? SidebarEssentials.height(state) : 0
-        let style = OutlineStyle(cards: rail != nil || state.groupsAsPills, pills: rail == nil && state.groupsAsPills,
+        let namedRail = rail?.namedWidth != nil
+        let style = OutlineStyle(cards: state.groupsAsPills || (rail != nil && !namedRail),
+                                 pills: state.groupsAsPills && (rail == nil || namedRail),
                                  isDark: colors.isDark,
                                  // The rows live in other hosts: a change of mode reaches them only when they're given it.
                                  scheme: environment.colorScheme, glass: colors.glass)
@@ -75,6 +77,10 @@ struct OutlineRailCells {
     let onScroll: @MainActor () -> Void
     /// Where the tile column starts.
     let inset: CGFloat
+    var pinsHidden = false
+    var groupsHidden = false
+    var hasSectionHandle = false
+    var namedWidth: CGFloat?
     /// Magnify's copy over the rail: it draws no group cards, the rail's own show through it (drawn twice they doubled
     /// in strength the moment Magnify opened).
     var isCopy = false
@@ -140,7 +146,8 @@ private struct OutlineRepresentable: FillingViewRepresentable {
         controller.onSelection = onSelection
         // The icon sidebar's tiles take part in Magnify through their environment: each row's view holds the one it was
         // made with, so when the effect comes or goes the rows are made again, or tiles made before stayed out of it.
-        if controller.railHover !== railHover { controller.needsRebuild = true }
+        if controller.railHover !== railHover || controller.rail?.namedWidth != rail?.namedWidth
+            || controller.rail?.hasSectionHandle != rail?.hasSectionHandle { controller.needsRebuild = true }
         controller.railHover = railHover
         controller.environment = context.environment
         controller.essentialsHeight = essentialsHeight
@@ -149,8 +156,11 @@ private struct OutlineRepresentable: FillingViewRepresentable {
         if scrollView.scrollerInsets.top != top {
             scrollView.scrollerInsets = NSEdgeInsets(top: top, left: 0, bottom: 0, right: rail == nil ? 1 : 0)
         }
+        // The pin strip is already animating the outline's origin. Apply a bulk section change in one layout:
+        // sliding individual rows while AppKit also expands restored parents draws their children over one another.
+        let sectionChanged = controller.rail?.pinsHidden != rail?.pinsHidden || controller.rail?.groupsHidden != rail?.groupsHidden
         if let rail { controller.rail = rail }
-        controller.show(outline, style: style)
+        controller.show(outline, style: style, animated: !sectionChanged)
     }
 }
 
@@ -495,6 +505,7 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
         cell.kind = node.row.kind
         cell.hasTrailingControl = node.row.groupID.map { id in state.folders.contains { $0.id == id && $0.role == .agents } } ?? false
         cell.railInset = rail?.inset
+        cell.namedRail = rail?.namedWidth != nil
         cell.root = content(for: node)
         cell.insets = insets(for: node)
         return cell
@@ -521,7 +532,7 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
             ?? NSColor(colors.text).withAlphaComponent(style.isDark ? 0.06 : 0.04)
         rowView.card = (piece, fill)
         // The icon sidebar's tint sits behind its tile column only; the full sidebar's inside its margins.
-        rowView.cardColumn = rail.map { ($0.inset, 36) }
+        rowView.cardColumn = rail.map { ($0.inset, ($0.namedWidth ?? BrowserState.sidebarRailWidth) - 2 * $0.inset) }
         rowView.margin = rail == nil ? SidebarOutlineList.margin : 0
     }
 

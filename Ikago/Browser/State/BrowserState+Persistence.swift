@@ -43,7 +43,11 @@ extension BrowserState {
         session.history = history
         session.bookmarks = bookmarks
         session.bookmarkFolders = bookmarkFolders
-        session.browser = browserPreferences
+        var preferences = browserPreferences
+        // Normalize sessions written while Show Names was stored as its own enum case.
+        let railHover = preferences.railHoverEffect
+        preferences.railHoverEffect = railHover
+        session.browser = preferences
         session.theme = SpaceColors.presets.first { $0.colors == activeSpace.resolvedColors }?.name.lowercased() ?? "mist"
         session.layout = "vertical"  // read by older builds; the Top Bar layout is gone
         session.colorMode = colorMode.rawValue

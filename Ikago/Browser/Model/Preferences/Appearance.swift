@@ -51,10 +51,22 @@ enum TabRowGroupOrder: String, Codable, CaseIterable, Identifiable {
 enum RailHoverEffect: String, Codable, CaseIterable, Identifiable {
     /// Icons near the pointer grow in place like the Dock's, the one under it most; names show in help tags.
     case magnify
-    /// The full sidebar opens over the page, laid out as when it is always shown, while the pointer is on the rail.
+    /// Show Names: the rail itself widens over the page; every icon stays where it is, its name beside it on its own row.
+    case widen
+    /// Full Sidebar: the full sidebar opens over the page, laid out as when it is always shown, while the pointer is on
+    /// the rail. (Saved as "expand", its name before Show Names came.)
     case expand
     var id: String { rawValue }
-    var name: String { self == .magnify ? "Magnify" : "Expand" }
+    var name: String {
+        switch self {
+        case .magnify: "Magnify"
+        case .widen: "Show Names"
+        case .expand: "Full Sidebar"
+        }
+    }
+    /// A panel slides out over the page and stays while the pointer is in it (Show Names, Full Sidebar), rather than icons
+    /// growing under the pointer.
+    var slidesOut: Bool { self != .magnify }
 }
 
 /// The bar above the page in either layout. Keep the saved keys when changing a style's display name.

@@ -155,7 +155,9 @@ extension TestDriver {
         case "edgepeekchecks": await EdgePeekChecks.run(c)
         case "railseed": RailHoverShots.seed(Int(arg) ?? 8, c)  // <tabs>: tabs with cached sharp icons
         case "tooltipprobe": await RailHoverShots.tooltip(arg, c)  // <layout name>: the help tip a pointer resting on it opens
+        case "railcloseprobe": await RailHoverShots.closeProbe(arg, c)  // <points from the rail's top>,<folder>: the screen as Magnify closes
         case "startupchecks": await StartupChecks.run(c)
+        case "railwatch": await RailHoverShots.watch(arg, c)  // <seconds>,<folder>: the rail as the screen shows it, while a real pointer is used
         case "railhoverat": await RailHoverShots.point(arg, c)  // <points from the rail's top>|off[,<png>]: window + effects, one picture
         case "tabrowscrollchecks": await TabRowScrollChecks.run(c)
         case "findtrailprobe": await FindChecks.trailProbe(c, base: arg)

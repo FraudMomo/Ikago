@@ -54,6 +54,7 @@ struct DownloadToolbarButton: View {
             .chromeHover(Circle(), colors)
             .contentShape(Circle())
             .glassControl(Circle(), colors)
+            .namedRailControl(colors)
         }
         .buttonStyle(.plain).foregroundStyle(colors.text).tint(colors.accent)
         .anchorPreference(key: DownloadsAnchorKey.self, value: .bounds) { DownloadAnchors(toolbar: $0) }

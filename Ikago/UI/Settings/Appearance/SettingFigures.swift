@@ -312,7 +312,7 @@ struct RailHoverFigure: View {
                     .transition(.opacity)
                 }
                 // Expand: the rail widened over the page, with names beside the icons.
-                if effect == .expand {
+                if effect?.slidesOut == true {
                     VStack(alignment: .leading, spacing: 3) {
                         ForEach([14, 10, 16, 9], id: \.self) { width in
                             HStack(spacing: 2) {
@@ -329,7 +329,7 @@ struct RailHoverFigure: View {
                 }
                 if effect != nil {
                     Image(systemName: "cursorarrow").font(.system(size: 9)).foregroundStyle(colors.text.opacity(0.8))
-                        .offset(x: effect == .expand ? 18 : 14, y: effect == .expand ? 13 : 19)
+                        .offset(x: effect?.slidesOut == true ? 18 : 14, y: effect?.slidesOut == true ? 13 : 19)
                 }
             }
         }

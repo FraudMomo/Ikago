@@ -20,12 +20,14 @@ struct ContentHost: View {
     /// assistant, and the height of the bars above the page and the margins. A change of it is the size the host is
     /// about to gain or lose.
     var chrome: CGSize = .zero
+    /// The hover sidebar's trailing edge in window coordinates.
+    var coveredLeadingEdge: CGFloat? = nil
     @State private var link = HostLink()
 
     final class HostLink { weak var container: ContentContainerView? }
 
     var body: some View {
-        HostView(view: view, chrome: chrome, link: link)
+        HostView(view: view, chrome: chrome, coveredLeadingEdge: coveredLeadingEdge, link: link)
             // Runs as the change begins, with the transaction that will animate it, and so can ask to hear when that ends.
             .transaction(value: chrome) { transaction in
                 guard let container = link.container else { return }
@@ -41,6 +43,7 @@ struct ContentHost: View {
     private struct HostView: FillingViewRepresentable {
         let view: NSView
         let chrome: CGSize
+        let coveredLeadingEdge: CGFloat?
         let link: HostLink
 
         func makeNSView(context: Context) -> ContentContainerView {
@@ -57,19 +60,38 @@ struct ContentHost: View {
         private func attach(to container: ContentContainerView) {
             // A representable must own its wrapper. Returning the shared content view directly
             // lets an outgoing SwiftUI layout keep resizing it after a floating/docked switch.
-            if view.superview !== container {
-                view.removeFromSuperview()
-                container.addSubview(view)
-            }
-            container.content = view
-            container.place()
+            container.attach(view, coveredLeadingEdge: coveredLeadingEdge)
         }
     }
 }
 
 /// The page's host view: fills the page to its bounds, except while the chrome around it animates (`holdPage`).
 final class ContentContainerView: NSView {
-    weak var content: NSView?
+    private weak var content: NSView?
+    // AppKit clips subviews' tracking to this frame, even when layers can still draw outside it. Move only the
+    // tracking edge: the page's window position and size stay fixed, and frosted chrome can sample its pixels.
+    private let viewport = NSView()
+    private var coveredLeadingEdge: CGFloat?
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        viewport.autoresizesSubviews = false
+        viewport.clipsToBounds = false
+        addSubview(viewport)
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    func attach(_ view: NSView, coveredLeadingEdge: CGFloat?) {
+        if view.superview !== viewport {
+            view.removeFromSuperview()
+            viewport.addSubview(view)
+        }
+        content = view
+        self.coveredLeadingEdge = coveredLeadingEdge
+        place()
+    }
+
     /// The page's size while the host animates; nil when it simply fills the host.
     private var heldSize: CGSize?
     /// The size the host is animating to; nil at rest.
@@ -165,19 +187,15 @@ final class ContentContainerView: NSView {
 
     func place() {
         guard let content else { return }
-        guard let heldSize else {
-            content.autoresizingMask = [.width, .height]
-            if content.frame != bounds {
-                #if DEBUG
-                if content.frame.size != bounds.size { Self.resizes += 1 }
-                #endif
-                content.frame = bounds
-            }
-            return
-        }
-        content.autoresizingMask = []
-        // From the host's top edge (the view's origin is at the bottom), where live layout would put it.
-        let frame = NSRect(x: 0, y: bounds.height - heldSize.height, width: heldSize.width, height: heldSize.height)
+        let inset = coveredLeadingEdge.map { edge in
+            min(bounds.width, max(0, convert(NSPoint(x: edge, y: 0), from: nil).x - bounds.minX))
+        } ?? 0
+        let exposed = NSRect(x: bounds.minX + inset, y: bounds.minY, width: bounds.width - inset, height: bounds.height)
+        if viewport.frame != exposed { viewport.frame = exposed }
+
+        // From the host's top edge, as live layout would put it. Only the viewport moves when the sidebar covers it.
+        let size = heldSize ?? bounds.size
+        let frame = NSRect(x: -inset, y: bounds.height - size.height, width: size.width, height: size.height)
         if content.frame != frame {
             #if DEBUG
             if content.frame.size != frame.size { Self.resizes += 1 }

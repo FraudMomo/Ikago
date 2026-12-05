@@ -400,12 +400,28 @@ extension BrowserState {
         scheduleSave()
     }
 
+    /// The icon sidebar hides the active Space's pinned tabs (`SpaceProfile.railHidesPins`): its pinned tiles go, their
+    /// pages keep running. The full sidebar and Top Tabs keep showing them.
+    var hidesRailPins: Bool { activeSpace.railHidesPins == true }
+
+    /// Hides the active Space's pinned tabs in the icon sidebar, or shows them again. Choosing a pinned tab shows them
+    /// again (`select`), so hiding moves off one.
+    func setRailPinsHidden(_ hidden: Bool) {
+        guard !isFrozen, let index = spaces.firstIndex(where: { $0.id == activeSpaceID }) else { return }
+        spaces[index].railHidesPins = hidden ? true : nil
+        if hidden, activeTab?.pinned == true, let next = sidebarOrder.first(where: { !$0.pinned }) {
+            select(next.id)
+        }
+        scheduleSave()
+    }
+
     /// Selecting a tab of a closed group (from history, the omnibox or the sidebar) reopens the group, and any hidden
     /// group around it.
     func reopenFolderIfClosed(containing tabID: String) {
         if hidesSpaceGroups, let tab = tab(tabID), tab.folderID != nil, !tab.pinned, tab.spaceID == activeSpaceID {
             setSpaceGroupsHidden(false)
         }
+        if hidesRailPins, let tab = tab(tabID), tab.pinned, tab.spaceID == activeSpaceID { setRailPinsHidden(false) }
         for index in folderAncestorIndices(from: tab(tabID)?.folderID) where folders[index].isClosed == true {
             reopenFolder(folders[index].id, selecting: false, expanding: true)
         }

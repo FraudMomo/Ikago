@@ -49,6 +49,7 @@ struct ChromeItemView: View {
                         .foregroundStyle(colors.glass ? colors.text.opacity(0.85) : colors.secondary).frame(width: size, height: size)
                         .chromeHover(Circle(), colors)
                         .contentShape(Circle()).glassControl(Circle(), colors)
+                        .namedRailControl(colors)
                 }.buttonStyle(.plain).help("Share This Page")
             } else { button(enabled: false, help: "Share This Page") {} }
         }
@@ -138,6 +139,7 @@ struct SpaceMenu: View {
                 // A menu's label: glass under it doesn't see the pointer, so the fill shows on glass too.
                 .chromeHover(Circle(), colors, glass: false)
                 .contentShape(Circle()).glassControl(Circle(), colors)
+                .namedRailControl(colors)
         }
         .menuStyle(.button)
         .buttonStyle(.plain)

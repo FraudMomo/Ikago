@@ -227,6 +227,7 @@ struct ChromeButton: View {
                 .chromeHover(Circle(), colors, glass: glass, enabled: enabled)
                 .contentShape(Circle())
                 .glassControl(Circle(), colors, active: glass, reacts: enabled)
+                .namedRailControl(colors)
         }
         .buttonStyle(.plain)
         .disabled(!enabled)

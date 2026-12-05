@@ -253,6 +253,7 @@ struct DevicesToolbarButton: View {
                 .chromeHover(Circle(), colors)
                 .contentShape(Circle())
                 .glassControl(Circle(), colors)
+                .namedRailControl(colors)
         }
         .buttonStyle(.plain).foregroundStyle(colors.glass ? colors.text.opacity(0.85) : colors.secondary)
         .anchorPreference(key: DownloadsAnchorKey.self, value: .bounds) { DownloadAnchors(devices: $0) }

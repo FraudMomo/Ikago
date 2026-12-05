@@ -27,7 +27,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
     /// device) while it waits joins its entry, so it is asked once.
     private var permissionQueue: [PendingPermission] = []
     private(set) var pageWindowGrab: PageWindowGrab?
-    /// The icon sidebar's hover effects, drawn in a window over this one (`RailOverlay`).
+    /// Magnify's separate window (`RailOverlay`). The wide sidebars live in the browser window.
     private var railOverlay: RailOverlay?
     private var systemAppearance: SystemAppearance?
     /// Ikago's own traffic lights while the window is full screen.
@@ -89,6 +89,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
         }
         chrome.onTabDragEnded = { [weak self] id, point in self?.tabDraggedOut(id, at: point) }
         content.shouldFocusPage = { [weak self] in self?.isEditingAddress != true }
+        content.pageIsCovered = { [weak rail = chrome.rail] point in rail?.widePanelFrame?.contains(point) == true }
         background.frame = NSRect(origin: .zero, size: window.contentLayoutRect.size)
         window.contentView = background
         let root = NSHostingView(rootView: BrowserRootView(state: state, chrome: chrome, palette: palette, find: find,
@@ -105,26 +106,25 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
         configureOverlays()
         content.start()
         pageWindowGrab = PageWindowGrab(content: content.view, state: state)
-        let overlay = RailOverlay(parent: window, content: RailHoverLayers(state: state, chrome: chrome, palette: palette, commands: self)
+        let overlay = RailOverlay(parent: window, content: RailMagnifyLayers(state: state, chrome: chrome, commands: self)
             .environment(\.privateBrowsing, state.isPrivate))
         railOverlay = overlay
         chrome.rail.onOverlay = { [weak overlay, weak rail = chrome.rail] shown in
-            overlay?.show(shown)
-            rail?.overlayOnScreen = shown && overlay?.isShown == true
+            let wide = rail?.effect?.slidesOut == true
+            overlay?.show(shown && !wide)
+            rail?.overlayOnScreen = shown && (wide || overlay?.isShown == true)
         }
-        chrome.rail.onPrepare = { [weak overlay] in overlay?.prepare() }
+        chrome.rail.onPrepare = { [weak overlay, weak rail = chrome.rail] in
+            if rail?.effect == .magnify { overlay?.prepare() }
+        }
         // Expand opens the full sidebar at the width the person gave it.
         chrome.rail.expandWidth = { [weak state] in CGFloat(state?.sidebarWidth ?? Double(RailHover.expandedWidth)) }
         chrome.rail.onPassThrough = { [weak overlay] through in overlay?.passThrough(through) }
-        // The rail's traffic lights stay uncovered by the wider rail.
+        // Magnify routes around the lights. The wide sidebars sit below the lights in the browser window.
         chrome.rail.lightsRect = { [weak self] in
             guard let self, let window = self.window else { return nil }
             let rects = self.railControls.lightRects(in: window)
             return rects.isEmpty ? nil : rects.dropFirst().reduce(rects[0]) { $0.union($1) }
-        }
-        chrome.rail.lightFrames = { [weak self] in
-            guard let self, let window = self.window else { return [] }
-            return self.railControls.lightRects(in: window)
         }
         if !state.isPrivate {
             ExtensionManager.shared.browser = self

@@ -49,10 +49,10 @@ enum RailHover {
         return 1 + (full - 1) * strength
     }
 
-    /// The island behind an item (its row over the page) around its grown icon: the same room on every side, so the
-    /// icon, its name and the island all grow together.
+    /// The island behind an item (its row over the page): never shorter than the item's 36 pt tile, so the tile under it
+    /// never shows above or below, and around a large grown icon the same room on every side.
     static let islandInset: CGFloat = 6
-    static func islandHeight(iconSize: CGFloat, scale: CGFloat) -> CGFloat { iconSize * scale + 2 * islandInset }
+    static func islandHeight(iconSize: CGFloat, scale: CGFloat) -> CGFloat { max(36, iconSize * scale + 2 * islandInset) }
     /// The name's size: the sidebar's own, at every scale.
     static let nameSize: CGFloat = 13
     /// How much frost an island has: the most for the item under the pointer, less as the icon is less grown.
@@ -172,10 +172,13 @@ struct RailMagnifyIcon<Icon: View>: View {
                 }
                 .onDisappear { if !copy { model.unregister(key, owner: owner) } }
                 .animation(RailHover.glide, value: scale)
-                // The rail's own icon steps aside while the copy's lies over it, with the copy's growth: it is whole
-                // again once the copy has shrunk back onto it, before the overlay goes. Switched only at the end, the
-                // overlay left a frame before the icon came back, and the rail blinked. Not 0, or SwiftUI stops hit-testing.
-                .opacity(!copy && model.covered && model.surface === surface ? (model.effect == .magnify ? max(0.001, 1 - model.strength) : 0.001) : 1)
+                // The rail's own icon steps aside for as long as the copy's lies over it, and comes back in the same update
+                // that takes the copy away (`RailHoverModel.entered`). Faded in under the copy while it shrank back, both
+                // drew at once and the icons brightened for a moment. Not 0, or SwiftUI stops hit-testing.
+                .opacity(!copy && model.covered && model.surface === surface ? 0.001 : 1)
+                // At once, never with the tile's own fade around it (`RailTileChrome`): faded in after the overlay had
+                // gone, the icons vanished for a moment and came back.
+                .animation(nil, value: model.covered)
         } else {
             icon(iconSize)
         }
@@ -213,11 +216,16 @@ private struct RailSpaceAnchor: NSViewRepresentable {
 
     func makeNSView(context: Context) -> AnchorView { AnchorView() }
     func updateNSView(_ view: AnchorView, context: Context) {
-        space.view = view
+        view.space = space
+        // A rebuilt list keeps each row's space for the row's new cell, while the old cell, out of the window, can still
+        // update: only a view in a window (or the first one) is the space's, or Magnify measured the row against a view
+        // that wasn't on screen and skipped its tile.
+        if view.window != nil || space.view?.window == nil { space.view = view }
         view.onScroll = onScroll
     }
 
     final class AnchorView: NSView {
+        weak var space: RailSpace?
         var onScroll: (() -> Void)?
         private var observer: NSObjectProtocol?
         override var isFlipped: Bool { true }
@@ -226,6 +234,7 @@ private struct RailSpaceAnchor: NSViewRepresentable {
             super.viewDidMoveToWindow()
             observer.map(NotificationCenter.default.removeObserver)
             observer = nil
+            if window != nil { space?.view = self }
             guard window != nil, let clip = enclosingScrollView?.contentView else { return }
             clip.postsBoundsChangedNotifications = true
             observer = NotificationCenter.default.addObserver(forName: NSView.boundsDidChangeNotification, object: clip, queue: .main) { [weak self] _ in

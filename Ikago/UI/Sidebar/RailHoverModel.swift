@@ -56,9 +56,11 @@ final class RailHoverModel {
     /// Magnify: the rail's own button under the pointer (the key it reported with `reportButton`), grown in place. It is
     /// read from the pointer like everything else here, never from a button's own hover, which AppKit doesn't end when
     /// a window covers the button or the app goes to the background.
-    private(set) var hoveredButton: String?
-    /// The overlay window is on screen (set by its owner). The rail's own items step aside only then, so Expand's sidebar
-    /// that failed to show can never leave the rail blank.
+    private(set) var hoveredButton: String? {
+        didSet { if hoveredButton != oldValue { syncOverlay() } }
+    }
+    /// The overlay is on screen (set by its owner). The rail's own items step aside only then, so a failed overlay
+    /// cannot leave the rail blank.
     var overlayOnScreen = false
 
     /// Something is drawn in the overlay: open, leaving or closing.
@@ -68,15 +70,20 @@ final class RailHoverModel {
         case .idle, .arming: false
         }
     }
-    /// Expand: Expand's sidebar is out (it narrows back while closing).
+    /// Expand, Widen: the panel is out (it narrows back while closing).
     var expanded: Bool {
-        guard effect == .expand else { return false }
+        guard effect?.slidesOut == true else { return false }
         switch phase {
         case .open, .leaving: return true
         default: return false
         }
     }
-    /// A copy of the rail lies over it in the overlay (Expand's sidebar, or Magnify's), so the rail's own items step aside.
+    /// The wide sidebar in window coordinates, including while it closes. The page's host excludes this area from tracking.
+    var widePanelFrame: CGRect? {
+        guard shown, effect?.slidesOut == true, let anchor else { return nil }
+        return CGRect(x: anchor.minX, y: anchor.minY, width: max(anchor.width, expandWidth()), height: anchor.height)
+    }
+    /// The overlay's sidebar lies over the rail, so the rail's own items step aside.
     var covered: Bool { shown && overlayOnScreen }
     /// Magnify: the tab row is on screen.
     var rowOnScreen: Bool { effect == .magnify && covered && hovered != nil }
@@ -85,30 +92,21 @@ final class RailHoverModel {
 
     // MARK: Wiring
 
-    /// The overlay window shows (true) or goes (false).
+    /// The effect's overlay shows (true) or goes (false).
     @ObservationIgnored var onOverlay: ((Bool) -> Void)?
-    /// The overlay window should be in place, invisible, before it shows (from `arming`): one ordered in as it shows
-    /// lost its first frames, and the icons popped instead of growing.
+    /// Magnify's window is prepared while arming. Ordering it in on the first frame made the icons pop.
     @ObservationIgnored var onPrepare: (() -> Void)?
-    /// The overlay window lets the pointer through (true) or takes it where it draws (false). It lets it through
-    /// while nothing shows and over the window's traffic lights: a click on the hole above them still went to the
-    /// overlay, not to them.
+    /// Magnify's window lets the pointer through (true) or takes it where its islands draw (false).
     @ObservationIgnored var onPassThrough: ((Bool) -> Void)?
     @ObservationIgnored private(set) var passingThrough: Bool?
     /// The machine is back at `idle`: a rail slid in from the edge may slide away.
     @ObservationIgnored var onRelease: (() -> Void)?
     /// Something else in the window is in use (an address being typed, a drag, the downloads list): don't close.
     @ObservationIgnored var holdsChrome: () -> Bool = { false }
-    /// A tab or group is being dragged. Outside the effect's own zone the overlay lets the drag through to the browser
-    /// window, so drops on the page (split view) and elsewhere reach their targets: the overlay window covers the whole
-    /// browser window and its host is a drop destination wherever it is.
+    /// A tab or group is being dragged. The wide sidebar stays open while a drag goes between it and the page.
     @ObservationIgnored var isDragging: () -> Bool = { false }
-    /// The window's own traffic lights (window coordinates) when it draws them; Expand's sidebar leaves them uncovered.
+    /// Traffic light bounds in window coordinates, where Magnify's window lets clicks through.
     @ObservationIgnored var lightsRect: () -> CGRect? = { nil }
-    /// Each drawn traffic light where it is headed (window coordinates), for the round holes over them.
-    @ObservationIgnored var lightFrames: () -> [CGRect] = { [] }
-    /// Bumped whenever the traffic lights move (into Expand's top row and back), so the hole over them follows.
-    var lightsMoves = 0
     /// Expand's width when out: the full sidebar's.
     @ObservationIgnored var expandWidth: () -> CGFloat = { RailHover.expandedWidth }
     /// The list of the rail's copy in the overlay, kept scrolled like the rail's (`listScrolled`).
@@ -125,7 +123,17 @@ final class RailHoverModel {
     /// top), by who reported them. The overlay always lets the pointer through over them, in every effect: a click there
     /// is for the button, and the overlay window (which the window server routes the pointer to) swallowed it.
     @ObservationIgnored private var buttons: [String: CGRect] = [:]
-    func reportButton(_ key: String, frame: CGRect?) { buttons[key] = frame }
+    func reportButton(_ key: String, frame: CGRect?, label: String? = nil) {
+        buttons[key] = frame
+        labels[key] = frame == nil ? nil : label
+    }
+    @ObservationIgnored private var labels: [String: String] = [:]
+    /// Magnify: the name of the rail button under the pointer and where it is (window SwiftUI coordinates, from the top),
+    /// shown on an island beside it as the tiles show theirs.
+    var buttonLabel: (text: String, frame: CGRect)? {
+        guard effect == .magnify, let key = hoveredButton, let text = labels[key], let frame = buttons[key] else { return nil }
+        return (text, frame)
+    }
     /// The key a button that grows under Magnify reports with (`RailButtonGrow`); areas that only let clicks through
     /// (a column of controls) never grow.
     static let growPrefix = "grow-"
@@ -195,6 +203,12 @@ final class RailHoverModel {
         guard let rect = surface?.windowRect else { return [] }
         return visibleItems(rail: rect).map { ($0.key.kind, $0.tile) }
     }
+    /// Each registration on the followed rail: whether its view is in a window, and its frame, for checks.
+    var registrationsForCheck: [String] {
+        items.filter { $0.key.surface == surface?.id }.map { key, owners in
+            "\(String(describing: key.kind).prefix(12)):" + owners.values.map { "\($0.space?.view?.window != nil ? "w" : "-")\(Int($0.frame.midY))" }.joined(separator: ",")
+        }.sorted()
+    }
     /// Every item registered on the followed rail, on screen or scrolled out of the list, for checks.
     var registeredForCheck: Set<RailItemKind> {
         Set(items.keys.filter { $0.surface == surface?.id }.map(\.kind))
@@ -247,7 +261,10 @@ final class RailHoverModel {
         let list = visibleItems(rail: rail)
         guard let index = list.indices.min(by: { abs(list[$0].tile.midY - point.y) < abs(list[$1].tile.midY - point.y) }),
               abs(list[index].tile.midY - point.y) <= 24 else {
-            if hovered != nil { hovered = nil; neighbours = [] }
+            // In a gap on the rail (the line above New Tab, between sections) the carousel stays on its tile: let go
+            // there, the islands vanished and the effect closed and opened again as the pointer crossed it.
+            if rail.contains(point) { return }
+            if hovered != nil { withAnimation(RailHover.glide) { hovered = nil; neighbours = [] } }
             return
         }
         let item = list[index]
@@ -327,14 +344,14 @@ final class RailHoverModel {
         let now = ContinuousClock.now
         // Expand's sidebar holds still while the window's own controls are in use (an address being typed in it). Magnify
         // has nothing of the kind to keep: its rows go with the pointer, whatever else the window is doing.
-        let holds = effect == .expand && holdsChrome()
+        let holds = effect.slidesOut && holdsChrome()
 
         switch phase {
         case .idle:
             if onRail && onTiles { phase = .arming(since: now) } else if !onRail { stop() }
         case .arming(let since):
             if !onRail || !onTiles { phase = .idle }
-            else if still, now - since >= (effect == .expand ? RailHover.expandDelay : .zero) {
+            else if still, now - since >= (effect.slidesOut ? RailHover.expandDelay : .zero) {
                 anchor = rail
                 phase = .open
                 if effect == .magnify, let point { follow(point, rail: rail) }
@@ -355,7 +372,9 @@ final class RailHoverModel {
         let wasShown = Self.shows(old), isShown = Self.shows(new)
         switch new {
         case .idle:
-            stop()
+            // Closed onto one of the rail's buttons (the tiles' effect closes over them): the pointer is still read,
+            // or the button's hover and name went with the timer and came back only when the pointer moved.
+            if hoveredButton == nil { stop() }
             // Nothing stays mounted in the hidden overlay (a whole sidebar, registered for drops); `arming` mounts it
             // again where it will open. Except during a drag: a drag can start on the carousel's tiles, and its list
             // must outlive the drag it is the source of (AppKit still calls it, and the drop moves the rows only when it
@@ -375,16 +394,31 @@ final class RailHoverModel {
         case .leaving:
             break
         case .closing:
-            if effect == .expand { Self.scroll(surface?.list, like: overlayList) }
+            if effect?.slidesOut == true { Self.scroll(surface?.list, like: overlayList) }
             // The carousel keeps its tiles while it fades and shrinks back; they are let go at `idle`.
             if effect == .magnify { withAnimation(RailHover.shrink) { strength = 0 } }
         }
         if wasShown != isShown {
             passingThrough = !isShown
             onPassThrough?(!isShown)
-            onOverlay?(isShown)
+            syncOverlay()
         }
         if new == .idle, old != .idle { onRelease?() }
+    }
+
+    /// The overlay window shows while the effects show, or a rail button's name does (the pointer going through it to
+    /// the button). It goes a turn after both are over: the rail's own items come back and the copy goes in one update of
+    /// the views, which the window server shows as one frame, while the window's alpha reaches it at once, so hidden in
+    /// the same turn it left a frame with neither (the rail blinked).
+    private func syncOverlay() {
+        if shown || buttonLabel != nil {
+            onOverlay?(true)
+        } else {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, !self.shown, self.buttonLabel == nil else { return }
+                self.onOverlay?(false)
+            }
+        }
     }
 
     private static func smallestGrower(in found: [String: CGRect]) -> String? {
@@ -401,10 +435,10 @@ final class RailHoverModel {
     /// Where the pointer keeps the effect: Expand's sidebar, or the tab row; both grow from the window's left edge.
     private func zone(_ rail: CGRect) -> CGRect? {
         switch effect {
-        case .expand:
-            let width = expandWidth()
+        case .expand, .widen:
+            if let widePanelFrame { return widePanelFrame }
             let base = anchor ?? rail
-            return CGRect(x: base.minX, y: base.minY, width: width, height: base.height)
+            return CGRect(x: base.minX, y: base.minY, width: max(base.width, expandWidth()), height: base.height)
         case .magnify:
             // The rows: the hovered one and the smaller ones beside it.
             guard let tile = hovered?.tile else { return nil }
