@@ -28,7 +28,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
     private var permissionQueue: [PendingPermission] = []
     private(set) var pageWindowGrab: PageWindowGrab?
     /// Magnify's separate window (`RailOverlay`). The wide sidebars live in the browser window.
-    private var railOverlay: RailOverlay?
+    private(set) var railOverlay: RailOverlay?
     private var systemAppearance: SystemAppearance?
     /// Ikago's own traffic lights while the window is full screen.
     lazy var railControls = RailWindowControls(window: window!)
@@ -119,7 +119,11 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
         }
         // Expand opens the full sidebar at the width the person gave it.
         chrome.rail.expandWidth = { [weak state] in CGFloat(state?.sidebarWidth ?? Double(RailHover.expandedWidth)) }
-        chrome.rail.onPassThrough = { [weak overlay] through in overlay?.passThrough(through) }
+        // The overlay is Magnify's alone. Left over a wide sidebar taking the pointer, the invisible window swallowed
+        // every click meant for the sidebar under it.
+        chrome.rail.onPassThrough = { [weak overlay, weak rail = chrome.rail] through in
+            overlay?.passThrough(through || rail?.effect != .magnify)
+        }
         // Magnify routes around the lights. The wide sidebars sit below the lights in the browser window.
         chrome.rail.lightsRect = { [weak self] in
             guard let self, let window = self.window else { return nil }

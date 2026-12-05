@@ -55,10 +55,19 @@ extension BrowserWindowController {
     /// Whether the pointer is inside `anchor` (content-view coordinates, as the rows report it).
     /// Something covers the tabs: one of Ikago's cards, or another window under the pointer (an extension's popover,
     /// the site card's menus). The tab underneath mustn't show its card through it.
-    var tabHoverBlocked: Bool {
+    var tabHoverBlocked: Bool { tabHoverBlocked(at: NSEvent.mouseLocation) }
+
+    /// `tabHoverBlocked` at a point on screen. This window's own see-through children (Magnify's overlay, which stays
+    /// attached once made) cover nothing: counted, they kept every tab's card away under the wide sidebars.
+    func tabHoverBlocked(at point: NSPoint) -> Bool {
         if chrome.coversTabs { return true }
         guard let window else { return true }
-        return NSWindow.windowNumber(at: NSEvent.mouseLocation, belowWindowWithWindowNumber: 0) != window.windowNumber
+        var number = NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)
+        while number != window.windowNumber, let above = NSApp.window(withWindowNumber: number), above.parent === window,
+              above.ignoresMouseEvents || above.alphaValue == 0 {
+            number = NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: number)
+        }
+        return number != window.windowNumber
     }
 
     func pointerIsOver(_ anchor: CGRect) -> Bool {

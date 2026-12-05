@@ -166,7 +166,10 @@
   for the list to be still.
 - **Rail hover effects** use one state machine (`RailHoverModel.phase`). Full Sidebar expands from anywhere on the rail
   and its sidebar slides in whole. Magnify uses a click-through child window (`RailOverlay`): the window server sends it
-  pointer moves where its islands draw, and the rail's own buttons keep their clicks. Magnify draws a copy of the rail
+  pointer moves where its islands draw, and the rail's own buttons keep their clicks. The window stays attached (alpha
+  0) once Magnify has used it, so it takes the pointer only while Magnify is the effect: the controller's
+  `onPassThrough` lets everything through for Show Names and Full Sidebar, or the invisible window swallowed every click
+  meant for their sidebar after a switch from Magnify (`railhoverchecks` checks it). Magnify draws a copy of the rail
   while the rail's own icons step aside. Only the real rail's icons register with the model; the copy's icons grow by
   the real rail's keys (`RailMagnify`). Look at the graph in the model's doc comment before changing it.
 - **Top Tabs** (`SidebarTopTabs`, `TabsToolbar`): the Space's tabs above the page card, groups as chips, an optional rail

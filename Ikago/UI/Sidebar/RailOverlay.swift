@@ -69,6 +69,9 @@ final class RailOverlay {
 
     var isShown: Bool { panel.parent != nil && panel.isVisible && panel.alphaValue > 0 }
 
+    /// The window server routes the pointer to the overlay rather than the browser window under it.
+    var takesPointer: Bool { panel.parent != nil && panel.isVisible && !panel.ignoresMouseEvents }
+
     private func fit() {
         guard let parent, panel.frame != parent.frame else { return }
         panel.setFrame(parent.frame, display: false)

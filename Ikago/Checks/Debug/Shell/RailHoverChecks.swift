@@ -180,6 +180,17 @@ enum RailHoverChecks {
                     $0.outlineView.window === window && (effect == .widen ? $0.rail?.namedWidth != nil : $0.rail == nil)
                 }
                 check(model.expanded && outlineInBrowser, "\(effect) renders in the browser window for active glass")
+                // Magnify ran first, so its overlay window is in place: it must let the clicks through to the sidebar.
+                check(browser.railOverlay?.takesPointer == false, "\(effect) leaves Magnify's window letting clicks through")
+                // Nor may it keep tabs' cards away: none of this window's own windows over the wide sidebar takes the
+                // pointer there (`tabHoverBlocked(at:)` passes over the see-through ones). Other apps' windows can lie over
+                // a check run in the background, so the stacking itself isn't asked.
+                if let panel = model.widePanelFrame {
+                    let row = window.convertPoint(toScreen: NSPoint(x: panel.minX + 60, y: panel.midY))
+                    let over = (window.childWindows ?? []).filter { $0.isVisible && $0.frame.contains(row) }
+                    check(over.allSatisfy { $0.ignoresMouseEvents || $0.alphaValue == 0 },
+                          "\(effect) lets a tab's hover card show over the wide sidebar")
+                }
                 let trackingEdge = page.superview.map { $0.convert($0.bounds, to: nil).minX }
                 check(!hitsPage(covered) && hitsPage(exposed) && trackingEdge == model.widePanelFrame?.maxX,
                       "\(effect) limits the page's input region to the area beside the sidebar")

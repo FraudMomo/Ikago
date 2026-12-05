@@ -96,8 +96,9 @@ struct SidebarRail: View {
         // Magnify measures each icon to place its islands. Show Names uses the list's own layout.
         .environment(\.railHover, effect == .magnify ? model : nil)
         .environment(\.railCopy, isCopy)
-        // Tabs' hover cards would cover the effects' names.
-        .environment(\.tabHoverCards, effect == nil && !isCopy)
+        // Show Names' copy shows a tab's card beside its row, as the full sidebar does. Magnify's names would be covered by
+        // one, and the rail's own tiles lie under the effects.
+        .environment(\.tabHoverCards, isCopy ? namedWidth != nil : effect == nil)
         // Only starts the effects: from then on their state machine reads the pointer itself (`RailHoverModel`).
         .background { if !isCopy, effect != nil { RailPointerTracker { if let point = $0 { model.pointerMoved(point, rail: surface, effect: effect) } } } }
         .onAppear { if isCopy { model.adoptOverlayList(surface.list) } else { model.appeared(surface) } }
