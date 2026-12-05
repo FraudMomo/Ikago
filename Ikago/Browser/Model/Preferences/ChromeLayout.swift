@@ -6,6 +6,8 @@ enum ChromeItem: String, Codable, CaseIterable, Identifiable {
     case share, assistant, devices, siteInfo
     /// The Space's tab groups as a menu: hidden ones to show again, and the others to go to.
     case tabGroups
+    /// The browser's everyday commands in one menu (`BrowserMenuButton`).
+    case menu
 
     var id: String { rawValue }
 
@@ -28,13 +30,14 @@ enum ChromeItem: String, Codable, CaseIterable, Identifiable {
         case .devices: "Other Devices"
         case .siteInfo: "Site & Extensions"
         case .tabGroups: "Tab Groups"
+        case .menu: "Menu"
         }
     }
 
     /// Controls whose popover or menu opens from the button itself, so they never move into a More menu.
     var anchorsPopover: Bool {
         switch self {
-        case .spaces, .downloads, .devices, .siteInfo, .share, .tabGroups: true
+        case .spaces, .downloads, .devices, .siteInfo, .share, .tabGroups, .menu: true
         default: false
         }
     }
@@ -58,6 +61,7 @@ enum ChromeItem: String, Codable, CaseIterable, Identifiable {
         case .devices: "iphone"
         case .tabGroups: "square.stack.3d.down.right"
         case .siteInfo: "puzzlepiece.extension"
+        case .menu: "ellipsis"
         }
     }
 }

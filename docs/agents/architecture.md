@@ -52,6 +52,10 @@
   keep a layout: moving the address swaps `chromeLayout` with `otherChromeLayout` (`switchChromeLayout`, from
   `browserPreferences`' didSet), the standard one for that place the first time (`ChromeLayout.addressInSidebar`,
   `.addressInBar`, also what new profiles start with). Restore sets both after the preferences, so it never swaps.
+- **The Menu control** (`ChromeItem.menu`, `BrowserMenuButton`) pops a real `NSMenu`, not SwiftUI's `Menu`: its items
+  run the window controller's own selectors with the main menu's shortcuts (read from it, so rebound keys show), and the
+  zoom row is a hosted view that keeps the menu open. macOS 27 hides menu item images unless an item sets
+  `preferredImageVisibility = .visible`.
 - **On Startup** (Settings ▸ On Startup, `StartupBehavior`): the session always restores; a launch that isn't opening
   links then applies the choice (`BrowserState.applyStartup`): nothing, a new tab, a fresh start (a new tab, every
   tab but the pinned ones closed as a close does, so Recently Closed has them), or the listed pages, each reusing a tab

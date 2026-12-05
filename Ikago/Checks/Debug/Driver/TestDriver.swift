@@ -467,6 +467,12 @@ enum TestDriver {
         case "closeagents": if let id = state.agentsFolder?.id { c.hideGroup(id) }
         case "windowshot":  // <png>: the window as it appears on screen, glass and pages included
             if let window = c.window, let content = window.contentView { _ = PeekShot.measure(content, window: window, save: arg) }
+        case "menushot":  // <png>: the open menu (a menu that a click on a control opened), as it appears on screen
+            let pid = Int(ProcessInfo.processInfo.processIdentifier)
+            let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+            let menu = list.first { $0[kCGWindowOwnerPID as String] as? Int == pid && $0[kCGWindowLayer as String] as? Int == Int(CGWindowLevelForKey(.popUpMenuWindow)) }
+            if let number = menu?[kCGWindowNumber as String] as? Int { PeekShot.save(window: number, to: arg) }
+            print("IKTEST menushot \(menu == nil ? "none" : "saved")")
         case "windowfill":  // <png>: the window with a saturated color over all of it, so the window's own corner shape shows
             if let window = c.window, let content = window.contentView {
                 let fill = NSView(frame: content.bounds)
