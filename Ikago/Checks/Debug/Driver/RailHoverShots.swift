@@ -54,7 +54,7 @@ enum RailHoverShots {
     }
 
     /// Compose only the browser and its visible children. Including windows below the overlay also captures other apps.
-    private static func stack(_ parent: NSWindow, rect: CGRect = .null) -> CGImage? {
+    static func stack(_ parent: NSWindow, rect: CGRect = .null) -> CGImage? {
         typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
         guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage"),
               let screen = NSScreen.screens.first else { return nil }

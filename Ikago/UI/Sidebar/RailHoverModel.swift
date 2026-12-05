@@ -83,8 +83,15 @@ final class RailHoverModel {
         guard shown, effect?.slidesOut == true, let anchor else { return nil }
         return CGRect(x: anchor.minX, y: anchor.minY, width: max(anchor.width, expandWidth()), height: anchor.height)
     }
-    /// The overlay's sidebar lies over the rail, so the rail's own items step aside.
-    var covered: Bool { shown && overlayOnScreen }
+    /// The overlay's sidebar lies over the rail, so the rail's own items step aside. A wide sidebar covers them only once
+    /// it is all the way out (`revealed`): while it fades in, and again as it narrows and fades back, the rail's own tiles
+    /// are under it, so tiles and rows hand over to each other instead of swapping in one frame.
+    var covered: Bool {
+        guard shown, overlayOnScreen else { return false }
+        return effect?.slidesOut == true ? revealed : true
+    }
+    /// Expand, Widen: the panel has finished coming out (`RailHover.reveal`'s length after it opened).
+    private(set) var revealed = false
     /// Magnify: the tab row is on screen.
     var rowOnScreen: Bool { effect == .magnify && covered && hovered != nil }
     /// A rail slid in from the window's edge stays while the effects run.
@@ -217,8 +224,8 @@ final class RailHoverModel {
     /// Starts the machine as a rail's tracking view would, for checks.
     func startForCheck(rail: RailSurface, effect: RailHoverEffect) {
         if self.effect != effect || surface !== rail { reset(); self.effect = effect; surface = rail }
-        start()
-        tick()
+        // One step, as the pointer's first move takes; the timer takes the next after the views have drawn.
+        if timer == nil { start() } else { tick() }
     }
     #endif
 
@@ -348,7 +355,12 @@ final class RailHoverModel {
 
         switch phase {
         case .idle:
-            if onRail && onTiles { phase = .arming(since: now) } else if !onRail { stop() }
+            if onRail && onTiles {
+                phase = .arming(since: now)
+                // Magnify's islands are mounted now, at no strength, so opening fades them in. Chosen in the same update
+                // that opens, they were drawn at full strength in one frame (the pop).
+                if effect == .magnify, let point { follow(point, rail: rail) }
+            } else if !onRail { stop() }
         case .arming(let since):
             if !onRail || !onTiles { phase = .idle }
             else if still, now - since >= (effect.slidesOut ? RailHover.expandDelay : .zero) {
@@ -365,6 +377,10 @@ final class RailHoverModel {
             if onRail, onTiles, still { phase = .open }
             else if now - since >= RailHover.settle { phase = .idle }
         }
+    }
+
+    private static func isLeaving(_ phase: Phase) -> Bool {
+        if case .leaving = phase { true } else { false }
     }
 
     /// What each phase shows, set once on the way in.
@@ -391,12 +407,23 @@ final class RailHoverModel {
         case .open:
             if !wasShown { Self.scroll(overlayList, like: surface?.list) }
             if effect == .magnify { withAnimation(RailHover.grow) { strength = 1 } }
+            // Back from `leaving` it never went in.
+            if effect?.slidesOut == true, !Self.isLeaving(old) {
+                Task { @MainActor [weak self] in
+                    try? await Task.sleep(for: RailHover.revealLength)
+                    if let self, self.expanded { self.revealed = true }
+                }
+            }
         case .leaving:
             break
         case .closing:
             if effect?.slidesOut == true { Self.scroll(surface?.list, like: overlayList) }
             // The carousel keeps its tiles while it fades and shrinks back; they are let go at `idle`.
             if effect == .magnify { withAnimation(RailHover.shrink) { strength = 0 } }
+        }
+        switch new {
+        case .open, .leaving: break
+        default: revealed = false
         }
         if wasShown != isShown {
             passingThrough = !isShown

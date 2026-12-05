@@ -411,17 +411,21 @@ private struct RailWidenPanel: View {
         if let anchor = model.anchor {
             let rail = flipped(anchor, in: size)
             let full = max(model.expandWidth(), rail.width)
+            // The whole panel fades in over the rail's own tiles, which step aside once it is out, and fades and narrows back
+            // onto them, there again from the start of closing (`RailHoverModel.covered`): tiles and rows hand over to each
+            // other, never swapped in one frame.
             ZStack(alignment: .leading) {
                 RailExpandBackdrop(state: state, raised: out, named: true)
+                    .animation(out ? RailHover.reveal : RailHover.handover) { $0.opacity(out ? 1 : 0) }
                     .allowsHitTesting(false)
                 SidebarRail(state: state, chrome: chrome, commands: commands, namedWidth: full)
                     .frame(width: full, height: rail.height)
                     .frame(width: out ? full : rail.width, alignment: .leading)
                     .clipped()
+                    .animation(out ? RailHover.reveal : RailHover.handover) { $0.opacity(out ? 1 : 0) }
             }
             .frame(width: out ? full : rail.width, height: rail.height)
             .contentShape(Rectangle())
-            .opacity(out ? 1 : 0)
             .animation(out ? RailHover.reveal : RailHover.conceal, value: out)
             .offset(x: rail.minX, y: rail.minY)
             .frame(width: size.width, height: size.height, alignment: .topLeading)

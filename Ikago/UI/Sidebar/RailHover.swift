@@ -29,7 +29,11 @@ enum RailHover {
     static let shrink = Animation.easeInOut(duration: 0.16)
     /// Expand opening: a decelerating curve (fast start, soft landing), as Chrome-style vertical tabs widen.
     static let reveal = Animation.timingCurve(0.2, 0, 0, 1, duration: 0.17)
+    static let revealLength = Duration.milliseconds(170)
     static let conceal = Animation.timingCurve(0.3, 0, 0.8, 0.15, duration: 0.12)
+    /// Show Names fading onto the rail's own tiles as it closes: eased out over the whole close, so the handover is
+    /// seen. On `conceal`'s slow start it all happened in the last few frames and read as a pop.
+    static let handover = Animation.easeOut(duration: 0.16)
     /// How far Expand's sidebar slides in from as it comes out.
     static let slide: CGFloat = 24
     /// How long the effects take to settle back onto the rail, after which the overlay goes.
