@@ -79,7 +79,7 @@ struct AgentPill: View {
             }
             HStack(spacing: 6) {
                 if waiting { Circle().fill(colors.attention).frame(width: 7, height: 7) }
-                Text(overview.title).font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
+                Text(overview.title).font(.system(size: 12.5, weight: .semibold)).fadeTruncated()
                     .foregroundStyle(waiting ? colors.attention : colors.text)
             }
             if !floating || expanded { Spacer(minLength: 4) }

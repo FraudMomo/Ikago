@@ -869,6 +869,7 @@ enum TestDriver {
             state.convertSidebarShortcuts()
         case "labelstyle": if let style = GroupLabelStyle(rawValue: arg) { state.groupLabelStyle = style }
         case "sidebarfull": state.browserPreferences.sidebarCompact = nil; state.sidebarVisible = true
+        case "sidebarwidth": if let width = Double(arg) { state.sidebarWidth = min(420, max(200, width)) }  // points, 200–420
         case "addressabove": state.browserPreferences.addressAbovePage = arg == "off" ? nil : true  // on | off
         case "newtabmode": if let mode = NewTabMode(rawValue: arg) { state.newTabMode = mode }  // home | commandBar | …
         case "renders":  // <tabs>: how many view bodies a drag's start and end re-run, with that many tabs open
@@ -1055,6 +1056,11 @@ enum TestDriver {
         case "railbuttons":  // <item>,<item>…: the icons-only sidebar's foot buttons (Customize), by ChromeItem name
             state.chromeLayout.rail = arg.split(separator: ",").compactMap { ChromeItem(rawValue: String($0)) }
         case "switchspace": if let i = Int(arg), state.spaces.indices.contains(i - 1) { state.switchSpace(state.spaces[i - 1].id) }
+        case "addspaces":  // <count>: that many more Spaces, for a row of Space dots too long for the sidebar
+            let symbols = ["star", "leaf", "flame", "book", "music.note", "cart", "briefcase", "house", "airplane", "gamecontroller"]
+            for index in 0..<min(max(Int(arg) ?? 0, 0), 30) {
+                _ = state.createSpace(name: "Space \(index + 2)", symbol: symbols[index % symbols.count], isolated: false)
+            }
         case "spacescollapsed": state.spacesCollapsed = arg != "off"  // on | off: the Space dots' other Spaces as small dots
         case "deletespace": if let i = Int(arg), state.spaces.indices.contains(i - 1) { state.deleteSpace(state.spaces[i - 1].id) }
         case "groupdemo":  // groups for screenshots: Work (blue, open), Reading (orange, collapsed), Old (green, hidden), loose tabs

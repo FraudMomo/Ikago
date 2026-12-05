@@ -31,7 +31,7 @@ struct FolderLabel: View {
 
     private var title: some View {
         Text(folder.name)
-            .lineLimit(1)
+            .fadeTruncated()
             .font(.system(size: size, weight: .medium))
             .foregroundStyle(isActive || style == .colorPill ? colors.text : colors.secondary)
     }

@@ -94,6 +94,7 @@ struct SpaceBar: View {
                     }
                     return true
                 }
+                .id(space.id)  // a row too long for the sidebar scrolls to the active Space
                 .recordLayout("space-dot-\(space.id)")
                 .help(active && state.spaces.count > 1
                       ? "\(space.name): click to \(state.spacesCollapsed ? "show" : "hide") the other Spaces" : space.name)

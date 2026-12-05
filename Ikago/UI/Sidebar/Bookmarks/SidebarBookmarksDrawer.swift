@@ -69,7 +69,7 @@ private struct SidebarBookmarkTree: View {
                 Button { withAnimation(.ikago) { if !expanded.insert(folder.id).inserted { expanded.remove(folder.id) } } } label: {
                     HStack(spacing: 7) {
                         Image(systemName: "folder").font(.system(size: 12)).frame(width: 13)
-                        Text(folder.name).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                        Text(folder.name).font(.system(size: 12, weight: .medium)).fadeTruncated()
                         Spacer(minLength: 0)
                         Image(systemName: "chevron.right").font(.system(size: 8))
                             .rotationEffect(.degrees(expanded.contains(folder.id) ? 90 : 0))

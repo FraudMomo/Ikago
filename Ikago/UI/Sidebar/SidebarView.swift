@@ -50,8 +50,10 @@ struct SidebarView: View {
             let bottom = state.visibleChromeItems(state.chromeLayout.sidebarBottom)
                 + (state.addsTabGroupsButton(in: .sidebarBottom) ? [.tabGroups] : [])
             if !bottom.isEmpty {
+                // Never wider than the sidebar: a row wider than its room widened the whole column with it. What doesn't
+                // fit scrolls (`OverflowScroll`).
                 controls(bottom, colors, height: 36, dots: true, reorder: .sidebarBottom)
-                    .frame(maxWidth: .infinity).frame(height: 36)
+                    .frame(minWidth: 0, maxWidth: .infinity).frame(height: 36).clipped()
             }
         }
         .padding(.horizontal, 10)
@@ -84,7 +86,8 @@ struct SidebarView: View {
         let split = fit.slots.map { Self.overflow(all, slots: $0) } ?? (shown: all, more: [])
         return HStack(spacing: Self.rowSpacing) {
             if !leading.isEmpty {
-                controls(leading, colors, size: fit.size).padding(.leading, Self.lightsReserve(state: state))
+                controls(leading, colors, size: fit.size).recordLayout("sidebar-top-leading")
+                    .padding(.leading, Self.lightsReserve(state: state))
             }
             Spacer(minLength: 0)
             controls(split.shown, colors, size: fit.size, more: split.more)
@@ -139,25 +142,34 @@ struct SidebarView: View {
                                        size: CGFloat = 28, more: [ChromeItem] = [], reorder: ChromeZone? = nil) -> some View {
         if !items.isEmpty || !more.isEmpty {
             let spacing: CGFloat = dots ? 4 : 2
-            GlassControlGroup(colors: colors, height: height) {
-                HStack(spacing: spacing) {
-                    ForEach(items) { item in
-                        let view = ChromeItemView(item: item, state: state, colors: colors, commands: commands, size: size, spacesAsDots: dots)
-                            .transition(.opacity.combined(with: .scale(scale: 0.8)))
-                        if let reorder {
-                            view.chromeItemReorder(item, items: items, zone: reorder, spacing: spacing, rowStart: rowStart, fixed: dots && item == .spaces,
-                                                   widths: $itemWidths, drag: $itemDrag, state: state)
-                        } else {
-                            view
-                        }
-                    }
-                    if !more.isEmpty {
-                        ChromeOverflowMenu(items: more, state: state, colors: colors, commands: commands, size: size)
+            let row = HStack(spacing: spacing) {
+                ForEach(items) { item in
+                    let view = ChromeItemView(item: item, state: state, colors: colors, commands: commands, size: size, spacesAsDots: dots)
+                        .transition(.opacity.combined(with: .scale(scale: 0.8)))
+                    if let reorder {
+                        view.chromeItemReorder(item, items: items, zone: reorder, spacing: spacing, rowStart: rowStart, fixed: dots && item == .spaces,
+                                               widths: $itemWidths, drag: $itemDrag, state: state)
+                    } else {
+                        view
                     }
                 }
-                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: { if reorder != nil { rowStart = $0 } }
-                .environment(\.spaceDotsFolded, dots && itemDrag != nil)
-                .animation(.ikagoQuick, value: itemDrag != nil)
+                if !more.isEmpty {
+                    ChromeOverflowMenu(items: more, state: state, colors: colors, commands: commands, size: size)
+                }
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: { if reorder != nil { rowStart = $0 } }
+            .environment(\.spaceDotsFolded, dots && itemDrag != nil)
+            .animation(.ikagoQuick, value: itemDrag != nil)
+
+            GlassControlGroup(colors: colors, height: height) {
+                // The bottom row, wider than the sidebar with many Spaces, scrolls inside its glass, faded where it goes
+                // on. Not the top row: it fits by its own rules (smaller controls, then More), and offered less room
+                // while its stack measured it, a group there took the scrolling form and shrank to a sliver.
+                if dots {
+                    OverflowScroll(focus: AnyHashable(state.activeSpaceID)) { row }
+                } else {
+                    row
+                }
             }
         }
     }
@@ -178,7 +190,7 @@ struct AddressField: View {
                 HStack(spacing: 7) {
                     PrivateBadge(state: state, colors: colors)
                     if let tab { SecurityBadge(tab: tab, colors: colors) }
-                    Text(label(tab)).lineLimit(1).foregroundStyle(tab == nil ? colors.secondary : colors.text)
+                    Text(label(tab)).fadeTruncated().foregroundStyle(tab == nil ? colors.secondary : colors.text)
                     Spacer(minLength: 0)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())

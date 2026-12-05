@@ -28,6 +28,39 @@ final class OutlineScrollView: NSScrollView {
     override func layout() {
         super.layout()
         hideScrollPocket()
+        updateBottomFade()
+    }
+
+    override func reflectScrolledClipView(_ clipView: NSClipView) {
+        super.reflectScrolledClipView(clipView)
+        updateBottomFade()
+    }
+
+    /// Rows going on below the list fade out at its bottom edge, never cut hard by the controls under it. Only while
+    /// there is more below: scrolled to the end, the last row shows whole.
+    private let bottomFade = CAGradientLayer()
+    private static let fadeHeight: CGFloat = 18
+
+    private func updateBottomFade() {
+        guard let document = documentView else { return }
+        let more = contentView.bounds.maxY < document.frame.maxY - 1 && bounds.height > Self.fadeHeight
+        wantsLayer = true
+        guard let layer else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if more {
+            bottomFade.frame = layer.bounds
+            bottomFade.colors = [NSColor.clear.cgColor, NSColor.black.cgColor, NSColor.black.cgColor]
+            // From the bottom edge up, in the layer's own geometry (flipped or not).
+            let flipped = layer.contentsAreFlipped()
+            bottomFade.startPoint = CGPoint(x: 0.5, y: flipped ? 1 : 0)
+            bottomFade.endPoint = CGPoint(x: 0.5, y: flipped ? 0 : 1)
+            bottomFade.locations = [0, NSNumber(value: Double(Self.fadeHeight / bounds.height)), 1]
+            if layer.mask !== bottomFade { layer.mask = bottomFade }
+        } else if layer.mask === bottomFade {
+            layer.mask = nil
+        }
+        CATransaction.commit()
     }
 
     private func hideScrollPocket() {
@@ -353,7 +386,7 @@ struct OutlineGroupHeader: View {
                         .padding(.trailing, namedRail ? -9 : 0)
                 }
                 HStack(spacing: 5) {
-                    Text(folder.name).lineLimit(1).font(.system(size: 13, weight: .semibold))
+                    Text(folder.name).fadeTruncated().font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(agents ? AgentsLook.ink(colors) : colors.text)
                     if !pill { chevron(open: folder.isOpen).padding(.top, 1) }
                 }

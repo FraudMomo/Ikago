@@ -79,6 +79,14 @@ enum LayoutChecks {
             check(frames["sidebar-top-row"].map { $0.width <= 180.5 } == true,
                   "the sidebar's top row fits a 200 pt sidebar (\(frames["sidebar-top-row"]?.width ?? 0) pt)")
         }
+        // Controls beside the traffic lights keep their whole width: a group there once shrank to a sliver.
+        state.chromeLayout.sidebarTopLeading = [.menu]
+        state.chromeLayout.sidebarTop = [.sidebarToggle]
+        state.sidebarWidth = 240
+        try? await Task.sleep(for: .milliseconds(500))
+        let size = SidebarView.topRowFit(leading: 1, trailing: [.sidebarToggle], state: state).size
+        check(frames["sidebar-top-leading"].map { $0.width >= 8 + size - 0.5 } == true,
+              "controls beside the traffic lights show whole (\(frames["sidebar-top-leading"]?.width ?? 0) pt)")
         state.sidebarWidth = width
         for category in SettingsCategory.allCases {
             state.settingsCategory = category
