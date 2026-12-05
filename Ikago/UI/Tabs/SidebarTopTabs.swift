@@ -129,7 +129,8 @@ struct SidebarTopTabs: View {
             WindowDragArea()
             PageCardTopEdge(color: colors.ring, leadingCorner: state.topTabsCardCorner > 0 ? PageCardCornerEdge.extent(state.topTabsCardCorner) : 0)
         }
-        .environment(\.colorScheme, colors.isDark ? .dark : .light)
+        // The strip is the window's surface, the Space's color: light or dark by that color, as the sidebar is.
+        .environment(\.colorScheme, colors.surfaceIsDark ? .dark : .light)
         .stripDrop(state: state, chrome: chrome)
         .tabStripMotion(TabMotionKey(ids: pins.map(\.id) + entries.map(\.id), held: heldWidth != nil), space: state.activeSpaceID, reduceMotion: reduceMotion)
     }

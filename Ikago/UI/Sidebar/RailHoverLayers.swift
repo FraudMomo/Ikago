@@ -107,7 +107,7 @@ private struct RailExpandBackdrop: View {
             } else if glass {
                 // Match the glass over the Space color in the docked sidebar.
                 colors.tint
-                Color.clear.surface(shape, colors)
+                Color.clear.surface(shape, colors).environment(\.colorScheme, colors.surfaceIsDark ? .dark : .light)
             } else {
                 colors.tint
             }

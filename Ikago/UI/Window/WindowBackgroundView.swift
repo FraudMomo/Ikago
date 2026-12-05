@@ -30,8 +30,9 @@ final class WindowBackgroundView: NSView {
         appearance = NSAppearance(named: palette.isDark ? .darkAqua : .aqua)
         let translucent = translucentSidebar && !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
         // Vibrant appearances are the see-through versions of the material; the plain ones are nearly opaque. Only the
-        // blur view gets one, so the shell's own controls keep the window's appearance.
-        frost.appearance = NSAppearance(named: palette.isDark ? .vibrantDark : .vibrantLight)
+        // blur view gets one, so the shell's own controls keep the window's appearance. It follows the Space's color, not
+        // the mode: a white Space in dark mode is light frost under dark ink, not dark frost with a faint white wash.
+        frost.appearance = NSAppearance(named: palette.surfaceIsDark ? .vibrantDark : .vibrantLight)
         CATransaction.begin()
         CATransaction.setAnimationDuration(0.35)
         // Hidden, the blur costs nothing: WindowServer would otherwise redo it for the whole window whenever anything

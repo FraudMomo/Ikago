@@ -57,31 +57,68 @@ struct AppearanceModePicker: View {
 
 // MARK: - Space theme picker
 
+/// The Space's colors in one row: first its light and dark colors, each in Ikago's own picker (`CustomColorPicker`), and
+/// Reset to the standard colors; under them the presets, which set both modes at once.
 struct SpaceThemePicker: View {
     let state: BrowserState
 
     private var selectedSpace: SpaceProfile { state.spaces.first { $0.id == state.themeEditingSpaceID } ?? state.activeSpace }
 
     var body: some View {
-        PageRow(title: "Space theme", subtitle: "Colors for \(selectedSpace.name)") {
-            VStack(alignment: .trailing, spacing: 8) {
+        let current = selectedSpace.resolvedColors
+        PageRow(title: "Space theme", subtitle: "Colors for \(selectedSpace.name) in light and dark mode") {
+            VStack(alignment: .trailing, spacing: 10) {
                 EditedSpaceMenu(state: state)
-                // The same choice as the Space card's (`ColorChoiceRow`): the presets, then a color of your own.
-                let current = selectedSpace.resolvedColors
+                HStack(spacing: 8) {
+                    ModeColorButton(title: "Light", color: Color(hex: current.light)) { set(\.light, $0) }
+                    ModeColorButton(title: "Dark", color: Color(hex: current.dark)) { set(\.dark, $0) }
+                    Button("Reset") { withAnimation(.ikago) { state.setColors(.standard, for: selectedSpace.id) } }
+                        .disabled(current == .standard)
+                }
                 let preset = SpaceColors.presets.first { $0.colors == current }
                 ColorChoiceRow(swatches: SpaceColors.presets.map { .init(id: $0.name, name: $0.name, color: Color(hex: state.isDark ? $0.colors.dark : $0.colors.light)) },
-                               selectedID: preset?.name,
-                               custom: preset == nil ? Color(hex: state.isDark ? current.dark : current.light) : nil,
-                               customStart: current.tint, colors: state.palette,
+                               selectedID: preset?.name, custom: nil, colors: state.palette,
                                choose: { name in
                                    guard let chosen = SpaceColors.presets.first(where: { $0.name == name }) else { return }
                                    withAnimation(.ikago) { state.setColors(chosen.colors, for: selectedSpace.id) }
                                },
-                               chooseCustom: { state.setColors(SpaceColors(tint: $0), for: selectedSpace.id) })
-                    .frame(width: 280)
+                               chooseCustom: nil)
+                    .frame(width: 250)
             }
+            .fixedSize()
         }
         .onAppear { state.themeEditingSpaceID = nil }  // opening Settings shows the window's own Space
+    }
+
+    private func set(_ key: WritableKeyPath<SpaceColors, UInt32>, _ color: Color) {
+        var colors = selectedSpace.resolvedColors
+        colors[keyPath: key] = color.hexValue
+        state.setColors(colors, for: selectedSpace.id)
+    }
+}
+
+/// One mode's color, opening Ikago's color picker under it.
+private struct ModeColorButton: View {
+    let title: String
+    let color: Color
+    let change: (Color) -> Void
+    @State private var picking = false
+
+    var body: some View {
+        Button { picking = true } label: {
+            HStack(spacing: 6) {
+                Circle().fill(color).frame(width: 16, height: 16).overlay(Circle().strokeBorder(Color.primary.opacity(0.15)))
+                Text(title).font(.system(size: 12))
+            }
+            .padding(.horizontal, 9).frame(height: 28)
+            .background(Capsule().fill(Color.primary.opacity(0.06)))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain).fixedSize()
+        .accessibilityLabel("\(title) color")
+        .popover(isPresented: $picking, arrowEdge: .bottom) {
+            CustomColorPicker(start: color, onChange: change)
+        }
     }
 }
 

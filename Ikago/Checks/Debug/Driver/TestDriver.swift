@@ -340,6 +340,9 @@ enum TestDriver {
             }
         case "layout": LayoutSwitch.set(tabs: arg == "tabs", state: state)  // sidebar | tabs
         case "mode": if let m = ColorMode(rawValue: arg) { state.colorMode = m }
+        case "spacecolors":  // <light hex>,<dark hex>: the active Space's own colors, as Settings' Light and Dark set them
+            let hexes = arg.split(separator: ",").compactMap { UInt32($0, radix: 16) }
+            if hexes.count == 2 { state.setColors(SpaceColors(light: hexes[0], dark: hexes[1]), for: state.activeSpaceID) }
         case "preset": if let p = SpaceColors.presets.first(where: { $0.name.lowercased() == arg }) { state.setColors(p.colors, for: state.activeSpaceID) }
         case "peek": c.chrome.peek()
         case "movetowindow": if let id = state.activeTabID { c.moveToNewWindow(id) }  // Move Tab to New Window

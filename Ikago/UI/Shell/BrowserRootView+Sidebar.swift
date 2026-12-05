@@ -16,7 +16,9 @@ extension BrowserRootView {
         // the page are on top).
         .background {
             if state.windowIsGlass {
+                // Light or dark glass by the Space's color, not the mode, as the ink on it is.
                 Color.clear.surface(Rectangle(), state.palette).padding(-Radius.window).allowsHitTesting(false)
+                    .environment(\.colorScheme, state.palette.surfaceIsDark ? .dark : .light)
             }
             WindowDragArea()
         }

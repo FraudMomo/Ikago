@@ -63,6 +63,8 @@ struct SidebarView: View {
             SidebarSpaceSwipe(state: state, swipe: chrome.spaceSwipe)
         }
         .ignoresSafeArea(.container, edges: .top)  // the top row shares the traffic-light row
+        // Its glass and controls follow the Space's color, as its ink does: a white Space in dark mode is a light sidebar.
+        .environment(\.colorScheme, colors.surfaceIsDark ? .dark : .light)
         .animation(.ikago, value: state.chromeLayout)
         .animation(.ikago, value: state.showsPageAddressBar)
         .animation(.ikago, value: state.showsBookmarksBar)

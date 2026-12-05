@@ -7,7 +7,11 @@ import SwiftUI
 /// Equatable so SwiftUI can skip re-rendering a row whose inputs (palette included) didn't change: the palette
 /// is rebuilt on every parent render, and an opaque value made every row look changed.
 struct Palette: Equatable {
+    /// Light or dark mode: pages, cards and the window's own appearance follow it.
     let isDark: Bool
+    /// The Space's color is dark, whatever the mode: a Space may be white in dark mode or black in light. The chrome on that
+    /// color (its ink, and the frost or glass over it) follows this, so the chosen color wins over the mode.
+    let surfaceIsDark: Bool
     /// Liquid Glass on floating surfaces, or flat panels (Settings ▸ Appearance).
     let glass: Bool
     let tint: Color
@@ -25,7 +29,7 @@ struct Palette: Equatable {
     /// Behind web pages before they paint.
     let pageBackground: Color
     /// Top Tabs' sheet: the active tab and the toolbar it grows into, one surface. Lighter than the strip of tabs on the
-    /// window's surface in both modes: white over the Space's color in light, the Space's color lifted in dark.
+    /// window's surface: white over a light Space color, a dark one lifted toward white.
     let tabSheet: Color
     /// The 0.5 pt hairline along the page card's top edge and around the active tab. The sheet already differs from the
     /// strip, so the line only finishes the edge: quieter with Liquid Glass, whose own surface is softer.
@@ -38,6 +42,7 @@ struct Palette: Equatable {
         tint = Color(nsColor: nsTint)
         let rgb = nsTint.usingColorSpace(.sRGB) ?? nsTint
         let darkSurface = 0.2126 * rgb.redComponent + 0.7152 * rgb.greenComponent + 0.0722 * rgb.blueComponent < 0.5
+        surfaceIsDark = darkSurface
         let ink = darkSurface ? Color.white : Color.black
         text = ink.opacity(isDark ? 0.92 : 0.86)
         secondary = ink.opacity(isDark ? 0.55 : 0.5)
@@ -49,8 +54,9 @@ struct Palette: Equatable {
         nsAccent = .controlAccentColor
         accent = Color(nsColor: .controlAccentColor)
         pageBackground = isDark ? Color(hex: 0x1C1C1E) : .white
-        tabSheet = isDark ? Color(nsColor: nsTint.blended(withFraction: glass ? 0.15 : 0.09, of: .white) ?? nsTint) : .white
-        ring = (isDark ? Color.white : Color.black).opacity(isDark ? (glass ? 0.07 : 0.09) : (glass ? 0.09 : 0.12))
+        // By the Space's color, like the ink on it: a dark Space in light mode gets a dark sheet, never white under white ink.
+        tabSheet = darkSurface ? Color(nsColor: nsTint.blended(withFraction: glass ? 0.15 : 0.09, of: .white) ?? nsTint) : .white
+        ring = (darkSurface ? Color.white : Color.black).opacity(darkSurface ? (glass ? 0.07 : 0.09) : (glass ? 0.09 : 0.12))
     }
 }
 
@@ -63,6 +69,7 @@ extension Palette {
         let dark = luminance < 0.5
         let ink = dark ? Color.white : Color.black
         isDark = dark
+        surfaceIsDark = dark
         glass = base.glass
         nsTint = c
         tint = Color(nsColor: c)

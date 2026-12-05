@@ -16,8 +16,6 @@ struct AppearanceSection: View {
             }
             PageDivider()
             SpaceThemePicker(state: state)
-            PageDivider()
-            SpaceColorEditor(state: state)
         }
         PageSection(title: "Materials") {
             PageRow(title: "Liquid Glass", subtitle: glassSubtitle) {

@@ -23,7 +23,8 @@ struct ColorChoiceRow: View {
     var layoutID: String?
     var size: CGFloat = 22
     let choose: (String) -> Void
-    let chooseCustom: (Color) -> Void
+    /// nil: presets only, no rainbow swatch (Settings' Space theme picks custom colors per mode instead).
+    let chooseCustom: ((Color) -> Void)?
     @State private var picking = false
 
     var body: some View {
@@ -39,12 +40,14 @@ struct ColorChoiceRow: View {
                     }
                 }
             }
-            button(selected: custom != nil, label: "Custom Color", layout: layoutID.map { "\($0)-color-custom" }) { picking = true } content: {
-                Circle().fill(AngularGradient(colors: [.red, .orange, .yellow, .green, .teal, .blue, .purple, .pink, .red], center: .center))
-                    .overlay { if let custom { Circle().fill(custom).padding(size * 0.22) } }
-            }
-            .popover(isPresented: $picking, arrowEdge: .bottom) {
-                CustomColorPicker(start: customStart, onChange: chooseCustom)
+            if let chooseCustom {
+                button(selected: custom != nil, label: "Custom Color", layout: layoutID.map { "\($0)-color-custom" }) { picking = true } content: {
+                    Circle().fill(AngularGradient(colors: [.red, .orange, .yellow, .green, .teal, .blue, .purple, .pink, .red], center: .center))
+                        .overlay { if let custom { Circle().fill(custom).padding(size * 0.22) } }
+                }
+                .popover(isPresented: $picking, arrowEdge: .bottom) {
+                    CustomColorPicker(start: customStart, onChange: chooseCustom)
+                }
             }
         }
     }
@@ -66,9 +69,10 @@ struct ColorChoiceRow: View {
 }
 
 /// Ikago's own color picker, in a popover: a field of hues and their strength, a brightness slider, the hex code, and
-/// More Colors… for the system's panel. Every change is handed on as it happens, so the thing being colored previews it.
+/// Done. Every change is handed on as it happens, so the thing being colored previews it.
 struct CustomColorPicker: View {
     let onChange: (Color) -> Void
+    @Environment(\.dismiss) private var dismiss
     @State private var hue: Double
     @State private var saturation: Double
     @State private var brightness: Double
@@ -97,10 +101,7 @@ struct CustomColorPicker: View {
                     .onSubmit(applyHex)
                     .onChange(of: hex) { _, _ in applyHex() }
                 Spacer(minLength: 0)
-                Button("More Colors…") {
-                    SystemColorPanel.shared.show(current: color) { picked in set(picked) }
-                }
-                .controlSize(.small)
+                Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
             }
         }
         .padding(14)
@@ -181,7 +182,7 @@ struct CustomColorPicker: View {
     }
 }
 
-/// The system color panel, for More Colors… and Home's background color: each pick is handed to `onPick`.
+/// The system color panel, for Home's background color: each pick is handed to `onPick`.
 @MainActor
 final class SystemColorPanel: NSObject {
     static let shared = SystemColorPanel()

@@ -33,7 +33,8 @@ struct TabsToolbar: View {
         // Above the page the bar moves the window down to the field's lower edge and no further: the strip under the
         // field reads as the page's, so it moves nothing.
         .background { WindowDragArea().padding(.bottom, addressOnly ? (state.tabsToolbarHeight - state.tabsFieldHeight) / 2 : 0) }
-        .environment(\.colorScheme, colors.isDark ? .dark : .light)
+        // On the sheet (`Palette.tabSheet`), which is light or dark by the Space's color.
+        .environment(\.colorScheme, colors.surfaceIsDark ? .dark : .light)
         .animation(.ikagoQuick, value: trailing)
         .recordLayout("tabs-toolbar")
     }

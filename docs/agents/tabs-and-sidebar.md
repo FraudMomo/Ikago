@@ -174,8 +174,11 @@
   the real rail's keys (`RailMagnify`). Look at the graph in the model's doc comment before changing it.
 - **Top Tabs** (`SidebarTopTabs`, `TabsToolbar`): the Space's tabs above the page card, groups as chips, an optional rail
   of pins and groups. The strip of tabs is the window's surface and the sheet (the active tab and the toolbar,
-  `Palette.tabSheet`) is lighter than it in both modes, as in Chrome: white over the Space's color in light, the Space's
-  color lifted toward white in dark (more with glass, whose own surface is lighter). The Sidebar layout's bar above the
+  `Palette.tabSheet`) is lighter than it: white over a light Space color, a dark Space color lifted toward
+  white (more with glass, whose own surface is lighter). Light or dark goes by the Space's color, not the mode
+  (`Palette.surfaceIsDark`): a Space may be white in dark mode or black in light. The chrome on that color follows it
+  too: its ink, the frost's appearance (`WindowBackgroundView`), and the color scheme of the sidebar, rail, tab strip,
+  toolbar and the window's glass, so their glass and controls match. Pages and cards still follow the mode. The Sidebar layout's bar above the
   page and the split panes' bars there stay the page's color (`pageBackground`). The card has one hairline
   (`Palette.ring`, 0.5 pt, quiet: the sheet already differs from the strip, and quieter still with glass), along its top edge, drawn by the tab row
   (`PageCardTopEdge`) so the active tab can open it; it runs to the window's edges and has no other line. Both address
@@ -340,7 +343,8 @@
   (`SpaceProfile.engine`, see engines.md) and logins (through `setSpaceShared`, which puts the Space's pages to sleep).
 - **Icons and colors** are picked the same way for groups (`GroupAppearanceEditor`) and Spaces (`SpaceSheet`, Settings'
   Space theme): `IconChoiceGrid` (one symbol list, plus an emoji) and `ColorChoiceRow` (presets, then a rainbow that opens
-  `CustomColorPicker`). A group's own color is "#RRGGBB" in `TabFolder.tag` (`TabFolder.color`); a Space's is made into
+  `CustomColorPicker`, which ends with Done). Settings' Space theme is one row: Light and Dark first, each opening
+  `CustomColorPicker` for that mode's color, and Reset, then the presets without the rainbow. A group's own color is "#RRGGBB" in `TabFolder.tag` (`TabFolder.color`); a Space's is made into
   its light and dark tints by `SpaceColors(tint:)`. `SpaceProfile.symbol` may be an emoji: draw it with `SpaceIcon`, and
   in menus with `SpaceMenuLabel` (menus draw symbols only).
 - **Collapsed Space dots.** Clicking the dot of the Space already shown (`SpaceBar.choose`, with `toggleCollapsed`; also

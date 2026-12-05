@@ -109,6 +109,8 @@ struct SidebarRail: View {
         .background { if !isCopy { WindowDragArea() } }
         // The wider rail is sized to the rail's own frame, which already reaches under the title bar.
         .ignoresSafeArea(.container, edges: isCopy ? [] : .top)
+        // On the Space's color: light or dark by that color, not the mode, as the sidebar is.
+        .environment(\.colorScheme, colors.surfaceIsDark ? .dark : .light)
         .animation(.ikagoQuick, value: state.activeTabID)
     }
 
