@@ -5,6 +5,8 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 
 ## Unreleased
 
+## 0.12.1 — 2026-12-05
+
 - **Show Names after Magnify.** Switching from Magnify to Show Names or Full Sidebar no longer leaves the sidebar ignoring clicks, and resting on a tab there shows its card with the page preview and memory use.
 - **Smoother icon sidebar.** Show Names, Full Sidebar and Magnify fade in and out over the icons instead of popping at the start or end.
 - **Nothing cut off in the sidebar.** With many Spaces the bottom row scrolls with faded edges, the tab list fades out above the bottom controls, and long names fade instead of ending in "…".
