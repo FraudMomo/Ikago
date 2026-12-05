@@ -44,6 +44,7 @@ final class RailWindowControls {
     }
 
     func hide() {
+        model.hovering = false
         host?.removeFromSuperview()
         host = nil
     }
@@ -96,6 +97,7 @@ extension RailWindowControls {
             withAnimation(fromRow ? SidebarSlide.animation : expanded ? RailHover.reveal : RailHover.conceal) { model.progress = target }
         }
         model.target = target
+        host.trackLights()
         return shift
     }
 
@@ -104,6 +106,7 @@ extension RailWindowControls {
     func glideToRow(done: @escaping @MainActor () -> Void) {
         guard host != nil, model.travel != nil, model.progress != 1 else { return done() }
         model.target = 1
+        host?.trackLights()
         withAnimation(SidebarSlide.animation, completionCriteria: .removed) { model.progress = 1 } completion: {
             MainActor.assumeIsolated { done() }
         }
@@ -123,6 +126,7 @@ extension RailWindowControls {
 /// column and Expand's row.
 private final class LightsHost: NSHostingView<RailControlsView> {
     let model: RailControlsModel
+    private var hoverArea: NSTrackingArea?
     init(rootView: RailControlsView, model: RailControlsModel) {
         self.model = model
         super.init(rootView: rootView)
@@ -132,6 +136,27 @@ private final class LightsHost: NSHostingView<RailControlsView> {
 
     /// Like the system's lights, a click works in a window that isn't in front: it doesn't just bring the window forward.
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackLights()
+    }
+
+    /// The gaps are part of the hover region. Each button keeps its own click target.
+    func trackLights() {
+        let group = model.rects(progress: model.target).reduce(CGRect.null) { $0.union($1) }
+        let region = group.insetBy(dx: -2, dy: -2)
+        guard hoverArea?.rect != region else { return }
+        if let hoverArea { removeTrackingArea(hoverArea) }
+        let area = NSTrackingArea(rect: region, options: [.mouseEnteredAndExited, .activeAlways],
+                                  owner: self, userInfo: nil)
+        addTrackingArea(area)
+        hoverArea = area
+        model.hovering = window.map { region.contains(convert($0.mouseLocationOutsideOfEventStream, from: nil)) } ?? false
+    }
+
+    override func mouseEntered(with event: NSEvent) { model.hovering = true }
+    override func mouseExited(with event: NSEvent) { model.hovering = false }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         guard model.travel != nil else { return super.hitTest(point) }
@@ -147,6 +172,7 @@ final class RailControlsModel {
     var size: CGFloat = 14
     var spacing: CGFloat = 23
     var vertical = false
+    var hovering = false
     /// The rail's lights: their column and row places in the host (top-left of the first light, from the host's
     /// top-left), and how far along they are (0 column, 1 row). Nil when the lights are simply a row or a column.
     struct Travel: Equatable { var column: CGPoint; var row: CGPoint }
@@ -175,7 +201,6 @@ final class RailControlsModel {
 struct RailControlsView: View {
     let model: RailControlsModel
     weak var window: NSWindow?
-    @State private var hovering = false
     @Environment(\.controlActiveState) private var active
     @Environment(\.colorScheme) private var scheme
 
@@ -201,13 +226,13 @@ struct RailControlsView: View {
     private enum Kind { case close, minimize, zoom }
 
     private func light(_ kind: Kind, color: Color?, symbol: String?, label: String, action: (() -> Void)?) -> some View {
-        let lit = (active == .key || active == .active || hovering) && color != nil
+        let lit = (active == .key || active == .active || model.hovering) && color != nil
         return Button { action?() } label: {
             ZStack {
                 // Inactive lights are solid, like macOS's: see-through, they showed whatever was behind them.
                 Circle().fill(lit ? color! : Color(white: scheme == .dark ? 0.33 : 0.8))
                 Circle().strokeBorder(.black.opacity(0.12), lineWidth: 0.5)
-                if hovering, let symbol {
+                if model.hovering, let symbol {
                     Image(systemName: symbol)
                         .font(.system(size: model.size * 0.5, weight: .bold))
                         .foregroundStyle(.black.opacity(0.55))
@@ -216,8 +241,6 @@ struct RailControlsView: View {
             .frame(width: model.size, height: model.size)
             .contentShape(Circle())
         }
-        // Symbols on all three while the pointer is over any of them (the host is larger than the lights in the rail).
-        .onHover { hovering = $0 }
         .buttonStyle(.plain)
         .disabled(action == nil)
         .accessibilityLabel(label)
