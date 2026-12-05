@@ -55,8 +55,11 @@
   never written. Agents open their tabs in the Agents group (`tabs-and-sidebar.md`); closing the group stops them there, hiding it
   doesn't. `DELETE /mcp` with the session id (same token, host and origin checks; 404 for an unknown session) ends a
   session, and an agent with no live session left, or silent for five minutes, is done: its tabs are released and its
-  group fades out. `ikago-mcp` sends the DELETE when its input closes or it gets SIGTERM; Claude Code and Codex talk
-  HTTP directly and rely on the silence timer.
+  group fades out. An agent that has finished calls the `done` tool instead (`AgentTools.instructions` tell it to, and not
+  to end or restart the connection): the same release and fade, but the session stays, so its next tool call works at
+  once and brings the group back. Nothing in Ikago ends a live session on its own; past 64 sessions the oldest is
+  dropped, never all. `ikago-mcp` sends the DELETE only when its input closes or it gets SIGTERM; Claude Code and Codex
+  talk HTTP directly and rely on `done` and the silence timer.
   Tests use a temporary home folder, never the real one, and take a free port of their own.
 
 ## Traps

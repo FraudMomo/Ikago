@@ -73,6 +73,8 @@ enum TestDriver {
         case "savecard": DemoSetup.saveCard(arg, c)  // strong | nousername | update | regular | off
         case "autofillcard": DemoSetup.autofillCard(arg, c)  // address | card | off
         case "agentstate": DemoSetup.agent(arg, c)  // working | paused | approval | allowsite | stop
+        case "agentrestafter": AgentActivity.restAfter = .milliseconds(Int(arg) ?? 20_000)  // <ms>: how soon a quiet agent rests (idle Agents group)
+        case "agentend": for id in Array(AgentActivity.shared.tabs.keys) { AgentActivity.shared.end(id) }  // every driven tab's action ends: an agent between requests
         case "agentsdemo": DemoSetup.agentTabs(arg, c)  // <tabs>[,<agent>[,<fixture port>]]: tabs of an agent in the Agents group
         case "demo": await DemoSetup.run(c, arg: arg)  // <port>[,chromium]: sample data and the demo site (scripts/demo.sh)
         case "dragprobe":  // <seconds>: selects two tabs, prints screen points to drag the first below the fifth (a real drag
@@ -443,6 +445,7 @@ enum TestDriver {
             if !live { NSApp.activate(); c.window?.makeKeyAndOrderFront(nil) }
         case "updatenotes": c.chrome.showsUpdateNotes = arg != "off"  // the release notes of the update on offer
         case "agentlist": c.chrome.showsAgentList = arg != "off"  // the agent card, opened in place
+        case "agentshover": AgentsHideProbe.shared.isForced = arg != "off"  // the Agents group's hide button, shown without a pointer
         case "agentdismiss": c.chrome.dismissedAgents = AgentOverview(state: state, activity: .shared).signature  // closes the agent card
         case "whatsnew":  // pill | sheet | off: Ikago just updated, with sample notes
             WhatsNew.shared.showSample(arg == "off" ? nil : WhatsNew.Notes(version: "0.9.1", security: false, chromium: nil, notes: [

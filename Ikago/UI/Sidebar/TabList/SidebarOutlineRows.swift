@@ -178,9 +178,7 @@ final class SidebarOutlineTable: NSOutlineView {
 /// A row's background: a piece of its group's card in Cards style.
 final class OutlineRowView: NSTableRowView {
     enum CardPiece { case top, middle, bottom, whole }
-    /// A card is one color, or the Agents group's rainbow across its width.
-    enum CardFill { case solid(NSColor), gradient(NSGradient) }
-    var card: (piece: CardPiece, fill: CardFill)? { didSet { needsDisplay = true } }
+    var card: (piece: CardPiece, fill: NSColor)? { didSet { needsDisplay = true } }
     /// The icon sidebar's tile column (start, width): the card sits behind it only.
     var cardColumn: (start: CGFloat, width: CGFloat)? { didSet { needsDisplay = true } }
     /// The full sidebar's margins: its list spans them, its rows (and cards) sit inside them.
@@ -207,10 +205,8 @@ final class OutlineRowView: NSTableRowView {
         }
         NSBezierPath(rect: area).addClip()
         let path = card.piece == .middle ? NSBezierPath(rect: rect) : NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius)
-        switch card.fill {
-        case .solid(let color): color.setFill(); path.fill()
-        case .gradient(let gradient): gradient.draw(in: path, angle: 0)
-        }
+        card.fill.setFill()
+        path.fill()
     }
 
     override func drawSelection(in dirtyRect: NSRect) {}
@@ -226,6 +222,8 @@ final class OutlineHostingCell: NSTableCellView {
     var kind: SidebarOutline.Row.Kind = .divider
     /// Icon sidebar tiles: the tile's body is the outline's (select, drag); its sound badge at the corner is its own.
     var railInset: CGFloat?
+    /// The Agents group's header: its Hide button at the trailing end is its own, as a tab's close button is.
+    var hasTrailingControl = false
     var root: AnyView = AnyView(EmptyView()) { didSet { host.rootView = root } }
     /// How far the row sits in from the cell's edges for its place in the list (a group's card, a folder's indent).
     var insets: (leading: CGFloat, trailing: CGFloat) = (0, 0) { didSet { if insets != oldValue { needsLayout = true } } }
@@ -269,6 +267,7 @@ final class OutlineHostingCell: NSTableCellView {
         // The row's own controls live at its trailing end (close, mute, camera, the group's count).
         let local = convert(point, from: superview)
         if case .tabs = kind, local.x > bounds.width - insets.trailing - 60 { return hit }
+        if case .group = kind, hasTrailingControl, local.x > bounds.width - insets.trailing - 60 { return hit }
         return nil
     }
 }
@@ -328,8 +327,7 @@ struct OutlineGroupHeader: View {
             let containsActive = members.contains { $0.id == state.activeTabID }
             let sleeping = TabItem.allAsleep(members, activeID: state.activeTabID)
             let agents = folder.role == .agents
-            // The Agents group's rainbow in place of a color.
-            let tint = agents ? AnyShapeStyle(AgentsGradient.linear) : AnyShapeStyle(folder.color ?? colors.tertiary)
+            let tint = AnyShapeStyle(folder.color ?? colors.tertiary)
             HStack(spacing: 9) {
                 if agents {
                     AgentsGroupGlyph(members: members, colors: colors).recordLayout("folder-icon-symbol-\(folder.id)")
@@ -339,20 +337,33 @@ struct OutlineGroupHeader: View {
                 }
                 HStack(spacing: 5) {
                     Text(folder.name).lineLimit(1).font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(agents && !pill ? AnyShapeStyle(AgentsGradient.linear) : AnyShapeStyle(colors.text))
+                        .foregroundStyle(agents ? AgentsLook.ink(colors) : colors.text)
                     if !pill { chevron(open: folder.isOpen).padding(.top, 1) }
                 }
                 Spacer(minLength: 4)
-                if agents { AgentsGroupAccessory(members: members, open: folder.isOpen, colors: colors) }
+                if agents {
+                    // The shut group's icons and count give way to Hide while the pointer is over the header.
+                    let hides = AgentsHideButton.shows(hovering: hovering)
+                    ZStack(alignment: .trailing) {
+                        AgentsGroupAccessory(members: members, open: folder.isOpen, colors: colors).opacity(hides ? 0 : 1)
+                        if hides {
+                            AgentsHideButton(state: state, colors: colors).transition(.opacity.combined(with: .scale(scale: 0.7)))
+                        }
+                    }
+                    .frame(minWidth: AgentsHideButton.sidebarSize, alignment: .trailing)
+                }
                 if pill { chevron(open: folder.isOpen).frame(width: 12) }
             }
             .padding(.horizontal, 10)
             .frame(maxHeight: .infinity)
             .background {
-                if pill {
+                if agents {
+                    // Translucent; while an agent uses the group the rainbow glows behind it, inset to leave the glow room.
+                    AgentsBackdrop(colors: colors, radius: Radius.control, active: AgentActivity.shared.isUsing(members), insets: true)
+                } else if pill {
                     let shape = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
                     shape.fill(tint.opacity(colors.isDark ? 0.18 : 0.12))
-                        .overlay(alignment: .leading) { Rectangle().fill(agents ? AnyShapeStyle(AgentsGradient.vertical) : tint).frame(width: 3) }
+                        .overlay(alignment: .leading) { Rectangle().fill(tint).frame(width: 3) }
                         .clipShape(shape)
                 }
             }
@@ -372,6 +383,9 @@ struct OutlineGroupHeader: View {
             .accessibilityElement(children: .combine)
             .accessibilityLabel(folder.name)
             .accessibilityValue(folder.disclosureValue(count: members.count))
+            .accessibilityActions {
+                if agents { Button("Hide Agents Group") { withAnimation(.ikago) { state.hideAgentsFolder() } } }
+            }
         }
     }
 

@@ -2,8 +2,9 @@ import AppKit
 import SwiftUI
 
 /// The Agents group's own color: a soft rainbow from warm orange through pink, purple and blue to teal, read left to
-/// right. Wherever a group's color shows, the Agents group shows this instead (Top Tabs chip and line, the sidebar's
-/// title, pill and card). A group drawn piece by piece takes each piece's `slice`, so the pieces read as one rainbow.
+/// right. Wherever a group's color shows, the Agents group shows this instead (the Top Tabs line, its marks and title;
+/// flowing, `RainbowFlow`, on its header's and chip's edge). A group drawn piece by piece takes each piece's `slice`, so
+/// the pieces read as one rainbow.
 enum AgentsGradient {
     private struct Stop { let red: Double, green: Double, blue: Double }
 
@@ -35,9 +36,6 @@ enum AgentsGradient {
     /// The whole rainbow across a shape, leading to trailing.
     static var linear: LinearGradient { LinearGradient(gradient: gradient, startPoint: .leading, endPoint: .trailing) }
 
-    /// The whole rainbow down a shape, for a thin bar along a pill's edge (across 3 pt it would show one color).
-    static var vertical: LinearGradient { LinearGradient(gradient: gradient, startPoint: .top, endPoint: .bottom) }
-
     /// The part of the rainbow between two fractions (0 to 1) of it, across a shape's width: a piece of a group that
     /// spans `from` to `to` of the group's width shows exactly its part, so its neighbours' pieces meet it in color.
     static func slice(_ from: CGFloat, _ to: CGFloat) -> LinearGradient {
@@ -50,9 +48,12 @@ enum AgentsGradient {
         return LinearGradient(stops: list, startPoint: .leading, endPoint: .trailing)
     }
 
-    /// The rainbow for AppKit drawing (the sidebar's cards), at one opacity.
-    static func nsGradient(alpha: CGFloat = 1) -> NSGradient {
-        let colors = stops.map { NSColor(srgbRed: $0.red, green: $0.green, blue: $0.blue, alpha: alpha) }
-        return NSGradient(colors: colors) ?? NSGradient(starting: colors[0], ending: colors[colors.count - 1])!
+    /// The rainbow three times as long, there and back and there again (orange to teal, teal to orange, orange to teal):
+    /// sliding a window the width of one sweep along it by two sweeps ends where it began, so `RainbowFlow` loops with
+    /// no seam and the stops never wrap through a muddy blend.
+    static var flowColors: [CGColor] {
+        let sweep = Array(stops.indices)
+        let order = sweep + sweep.reversed().dropFirst() + sweep.dropFirst()
+        return order.map { CGColor(srgbRed: stops[$0].red, green: stops[$0].green, blue: stops[$0].blue, alpha: 1) }
     }
 }

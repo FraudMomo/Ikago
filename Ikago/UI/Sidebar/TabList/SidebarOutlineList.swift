@@ -487,6 +487,7 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
         let identifier = NSUserInterfaceItemIdentifier("cell")
         let cell = outlineView.makeView(withIdentifier: identifier, owner: nil) as? OutlineHostingCell ?? OutlineHostingCell(identifier: identifier)
         cell.kind = node.row.kind
+        cell.hasTrailingControl = node.row.groupID.map { id in state.folders.contains { $0.id == id && $0.role == .agents } } ?? false
         cell.railInset = rail?.inset
         cell.root = content(for: node)
         cell.insets = insets(for: node)
@@ -510,13 +511,8 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
         }
         let last = lastShown(in: top)
         let piece: OutlineRowView.CardPiece = node === top ? (last === top ? .whole : .top) : node === last ? .bottom : .middle
-        let fill: OutlineRowView.CardFill
-        if folder.role == .agents {
-            fill = .gradient(AgentsGradient.nsGradient(alpha: style.isDark ? 0.16 : 0.11))
-        } else {
-            fill = .solid(folder.color.map { NSColor($0).withAlphaComponent(style.isDark ? 0.16 : 0.11) }
-                ?? NSColor(colors.text).withAlphaComponent(style.isDark ? 0.06 : 0.04))
-        }
+        let fill = folder.color.map { NSColor($0).withAlphaComponent(style.isDark ? 0.16 : 0.11) }
+            ?? NSColor(colors.text).withAlphaComponent(style.isDark ? 0.06 : 0.04)
         rowView.card = (piece, fill)
         // The icon sidebar's tint sits behind its tile column only; the full sidebar's inside its margins.
         rowView.cardColumn = rail.map { ($0.inset, 36) }

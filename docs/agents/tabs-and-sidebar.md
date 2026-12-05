@@ -179,12 +179,26 @@
   favicons and the count; the Top Tabs chip (`TopBarGroupChip`) leads with the same marks and, collapsed, ends with the
   same favicons and count (`chipWidth(members:)` and `AgentsGroupGlyph.width` / `AgentsGroupAccessory.width` size its
   slot, so change them together). Its color is a fixed rainbow, `AgentsGradient` (`UI/Design/`), wherever a group's color
-  shows: the chip's fill (white ink), the sidebar title (gradient text; the pill's fill and 3 pt bar in pill style),
-  the Cards-style card (`OutlineRowView.CardFill.gradient`, every piece spans the same x-range so the rows read as one
-  surface, also in the icon sidebar) and the sparkle in `FolderIcon`. In Top Tabs the line under the group's chip and
-  tabs and the active tab's outline are one rainbow: `SidebarTopTabs.groupSlices` gives each entry its x-range within
-  its group (chip slot plus item widths) and `TopBarGroupLine.slice` draws `AgentsGradient.slice` of it. It is static and
-  needs no Reduce Motion handling. Its context menu is its own (no rename, color or nesting) and has two ways out:
+  shows, and it flows: `RainbowFlow` (`UI/Design/`) is an `NSViewRepresentable` over a gradient layer three sweeps long
+  (orange to teal and back and again, so it loops with no seam) moved by two sweeps with one repeating `CABasicAnimation`
+  on `position.x` (12 s, 30 fps at most). The render server does all of it: nothing runs per frame and no SwiftUI body
+  re-runs. The animation is removed while the window is hidden or covered (occlusion) and with Reduce Motion (then it is
+  the still rainbow), and every instance starts at the same point of the period so they flow as one. Never put it in a
+  `TimelineView`. It takes no hits. `rainbowInk()` draws text or a symbol in it (a picture, `drawsPicture`, gets the still
+  gradient: a lifted row can't hold an AppKit view). The header and chip are solid, black in dark mode and white in
+  light, with plain ink on them (`AgentsGlow.fill` / `ink`); the rainbow shows as `AgentsGlow` behind the shape: a blurred
+  `RainbowFlow(breathes: true)` (it also fades between 45 % and full over 4.5 s) reaching `AgentsGlow.reach` past the edge,
+  stronger in dark mode. A row clips, so the sidebar header's shape is inset by `reach` in its row; the chip's sits in
+  the row's margin. The sparkle (no agent yet) is `rainbowInk()`. In Top Tabs the line under the group's chip and
+  tabs and the active tab's outline are one still rainbow: `SidebarTopTabs.groupSlices` gives each entry its x-range within
+  its group (chip slot plus item widths) and `TopBarGroupLine.slice` draws `AgentsGradient.slice` of it.
+  **Hide button** (`AgentsHideButton`): while the pointer is over the header or chip, a small round button (20 pt in the
+  sidebar, 16 pt in the chip) with Hide Agents Group (`hideAgentsFolder`, as the menu) takes the place of the shut group's
+  icons and count (they fade), so nothing moves; an open chip keeps `AgentsHideButton.chipRoom` at its end for it. In the
+  sidebar the cell must let its press through to SwiftUI: `OutlineHostingCell.hasTrailingControl` (set for the Agents
+  header) returns the host for the trailing 60 pt, as a tab's close button gets. The header also has Hide as an
+  accessibility action. The driver's `agentshover:on` shows it without a pointer (`AgentsHideProbe`, DEBUG).
+  Its context menu is its own (no rename, color or nesting) and has two ways out:
   - **Hide Agents Group** (`hideAgentsFolder`): `isClosed` plus `TabFolder.runsHidden` (optional). The group leaves the
     row, sidebar and rail like any hidden group, but nothing unloads and no agent is stopped (`hideFolder(_:keepingRunning:)`);
     new agent tabs open in it, hidden and awake. Showing it (any `reopenFolder`: the menu, the hidden-groups menu, choosing
@@ -193,7 +207,8 @@
     agent tab reopens the group.
   It sits in the block above New Tab like a pinned group, but its tabs close for real (`isInPinnedFolder` skips it), or
   the agents' tabs would pile up unloaded.
-  **When agents are done** (`AgentActivity.finish`: the session ended with `DELETE /mcp`, which `ikago-mcp` sends when its
+  **When agents are done** (`AgentActivity.finish`: the agent called the `done` MCP tool (`finishActing`; the session stays
+  and its next tool call starts a new run), or the session ended with `DELETE /mcp`, which `ikago-mcp` sends when its
   input closes or it is stopped, or the agent sent nothing for `doneAfter`, 5 min; skipped while one of its tabs is
   paused or has an approval waiting): its tabs are released (logged "Finished", not "Stopped by you") and
   `AgentWindDown` fades each window's Agents group out (`hideFolder(keepingRunning:)` in an animation, without the

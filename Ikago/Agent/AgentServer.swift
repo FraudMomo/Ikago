@@ -22,6 +22,9 @@ final class AgentServer {
     @ObservationIgnored private var listener: NWListener?
     /// Which agent each MCP session belongs to, from its handshake, so its actions show under its name.
     @ObservationIgnored private var sessions: [String: AgentIdentity] = [:]
+    /// The sessions in the order they began, to drop the oldest first.
+    @ObservationIgnored private var sessionOrder: [String] = []
+    static let sessionLimit = 64
 
     var endpoint: String? { port.map { "http://127.0.0.1:\($0)/mcp" } }
     var isOn: Bool { BrowserSecurity.shared.preferences.agentAccess == true }
@@ -142,6 +145,7 @@ final class AgentServer {
     /// `DELETE /mcp`: the agent ends its session. When no other session belongs to the same agent, it is done.
     private func endSession(_ id: String?, on connection: NWConnection) {
         guard let id, let identity = sessions.removeValue(forKey: id) else { return send(connection, status: "404 Not Found") }
+        sessionOrder.removeAll { $0 == id }
         AgentActivity.$current.withValue(identity) { AgentActivity.shared.record("Disconnected") }
         if !sessions.values.contains(identity) { AgentActivity.shared.finish(identity) }
         send(connection, status: "200 OK")
@@ -171,7 +175,9 @@ final class AgentServer {
             let info = params["clientInfo"] as? [String: Any]
             let identity = AgentIdentity(client: info?["name"] as? String ?? "", title: info?["title"] as? String)
             if let session {
-                if sessions.count > 64 { sessions.removeAll() }
+                // Past the limit the oldest go, never a live session at random.
+                if sessions.count >= Self.sessionLimit { sessions.removeValue(forKey: sessionOrder.removeFirst()) }
+                sessionOrder.append(session)
                 sessions[session] = identity
             }
             AgentActivity.shared.connected(identity)

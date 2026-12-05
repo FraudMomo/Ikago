@@ -96,6 +96,9 @@ what changed, never HTML.
 - **Fill** sets several fields and clicks submit in one call. Every field is checked before any is changed, so a
   password or card field, a stale ref or a missing option refuses the whole call; the submit click is judged like any
   click. Actions answer with one diff of the lines the last outline held (`~ changed`, `+ added`, `- removed`).
+- **Done** (`done`, no arguments) says the agent has finished: its tabs are released and its group tucked away
+  (`AgentActivity.finishActing`), the connection stays. The instructions and the tool's description say so, so agents
+  stop ending their session (which they report as Ikago needing to reconnect).
 - Counts and landmark lines are left out of that diff. Measure outline sizes and whole tasks with `scripts/agent_eval.py`
   before and after changing any of this.
 

@@ -135,7 +135,13 @@ final class AgentActivity {
         return !driven.isEmpty && driven.allSatisfy(isResting)
     }
 
-    /// An agent is done: its session ended, or it sent nothing for `doneAfter`. Its tabs are released (not "stopped by
+    /// An agent is using one of these tabs now: it drives it, isn't resting (it did something in the last `restAfter`, or
+    /// something is open), and the person hasn't paused it. The Agents group glows while this holds.
+    func isUsing(_ members: [TabItem]) -> Bool {
+        members.contains { tabs[$0.id].map { !$0.paused } == true && !isResting($0.id) }
+    }
+
+    /// An agent is done: it said so (`done`), its session ended, or it sent nothing for `doneAfter`. Its tabs are released (not "stopped by
     /// you": the person took nothing back), what it still waits to be allowed is denied, and each window's Agents group
     /// may fade out (`AgentWindDown`).
     func finish(_ identity: AgentIdentity) {
@@ -151,6 +157,10 @@ final class AgentActivity {
         append(identity, "Finished")
         AgentWindDown.released(released)
     }
+
+    /// The agent making this request says it is finished (the `done` tool): the same as its session ending, except the
+    /// session stays, so its next tool call starts a new run.
+    func finishActing() { finish(acting) }
 
     /// A change the person sees as a card coming or going: quick, and none with Reduce Motion.
     static func animate(_ change: () -> Void) {

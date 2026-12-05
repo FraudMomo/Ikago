@@ -28,8 +28,11 @@ struct AgentsGroupGlyph: View {
         let agents = Self.agents(in: members)
         Group {
             if agents.isEmpty {
-                Image(systemName: "sparkles").font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(ink.map(AnyShapeStyle.init) ?? AnyShapeStyle(AgentsGradient.linear))
+                if let ink {
+                    Image(systemName: "sparkles").font(.system(size: 13, weight: .medium)).foregroundStyle(ink)
+                } else {
+                    Image(systemName: "sparkles").font(.system(size: 13, weight: .medium)).rainbowInk()
+                }
             } else {
                 HStack(spacing: -Self.overlap) {
                     ForEach(Array(agents.prefix(Self.shown).enumerated()), id: \.element) { index, agent in
@@ -40,6 +43,70 @@ struct AgentsGroupGlyph: View {
         }
         .frame(minWidth: Self.markSize, minHeight: Self.markSize)
         .accessibilityHidden(true)
+    }
+}
+
+/// The Agents group's look, in the sidebar's header and the Top Tabs chip: a solid shape (deep black in dark mode, white
+/// in light, its text plain on it). While an agent is using the group (`AgentActivity.isUsing`) the rainbow glows from
+/// behind it (`AgentsGlow`: a soft blur that reaches `reach` points past the shape's edge, fades in and out slowly and
+/// flows, `RainbowFlow`) and the shape's own edge feathers into the glow, so the black or white melts into the colors with
+/// no hard line. Idle, the glow view is gone, so nothing animates and nothing costs, the edge is crisp again, and the
+/// shape grows into the room the glow took: the size of any other group's pill.
+enum AgentsLook {
+    /// How far the glow reaches past the shape's edge.
+    static let reach: CGFloat = 4
+    /// How soft the shape's edge is while the glow shows (the blur's radius).
+    static let feather: CGFloat = 3
+
+    /// The shape's fill and the ink on it.
+    static func fill(_ colors: Palette) -> Color { colors.isDark ? .black : .white }
+    static func ink(_ colors: Palette) -> Color { colors.isDark ? .white : .black }
+}
+
+/// The Agents group's shape: put it behind the header or chip. With `insets` (the sidebar's header, whose row has no
+/// room around it) it keeps `reach` of room inside the row while the glow shows, and fills the row when idle.
+struct AgentsBackdrop: View {
+    let colors: Palette
+    var radius: CGFloat
+    /// An agent is using the group: the glow shows.
+    let active: Bool
+    var insets = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        let soft = active ? AgentsLook.feather : 0
+        shape.fill(AgentsLook.fill(colors))
+            // The edge fades into the glow: the fill seen through its own blurred, slightly smaller shape.
+            .mask { shape.inset(by: soft * 0.7).fill(.black).blur(radius: soft * 0.8) }
+            .background {
+                if active {
+                    AgentsGlow(colors: colors, radius: radius)
+                        .transition(.opacity)
+                }
+            }
+            .padding(insets && active ? AgentsLook.reach : 0)
+            .animation(reduceMotion ? nil : .ikago, value: active)
+    }
+}
+
+/// The rainbow glowing from behind the Agents shape: seen through the blurred shape, on a view larger than it to hold
+/// the blur. It takes no room.
+struct AgentsGlow: View {
+    let colors: Palette
+    var radius: CGFloat
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        let reach = AgentsLook.reach, room = reach * 2
+        GeometryReader { box in
+            RainbowFlow(breathes: true)
+                .frame(width: box.size.width + 2 * room, height: box.size.height + 2 * room)
+                .mask { shape.fill(.black).padding(room - reach / 2).blur(radius: reach * 0.75) }
+                .offset(x: -room, y: -room)
+        }
+        .opacity(colors.isDark ? 1 : 0.8)
+        .allowsHitTesting(false)
     }
 }
 

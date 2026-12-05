@@ -156,6 +156,7 @@ extension TestDriver {
         case "passwordstrongchecks": await PasswordStrongChecks.run(c, base: arg)
         case "autofillchecks": await AutofillChecks.run(c, base: arg)
         case "agentchecks": await AgentChecks.run(c, base: arg)
+        case "agentpulsechecks": await AgentPulseChecks.run(c, base: arg)  // <fixture server address>
         case "agentgroupchecks": await AgentGroupChecks.run(c, base: arg)  // <fixture server address>
         case "agentconnectionchecks": await AgentConnectionChecks.run(c)
         case "featurechecks": await BrowserFeatureChecks.run(c)

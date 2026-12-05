@@ -76,7 +76,7 @@ extension TabFolder {
         let text = name.isEmpty ? 0 : min(118, CGFloat(name.count) * 6.8 + 4)
         if role == .agents {
             let accessory = AgentsGroupAccessory.width(count: members.count, open: isOpen, compact: true)
-            return 20 + AgentsGroupGlyph.width(of: members) + 4 + text + (accessory > 0 ? 4 + accessory : 0) + 8
+            return 20 + AgentsGroupGlyph.width(of: members) + 4 + text + (accessory > 0 ? 4 + accessory : 0) + 8 + (isOpen ? AgentsHideButton.chipRoom : 0)
         }
         let icon: CGFloat = icon == nil && !name.isEmpty ? 0 : 16
         return 20 + text + icon + (text > 0 && icon > 0 ? 4 : 0) + 8
@@ -96,17 +96,16 @@ struct TopBarGroupChip: View {
     @State private var tabTargeted = false
     @State private var zone: GroupDropZone?
     @State private var width = MeasuredLength()
+    /// The chip as drawn: narrower than its slot, which centers it.
+    @State private var drawnWidth: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var agents: Bool { folder.role == .agents }
-    private var fill: AnyShapeStyle {
-        if agents { return AnyShapeStyle(AgentsGradient.linear) }
-        return AnyShapeStyle(folder.chipColor ?? colors.text.opacity(0.14))
-    }
-    /// Text on the chip: dark on the light colors, white on the rest (the Agents rainbow too), the window's text on a
-    /// plain chip.
+    private var fill: AnyShapeStyle { AnyShapeStyle(folder.chipColor ?? colors.text.opacity(0.14)) }
+    /// Text on the chip: dark on the light colors, white on the rest, the window's text on a plain chip. The Agents chip is
+    /// translucent dark or light, with the opposite ink.
     private var ink: Color {
-        if agents { return .white }
+        if agents { return AgentsLook.ink(colors) }
         guard folder.color != nil else { return colors.text }
         return folder.colorIsLight ? .black.opacity(0.82) : .white
     }
@@ -117,7 +116,7 @@ struct TopBarGroupChip: View {
         Button { withAnimation(reduceMotion ? nil : .ikagoQuick) { state.toggleFolder(folder.id) } } label: {
             HStack(spacing: 4) {
                 if agents {
-                    AgentsGroupGlyph(members: members, colors: colors, ink: ink)
+                    AgentsGroupGlyph(members: members, colors: colors)
                 } else if folder.icon != nil || folder.name.isEmpty {
                     FolderIcon(folder: folder, colors: colors, size: 10.5)
                         .foregroundStyle(ink)
@@ -126,15 +125,25 @@ struct TopBarGroupChip: View {
                 if !folder.name.isEmpty {
                     Text(folder.name).font(.system(size: 11.5, weight: .semibold)).fadeTruncated(fade: 12)
                 }
-                if agents { AgentsGroupAccessory(members: members, open: folder.isOpen, colors: colors, ink: ink) }
+                if agents {
+                    AgentsGroupAccessory(members: members, open: folder.isOpen, colors: colors, ink: ink)
+                        .opacity(AgentsHideButton.shows(hovering: hovering) ? 0 : 1)
+                }
             }
             .foregroundStyle(ink)
-            .padding(.horizontal, 9)
+            .padding(.leading, 9)
+            // An open Agents chip keeps room at its end for Hide Agents Group (a shut one's icons and count give way to it).
+            .padding(.trailing, 9 + (agents && folder.isOpen ? AgentsHideButton.chipRoom : 0))
             .frame(height: 22)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { drawnWidth = $0 }
             .background {
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(fill)
-                    .opacity(folder.chipColor == nil && !agents ? 1 : (hovering ? 1 : 0.88))
+                if agents {
+                    AgentsBackdrop(colors: colors, radius: 7, active: AgentActivity.shared.isUsing(members))
+                } else {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(fill)
+                        .opacity(folder.chipColor == nil ? 1 : (hovering ? 1 : 0.88))
+                }
             }
             .overlay {
                 RoundedRectangle(cornerRadius: 7, style: .continuous)
@@ -147,6 +156,15 @@ struct TopBarGroupChip: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
+        .overlay(alignment: .trailing) {
+            // Hide Agents Group, over the shut chip's icons and count (faded) or the chip's end.
+            if agents && AgentsHideButton.shows(hovering: hovering) && chrome.draggingFolderID == nil {
+                AgentsHideButton(state: state, colors: colors, size: 16)
+                    .padding(.trailing, max(0, (width.value - drawnWidth) / 2) + 3)
+                    .transition(.opacity.combined(with: .scale(scale: 0.7)))
+            }
+        }
+        .animation(.ikagoQuick, value: hovering)
         .opacity(chrome.draggingFolderID == folder.id ? 0.45 : 1)
         .overlay(alignment: zone == .after ? .trailing : .leading) {
             if zone == .before || zone == .after { GroupInsertionLine(colors: colors, vertical: true) }

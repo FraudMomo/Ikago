@@ -2,7 +2,7 @@
 import AppKit
 
 /// An agent's run end to end over HTTP, with the timings shortened: its cards rest when it goes quiet and come back when
-/// it acts or needs the person, its session ending (DELETE) or a long silence makes it done, a done agent's Agents group
+/// it acts or needs the person, the done tool, its session ending (DELETE) or a long silence makes it done, a done agent's Agents group
 /// fades out and then sleeps (unless the person showed it again), and a group the person hid keeps working in the
 /// background. Called by `AgentGroupChecks`.
 @MainActor
@@ -46,6 +46,16 @@ enum AgentLifecycleChecks {
         func connect() async -> String? {
             await send("POST", #"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","clientInfo":{"name":"claude-code"}}}"#, session: nil).session
         }
+        /// What a tool answers, as text.
+        func call(_ session: String, _ name: String) async -> String {
+            var request = URLRequest(url: endpoint)
+            request.httpMethod = "POST"
+            request.httpBody = Data(#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"\#(name)","arguments":{}}}"#.utf8)
+            request.setValue(bearer, forHTTPHeaderField: "Authorization")
+            request.setValue(session, forHTTPHeaderField: "Mcp-Session-Id")
+            guard let (data, _) = try? await URLSession.shared.data(for: request) else { return "" }
+            return String(decoding: data, as: UTF8.self)
+        }
         func ping(_ session: String) async { _ = await send("POST", #"{"jsonrpc":"2.0","id":9,"method":"ping"}"#, session: session) }
         /// The agent opens a tab through the MCP session: the tab it drives, in the Agents group.
         func open(_ session: String, _ name: String) async -> TabItem? {
@@ -54,6 +64,13 @@ enum AgentLifecycleChecks {
             return state.tabs.first { !known.contains($0.id) && activity.drives($0.id) }
         }
         func folder() -> TabFolder? { state.agentsFolder }
+        /// The flowing rainbows drawn in the window, and how many of them are animating now (a hidden window runs none).
+        func glows() -> (views: Int, running: Int) {
+            func find(_ view: NSView) -> [RainbowFlowView] { (view as? RainbowFlowView).map { [$0] } ?? view.subviews.flatMap(find) }
+            let found = browser.window?.contentView.map(find) ?? []
+            return (found.count, found.filter { $0.isAnimating }.count)
+        }
+        let visible = browser.window?.occlusionState.contains(.visible) == true
         func wait(_ milliseconds: Int) async { try? await Task.sleep(for: .milliseconds(milliseconds)) }
         func reset() {
             activity.stopAll()
@@ -69,8 +86,13 @@ enum AgentLifecycleChecks {
         check(!activity.isResting(first.id) && !activity.allResting(in: state), "an agent that just acted isn't resting")
         check(AgentPill.isShown(state: state, chrome: browser.chrome), "the status card shows while an agent works")
         check(state.agentsGroupShowsAgents(activity), "the open sidebar's Agents group shows the agents")
-        await wait(1000)
+        await wait(250)
+        check(activity.isUsing([first]) && glows().views == 1 && (!visible || glows().running == 1),
+              "while the agent works the Agents group glows: one rainbow, flowing (\(glows()))")
+        await wait(750)
         check(activity.isResting(first.id) && activity.allResting(in: state), "a quiet agent rests")
+        check(!activity.isUsing([first]) && glows().views == 0 && glows().running == 0,
+              "resting, the glow is gone: no rainbow view, nothing animating (\(glows()))")
         check(!AgentPill.isShown(state: state, chrome: browser.chrome), "resting with the group showing the agents: the status card goes away")
         check(activity.drives(first.id), "a resting agent still drives its tab")
         browser.chrome.showsAgentList = true
@@ -78,6 +100,12 @@ enum AgentLifecycleChecks {
         browser.chrome.showsAgentList = false
         await ping(one)
         check(!activity.isResting(first.id) && AgentPill.isShown(state: state, chrome: browser.chrome), "any request from the agent brings its cards back")
+        await wait(250)
+        check(glows().views == 1, "and the glow with them (\(glows()))")
+        activity.setPaused(first.id, true)
+        await wait(700)
+        check(!activity.isUsing([first]) && glows().views == 0, "a paused agent doesn't glow (\(glows()))")
+        activity.setPaused(first.id, false)
         await wait(1000)
         check(activity.isResting(first.id), "and it rests again when it goes quiet")
         let asking = Task { await activity.approve(first.id, action: "Click “Buy now”", host: "shop.example.com") }
@@ -154,6 +182,35 @@ enum AgentLifecycleChecks {
         check(sixth.isHibernating, "and its pages sleep")
         let again = await open(quiet, "life-7")
         check(again != nil && folder()?.isClosed != true, "its next request starts a new run")
+
+        // The done tool: the agent says it is finished and keeps its session; its next tool call starts a new run.
+        guard let live = await connect(), let eighth = await open(live, "life-8") else { return check(false, "an agent opens a tab before saying it is done") }
+        check(AgentTools.list.contains { $0["name"] as? String == "done" } && AgentTools.instructions.contains("call done"), "the done tool is offered and the instructions mention it")
+        check(activity.drives(eighth.id) && folder()?.isClosed != true, "before done the agent drives its tab and the group shows")
+        let said = await call(live, "done")
+        check(said.contains("Done.") && said.contains("\"isError\":false"), "the done tool answers: \(said)")
+        check(!activity.drives(eighth.id) && activity.log.first?.text == "Finished", "done releases the agent's tabs (finished, not stopped by you)")
+        check(folder()?.isClosed == true && folder()?.runsHidden == nil, "done fades the Agents group out")
+        check(state.tab(eighth.id) != nil && !eighth.isHibernating, "the tab stays open for the person")
+        await ping(live)
+        let ninth = await open(live, "life-9")
+        check(ninth != nil && activity.drives(ninth?.id ?? "") && folder()?.isClosed != true && ninth?.folderID == folder()?.id,
+              "a tool call after done works: the agent drives a new tab and the group is back")
+        _ = await call(live, "done")
+        await wait(2200)
+        check(eighth.isHibernating && folder()?.isClosed == true, "after done the hidden group's pages sleep as usual")
+        check(await send("DELETE", nil, session: live).status == 200, "the session was still there after done")
+        reset()
+
+        // More sessions than the limit drop the oldest, never all of them.
+        var sessions: [String] = []
+        for _ in 0..<(AgentServer.sessionLimit + 2) { if let id = await connect() { sessions.append(id) } }
+        check(sessions.count == AgentServer.sessionLimit + 2, "every agent connects")
+        check(await send("DELETE", nil, session: sessions[0]).status == 404, "the oldest session was dropped past the limit")
+        let newest = await send("DELETE", nil, session: sessions[sessions.count - 1]).status
+        let middle = await send("DELETE", nil, session: sessions[sessions.count / 2]).status
+        check(newest == 200 && middle == 200, "the others are still live")
+        activity.stopAll()
 
         // Saved sessions: the new field is optional.
         let plain = Data(#"{"id":"f1","name":"Agents","spaceID":"00000000-0000-0000-0000-000000000001","isOpen":true,"isClosed":true,"role":"agents"}"#.utf8)

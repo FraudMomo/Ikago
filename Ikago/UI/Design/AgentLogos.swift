@@ -70,8 +70,8 @@ struct AgentBadge: View {
     var paused = false
     /// The disc's diameter.
     var size: CGFloat = 12
-    @State private var pulse = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.drawsPicture) private var drawsPicture
 
     var body: some View {
         AgentLogo(brand: agent.brand, size: size * (size < 16 ? 0.72 : 0.6))
@@ -88,20 +88,76 @@ struct AgentBadge: View {
             }
             .background {
                 if working {
-                    if reduceMotion {
-                        // No pulse: a still ring says it works.
+                    if reduceMotion || drawsPicture {
+                        // No pulse (or a picture, which can't hold an AppKit view): a still ring says it works.
                         Circle().stroke(agent.brand.accent, lineWidth: 1.2).scaleEffect(1.25).opacity(0.6)
                     } else {
-                        Circle().stroke(agent.brand.accent, lineWidth: 1.2)
-                            .scaleEffect(pulse ? 1.55 : 1).opacity(pulse ? 0 : 0.7)
-                            .animation(.easeOut(duration: 1.3).repeatForever(autoreverses: false), value: pulse)
-                            .onAppear { pulse = true }
-                            .onDisappear { pulse = false }
+                        AgentPulse(color: NSColor(agent.brand.accent), lineWidth: 1.2)
                     }
                 }
             }
             .help("\(agent.name) is driving this tab")
             .accessibilityElement()
             .accessibilityLabel("\(agent.name) is driving this tab")
+    }
+}
+
+/// The soft ring that pulses out of a working agent's badge: a Core Animation animation on a layer, so the render server
+/// runs it and Ikago does nothing per frame. (A SwiftUI `repeatForever` here re-evaluated the window's views on every
+/// frame, about a fifth of a core, for as long as an agent had a call open.) It fills the badge's frame and takes no hits.
+struct AgentPulse: NSViewRepresentable {
+    let color: NSColor
+    var lineWidth: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeNSView(context: Context) -> AgentPulseView { AgentPulseView() }
+    func updateNSView(_ view: AgentPulseView, context: Context) {
+        view.ring.strokeColor = color.cgColor
+        view.ring.lineWidth = lineWidth
+        view.animates = !reduceMotion
+    }
+}
+
+final class AgentPulseView: RenderServerView {
+    let ring = CAShapeLayer()
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        ring.fillColor = nil
+        ring.opacity = 0
+        layer?.addSublayer(ring)
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    override var isAnimating: Bool { ring.animation(forKey: "pulse") != nil }
+
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        ring.frame = bounds
+        ring.path = CGPath(ellipseIn: bounds.insetBy(dx: ring.lineWidth / 2, dy: ring.lineWidth / 2), transform: nil)
+        CATransaction.commit()
+        refresh()
+    }
+
+    override func refresh() {
+        ring.removeAnimation(forKey: "pulse")
+        guard shouldRun else { return }
+        let grow = CABasicAnimation(keyPath: "transform.scale")
+        grow.fromValue = 1
+        grow.toValue = 1.55
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 0.7
+        fade.toValue = 0
+        let pulse = CAAnimationGroup()
+        pulse.animations = [grow, fade]
+        pulse.duration = 1.3
+        pulse.repeatCount = .infinity
+        pulse.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        pulse.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
+        ring.add(pulse, forKey: "pulse")
     }
 }
