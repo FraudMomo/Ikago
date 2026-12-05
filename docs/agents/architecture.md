@@ -65,9 +65,9 @@
   links then applies the choice (`BrowserState.applyStartup`): nothing, a new tab, a fresh start (a new tab, every
   tab but the pinned ones closed as a close does, so Recently Closed has them), or the listed pages, each reusing a tab
   already at that address. Unset is where you left off, so old profiles keep it.
-- **Performance Stats** (View menu) also tints what moves the window at its top: empty chrome blue, the page's edge
-  orange, and purple where macOS itself would drag under the titlebar, as AppKit reports it (`DragAreasOverlay`,
-  `TitlebarDragRegion`, a grid checked twice a second).
+- **Performance Stats** (View menu) is one small card in the window's bottom-right corner (`PerformanceOverlay`): a
+  layer-backed view with no blur and no SwiftUI, updated once a second, so showing it costs next to nothing. Don't put
+  live measuring (hit-test grids, full-window drawing) behind it: that is what made it slow the app it measures.
 - **Shortcuts.** `MainMenu` holds every shortcut. `ShortcutRouter` sends ⌘/⌃ keys to the menu before the page (⌘C, V,
   X, A and Z stay with the page). Shortcuts are user-changeable (`KeyBindings`).
   The Bookmarks menu skips its dynamic rows when AppKit asks for shortcut keys without images. For a full menu

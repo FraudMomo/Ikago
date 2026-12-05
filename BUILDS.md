@@ -6,6 +6,7 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 ## Unreleased
 
 - **Cards and sheets take the pointer.** Pages no longer react to the pointer under a card, a sheet or Peek, so links don't light up and the cursor doesn't change behind them.
+- **Lighter Performance Stats.** Performance Stats is one small card again and no longer slows the browser down while it's shown. The colored window-dragging areas are gone.
 
 ## 0.12.1 — 2026-12-05
 

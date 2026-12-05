@@ -1,11 +1,11 @@
 import AppKit
 
-/// View ▸ Performance Stats: frames per second, CPU and memory in a pill at the window's bottom-right corner.
+/// View ▸ Performance Stats: frames per second, CPU and memory in a small card at the window's bottom-right corner.
 ///
-/// Plain AppKit, so showing it adds nothing to the SwiftUI graphs it helps to judge. Frames are counted on the main
-/// thread by a display link: the rate drops and the longest frame grows whenever the main thread is too busy to
-/// serve the display, which is what choppy scrolling and animation are.
-final class PerformanceOverlay: NSVisualEffectView {
+/// Plain layer-backed AppKit with no blur, redrawn once a second, so showing it adds next to nothing to what it measures.
+/// Frames are counted on the main thread by a display link: the rate drops and the slowest frame grows whenever the main
+/// thread is too busy to serve the display, which is what choppy scrolling and animation are.
+final class PerformanceOverlay: NSView {
     private let label = NSTextField(labelWithString: "")
     private var subscription: UUID?
     private var link: CADisplayLink?
@@ -15,23 +15,20 @@ final class PerformanceOverlay: NSVisualEffectView {
     private var longest: CFTimeInterval = 0
     private var frameText = "– fps"
     private var sample = PerformanceSample()
+    /// Only grows while shown, so the card doesn't twitch as digits change.
+    private var width: CGFloat = 0
     private static let margin: CGFloat = 10
-    private static let padding: CGFloat = 9
-    private static let height: CGFloat = 42
+    private static let padding = CGSize(width: 12, height: 9)
 
     init() {
         super.init(frame: .zero)
-        material = .hudWindow
-        blendingMode = .withinWindow
-        state = .active
         wantsLayer = true
         layer?.cornerRadius = Radius.control
         layer?.cornerCurve = .continuous
-        layer?.masksToBounds = true
+        layer?.borderWidth = 1
         label.font = .monospacedDigitSystemFont(ofSize: 11, weight: .medium)
         label.textColor = .labelColor
-        label.lineBreakMode = .byTruncatingTail
-        label.maximumNumberOfLines = 2
+        label.maximumNumberOfLines = 3
         addSubview(label)
         setAccessibilityElement(false)
     }
@@ -40,6 +37,15 @@ final class PerformanceOverlay: NSVisualEffectView {
 
     /// Clicks and scrolling go to whatever is underneath.
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override var wantsUpdateLayer: Bool { true }
+
+    override func updateLayer() {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            layer?.backgroundColor = NSColor.windowBackgroundColor.withAlphaComponent(0.94).cgColor
+            layer?.borderColor = NSColor.separatorColor.cgColor
+        }
+    }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
@@ -66,7 +72,7 @@ final class PerformanceOverlay: NSVisualEffectView {
         frames += 1
         if windowStart == 0 { windowStart = now; frames = 0; return }
         guard now - windowStart >= 1 else { return }
-        frameText = "\(Int((Double(frames) / (now - windowStart)).rounded())) fps  ·  slowest \(Int((longest * 1000).rounded())) ms"
+        frameText = "\(Int((Double(frames) / (now - windowStart)).rounded())) fps · slowest \(Int((longest * 1000).rounded())) ms"
         windowStart = now
         frames = 0
         longest = 0
@@ -74,12 +80,13 @@ final class PerformanceOverlay: NSVisualEffectView {
     }
 
     private func render() {
-        let memory = ByteCountFormatter.string(fromByteCount: Int64(sample.memory), countStyle: .memory)
-        let engines = [PerformanceOwner.webkit, .chromium].map { owner in
-            let value = sample.rows.contains { $0.owner == owner } ? PerformanceSample.bytes(sample.memory(for: owner)) : "—"
-            return "\(owner.rawValue) \(value)"
+        let engines = [PerformanceOwner.app, .webkit, .chromium].compactMap { owner -> String? in
+            guard owner == .app || sample.rows.contains(where: { $0.owner == owner }) else { return nil }
+            return "\(owner == .app ? "App" : owner.rawValue) \(PerformanceSample.bytes(sample.memory(for: owner)))"
         }.joined(separator: " · ")
-        let text = "\(frameText)      CPU \(Int(sample.cpu.rounded()))%      Total \(memory)  ·  \(sample.processes) processes\nApp/shared \(PerformanceSample.bytes(sample.memory(for: .app))) · \(engines)"
+        let text = [frameText,
+                    "CPU \(Int(sample.cpu.rounded()))% · \(PerformanceSample.bytes(sample.memory)) · \(sample.processes) processes",
+                    engines].joined(separator: "\n")
         guard label.stringValue != text else { return }
         label.stringValue = text
         place()
@@ -87,15 +94,16 @@ final class PerformanceOverlay: NSVisualEffectView {
 
     @objc private func place() {
         guard let superview else { return }
-        let measured = label.stringValue.components(separatedBy: "\n").map {
-            ($0 as NSString).size(withAttributes: [.font: label.font ?? NSFont.systemFont(ofSize: 11)]).width
-        }.max() ?? 0
-        // Leave room for both metric lines as digit widths and process counts change between samples.
-        let width = min(superview.bounds.width - Self.margin * 2, max(600, ceil(measured) + Self.padding * 2))
-        let y = superview.isFlipped ? superview.bounds.height - Self.height - Self.margin : Self.margin
-        frame = NSRect(x: superview.bounds.width - width - Self.margin, y: y, width: width, height: Self.height)
-        let textHeight = ceil(label.intrinsicContentSize.height)
-        label.frame = NSRect(x: Self.padding, y: ((Self.height - textHeight) / 2).rounded(), width: width - Self.padding * 2, height: textHeight)
+        // Each line's own width: a multi-line label's intrinsic width is the first line's, which cut the longer ones.
+        let font = label.font ?? .systemFont(ofSize: 11)
+        let lines = label.stringValue.components(separatedBy: "\n")
+        let widest = lines.map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
+        let size = CGSize(width: ceil(widest) + 4, height: label.intrinsicContentSize.height)
+        width = min(superview.bounds.width - Self.margin * 2, max(width, size.width + Self.padding.width * 2))
+        let height = ceil(size.height) + Self.padding.height * 2
+        let y = superview.isFlipped ? superview.bounds.height - height - Self.margin : Self.margin
+        frame = NSRect(x: superview.bounds.width - width - Self.margin, y: y, width: width, height: height)
+        label.frame = NSRect(x: Self.padding.width, y: Self.padding.height, width: width - Self.padding.width * 2, height: ceil(size.height))
     }
 }
 
@@ -121,10 +129,8 @@ extension BrowserWindowController {
     }
 
     private func setPerformanceStats(_ show: Bool) {
-        let drag = window?.contentView?.subviews.lazy.compactMap { $0 as? DragAreasOverlay }.first
-        if !show { performanceOverlay?.removeFromSuperview(); drag?.removeFromSuperview(); return }
+        if !show { performanceOverlay?.removeFromSuperview(); return }
         guard performanceOverlay == nil, let content = window?.contentView else { return }
-        content.addSubview(DragAreasOverlay(grab: pageWindowGrab), positioned: .above, relativeTo: nil)
         content.addSubview(PerformanceOverlay(), positioned: .above, relativeTo: nil)
     }
 }

@@ -226,7 +226,7 @@
   a view counts over its frame only when it refuses (`mouseDownCanMoveWindow`), can take focus and overrides
   `mouseDown:`. WebKit's page view does; Chromium's views don't, so `IKCEFPage` keeps an `IKCEFTitlebarGuard` behind
   Chromium's view that does, and never draws, takes a click or takes focus. An empty `NSControl` or a plain refusing
-  view does nothing there. `TitlebarDragRegion` asks AppKit for the region (SPI), for Performance Stats and the checks.
+  view does nothing there. `TitlebarDragRegion` asks AppKit for the region (SPI), for the checks.
   The sidebar's and rail's one list (`SidebarOutlineTable`) covers all the room between their top and foot, so a press on
   its empty part (no row under it) drags the window itself (`NSWindow.dragFromEmptyChrome`, the call `WindowDragArea` makes);
   hit-testing there still answers the table, since a view behind it never sees the press. The driver's `hitmap:` prints what
