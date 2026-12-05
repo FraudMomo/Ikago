@@ -56,10 +56,13 @@ enum SiteEngineListChecks {
         check(EngineSuggestions.site(for: "https://tiktok.com/", preferences: off) == nil && EngineSuggestions.site(for: "https://tiktok.com/", preferences: prefs) == "tiktok.com", "the setting turns suggestions off")
         var ruled = prefs
         ruled.siteEngines = ["tiktok.com": "chromium"]
-        check(EngineSuggestions.site(for: "https://tiktok.com/", preferences: ruled) == nil, "a site the person set to Chromium is never second-guessed")
+        check(EngineSuggestions.site(for: "https://tiktok.com/", preferences: ruled) == "tiktok.com", "a site the person switched to Chromium still gets the suggestion")
         ruled.siteEngines = nil
         ruled.siteEngineLists = ["social": "chromium"]
-        check(EngineSuggestions.site(for: "https://tiktok.com/", preferences: ruled) == nil, "nor one whose list they set to Chromium")
+        check(EngineSuggestions.site(for: "https://tiktok.com/", preferences: ruled) == "tiktok.com", "nor does a list set to Chromium silence it")
+        ruled.siteEngines = ["tiktok.com": "chromium"]
+        ruled.siteSuggestionsOff = ["tiktok.com"]
+        check(EngineSuggestions.site(for: "https://tiktok.com/", preferences: ruled) == nil, "but the × for the site does, whatever its rule")
         check(EngineSuggestions.site(for: "about:blank", preferences: prefs) == nil && EngineSuggestions.site(for: "file:///a.html", preferences: prefs) == nil
               && EngineSuggestions.site(for: "ikago://home", preferences: prefs) == nil, "only websites suggest")
 
@@ -153,6 +156,18 @@ enum SiteEngineListChecks {
         // With the rule the site is the person's choice: no more suggestions.
         guard let fourth = fresh("encrypted") else { return check(false, "the page opened") }
         check(await wait(8) { fourth.engine == .webkit }, "the site opens in WebKit now")
+
+        // A site the person switched to Chromium by hand is the one whose video can then fail: its rule never silences
+        // the card, whether the tab opens there or is moved there from WebKit.
+        state.setSiteEngine(.chromium, for: site)
+        guard let fifth = fresh("encrypted") else { return check(false, "the page opened") }
+        check(await wait(8) { fifth.engine == .chromium && state.engineSuggestion?.kind == .protected }, "a site with a Chromium rule still suggests WebKit")
+        state.setSiteEngine(.webkit, for: site)
+        check(await wait(8) { fifth.engine == .webkit }, "the tab follows a WebKit rule")
+        state.engineSuggestions = EngineSuggestions()
+        state.setSiteEngine(.chromium, for: site)
+        check(await wait(8) { fifth.engine == .chromium && state.engineSuggestion?.kind == .protected },
+              "a tab switched to Chromium by a rule suggests WebKit when its video can't play")
         state.setSiteEngine(nil, for: site)
         state.browserPreferences.siteEngines = nil
         state.browserPreferences.siteSuggestionsOff = [site]

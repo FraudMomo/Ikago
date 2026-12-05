@@ -31,13 +31,13 @@ struct EngineSuggestions {
     private(set) var hidden: Set<String> = []
 
     /// The site a Chromium page at `url` suggests WebKit for, or nil: the setting is off, X (its video is translated
-    /// or played natively), a site the person turned it off for, or one with a rule of its own, which is respected
-    /// (a site set to Chromium on purpose is never second-guessed).
+    /// or played natively), or a site the person turned it off for (the card's ×) or closed it for. A Chromium rule
+    /// doesn't silence it: a site switched to Chromium by hand is the one whose video can then fail, and the card only
+    /// asks (a WebKit rule never reaches here, its page isn't on Chromium).
     static func site(for url: String, preferences: BrowserPreferences, hidden: Set<String> = []) -> String? {
         guard preferences.suggestsWebKit ?? true, let site = BrowserState.siteForRule(url),
-              let host = URL(string: url)?.host?.lowercased(), !MediaTranslationShim.hosts.contains(site),
-              !hidden.contains(site), !(preferences.siteSuggestionsOff ?? []).contains(site),
-              SiteEngines.rule(forHost: host, preferences: preferences) == nil else { return nil }
+              !MediaTranslationShim.hosts.contains(site),
+              !hidden.contains(site), !(preferences.siteSuggestionsOff ?? []).contains(site) else { return nil }
         return site
     }
 
