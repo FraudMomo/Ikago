@@ -80,6 +80,19 @@ Clean and native: secondary actions on hover or in menus, Ikago's own pages are 
 chrome. Motion is quick and never makes the person wait, and respects Reduce Motion. Use the shared pieces in
 `UI/Design/` (`Radius`, `Palette`, `.surface`, the glass buttons) rather than one-off values.
 
+Standards every change keeps, each with the check that holds it (run by `scripts/check-browser-features.sh`):
+
+- Nothing is cut hard: a row that doesn't fit scrolls with faded edges (`OverflowScroll`), a name fades
+  (`fadeTruncated`), never widens its column or shrinks a control to a sliver, and no list row is shorter than what it
+  holds. `sizingchecks`, `hiddenreachchecks`.
+- Nothing hidden goes out of reach: whatever the person hides keeps a visible way back in every layout.
+  `hiddenreachchecks`.
+- Motion is continuous: nothing swaps in one frame as a transition starts or ends. `transitionchecks`.
+- An overlay never takes the pointer or hover where it draws nothing: buttons under it keep their hover and the tab
+  hover card still shows. `railhoverchecks`.
+- Every control answers the pointer (a hover fill or a lift) and has a tooltip or name.
+- Exceptions fail test runs instead of being swallowed. A new feature gets its check in the same change.
+
 ## Topic docs
 
 Read the one for the area you change. Each says how that area is built now, and the traps that crash or lose data.

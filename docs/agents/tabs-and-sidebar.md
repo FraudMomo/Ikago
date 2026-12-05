@@ -131,6 +131,17 @@
   pinned tiles and the footer have their own native glass. Named rows reuse the full sidebar’s tabs, group headers
   and New Tab label while keeping icons in the rail column. Show Names stores an Expand fallback for older releases
   using the same profile. Its sidebar holds and closes like Full Sidebar, and the traffic lights stay in place.
+  Opening, the panel and its copy fade in over the rail's own tiles, which step aside only once it is all the way out
+  (`RailHoverModel.revealed`, `RailHover.revealLength` after `open`): swapped as it started, the tiles popped into rows.
+  Closing, `RailHoverModel.covered` turns false as `closing` starts, so the rail's own tiles are back under the panel,
+  which narrows and fades onto them (`RailHover.handover`, eased out over the whole close). Kept covered until idle,
+  the named rows swapped for the tiles in one frame at the end (a pop); faded on `conceal`'s slow start, the whole
+  handover fell into the last few frames. Magnify's islands are chosen while arming, at no strength, so `open` fades
+  them in: chosen in the update that opens, they were drawn whole in one frame. `transitionchecks` records each
+  effect opening and closing and fails a step that carries most of the change or stands far above its neighbours.
+  The tab hover card shows on the wide panels' tiles (the copy's tiles have `tabHoverCards`; under Magnify its islands
+  name the tile instead), and an effects window that lets the pointer through never blocks it (`tabHoverBlocked`
+  ignores this window's child windows that ignore the mouse or are invisible).
 - **Magnify reaches the list's tiles** through `SidebarOutlineController.railHover`, a property of its own: SwiftUI didn't
   update the list for an environment change alone, and an environment kept and read back later (a row made when a group
   opens) came back without it. Under Magnify the rail's own buttons (the sidebar button, the controls, the Spaces) grow a
@@ -376,6 +387,22 @@
   so the groups have a little air under the grid. With the groups hidden there is no bar, and the space under the grid
   is 4 pt less than `after`, so the note on the line sits midway between the tiles and the tabs. Nothing may draw past a
   list row's bounds: the row clips it.
+- **Nothing in the sidebar is cut hard.** A row wider than the sidebar never widens the column (it pushed every row off
+  the leading edge): the bottom row scrolls inside its glass (`OverflowScroll`, `UI/Design/`), faded at whichever edge
+  has more, with the active Space's dot centred. Only the bottom row: the top row fits by its own rules (`topRowFit`),
+  and a group there given the scrolling fallback shrank to a sliver beside the lights (`sizingchecks` covers it). The tab list fades out over its last 18 pt while rows go on below
+  (`OutlineScrollView.updateBottomFade`, oriented by the layer's own geometry). Names (address, groups, bookmark
+  folders, the agents' card) fade at their end (`fadeTruncated`), never "…". Footer cards drop their icon before words.
+- **Nothing hidden goes out of reach.** Hiding pinned tabs or groups always leaves a way back on screen, in every layout:
+  the rail's section handle, or the outline's line with its note. With Top Tabs or New Tab off the line still shows
+  when it is the only way back (`SidebarOutlineList.keepsLine`). `hiddenreachchecks` walks layouts × group placement
+  × essentials × New Tab × what is hidden, by the probes' presence (`LayoutChecks.isPresent`). A list row is never
+  0 pt tall: AppKit asserts, and an exception inside a SwiftUI update was swallowed and left Observation to crash
+  later (test runs now crash on exceptions, `NSApplicationCrashOnExceptions`).
+  A list cell's view is made once, outside any body: the rail builds its cells inside `ReadsState`, so they follow the
+  state they read (built plainly, the divider kept its New Tab tile after Top Tabs took it away and the row shrank).
+  Each row reports content taller than itself (`LayoutChecks.cutRows`, measured on its own at the row's width), and
+  `hiddenreachchecks` fails on any, also with pins and groups hidden first and the setup changed under them.
 - **The bottom row's controls** reorder by dragging (`chromeItemReorder`, `UI/Toolbar/ChromeItemReorder.swift`): only
   widths are measured and positions summed from the row's order (a measured position includes the control's own
   offset and feeds back into it). The others slide aside by the dragged one's width, and the new place is saved to
