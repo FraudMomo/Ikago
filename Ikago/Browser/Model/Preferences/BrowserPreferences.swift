@@ -153,6 +153,8 @@ struct BrowserPreferences: Codable, Equatable {
     var groupLabelStyle: String? = nil
     /// Color pills draw a bar of the group's color along their leading edge; nil shows it, false leaves the tint alone.
     var groupColorEdge: Bool? = nil
+    /// The sidebar's Space dots show only the current Space in full and the others as small dots. Unset: all in full.
+    var spacesCollapsed: Bool? = nil
     var showBookmarksBar: Bool? = nil
     var sidebarBookmarksExpanded: Bool? = nil
     var newTabPosition: String? = nil

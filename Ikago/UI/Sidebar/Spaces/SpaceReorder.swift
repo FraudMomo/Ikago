@@ -5,6 +5,21 @@ struct SpaceDrag: Equatable {
     let id: UUID
     let from: Int
     var translation: CGFloat = 0
+
+    /// Where the icon would land if let go now among icons of these lengths (spacing included): the place whose slot is
+    /// nearest its center.
+    func target(extents: [CGFloat]) -> Int {
+        guard extents.indices.contains(from) else { return from }
+        let size = extents[from]
+        let center = extents[..<from].reduce(0, +) + size / 2 + translation
+        let others = extents.enumerated().filter { $0.offset != from }.map(\.element)
+        var best = from, distance = CGFloat.infinity
+        for place in 0...others.count {
+            let slot = others[..<place].reduce(0, +) + size / 2
+            if abs(slot - center) < distance { best = place; distance = abs(slot - center) }
+        }
+        return best
+    }
 }
 
 extension View {
@@ -13,34 +28,41 @@ extension View {
     /// without a drag still switches Space, and tabs can still be dropped on the icon.
     func spaceReorder(_ space: UUID, index: Int, count: Int, axis: Axis, step: CGFloat,
                       drag: Binding<SpaceDrag?>, state: BrowserState) -> some View {
-        modifier(SpaceReorder(id: space, index: index, count: count, axis: axis, step: step, drag: drag, state: state))
+        spaceReorder(space, index: index, extents: Array(repeating: step, count: count), axis: axis, drag: drag, state: state)
+    }
+
+    /// The same for icons of different sizes: `extents` is each icon's length along `axis` with its spacing (the Space
+    /// dots' collapsed Spaces are shorter than the current one).
+    func spaceReorder(_ space: UUID, index: Int, extents: [CGFloat], axis: Axis,
+                      drag: Binding<SpaceDrag?>, state: BrowserState) -> some View {
+        modifier(SpaceReorder(id: space, index: index, extents: extents, axis: axis, drag: drag, state: state))
     }
 }
 
 private struct SpaceReorder: ViewModifier {
     let id: UUID
     let index: Int
-    let count: Int
+    let extents: [CGFloat]
     let axis: Axis
-    let step: CGFloat
     @Binding var drag: SpaceDrag?
     let state: BrowserState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// Where the dragged icon would land if let go now.
-    private func target(of drag: SpaceDrag) -> Int {
-        min(max(drag.from + Int((drag.translation / step).rounded()), 0), count - 1)
-    }
+    private var count: Int { extents.count }
 
-    /// How far this icon sits from its place: the dragged one under the pointer, the ones it passed by one step.
+    private func target(of drag: SpaceDrag) -> Int { drag.target(extents: extents) }
+
+    /// How far this icon sits from its place: the dragged one under the pointer, the ones it passed by its own length.
     private var shift: CGFloat {
-        guard let drag else { return 0 }
+        guard let drag, extents.indices.contains(drag.from) else { return 0 }
+        let size = extents[drag.from]
         if drag.id == id {
-            return min(max(drag.translation, -CGFloat(drag.from) * step), CGFloat(count - 1 - drag.from) * step)
+            let before = extents[..<drag.from].reduce(0, +), after = extents[(drag.from + 1)...].reduce(0, +)
+            return min(max(drag.translation, -before), after)
         }
         let to = target(of: drag)
-        if drag.from < index && index <= to { return -step }
-        if to <= index && index < drag.from { return step }
+        if drag.from < index && index <= to { return -size }
+        if to <= index && index < drag.from { return size }
         return 0
     }
 

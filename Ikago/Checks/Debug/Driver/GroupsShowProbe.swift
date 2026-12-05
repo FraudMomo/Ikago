@@ -13,6 +13,16 @@ enum GroupsShowProbe {
 
     static func record(_ c: BrowserWindowController, doing change: () -> Void, column x: Int, rows: ClosedRange<Int>, captures: Int,
                        saveTo: String? = nil) async -> [Sample] {
+        await record(c, doing: change, points: rows.map { (x, $0) }, captures: captures, saveTo: saveTo)
+    }
+
+    /// The same along a row: the red value of each point from the left of `columns`, at height `y`.
+    static func record(_ c: BrowserWindowController, doing change: () -> Void, row y: Int, columns: ClosedRange<Int>, captures: Int) async -> [Sample] {
+        await record(c, doing: change, points: columns.map { ($0, y) }, captures: captures, saveTo: nil)
+    }
+
+    private static func record(_ c: BrowserWindowController, doing change: () -> Void, points: [(x: Int, y: Int)], captures: Int,
+                               saveTo: String?) async -> [Sample] {
         guard let window = c.window else { return [] }
         typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
         guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else { return [] }
@@ -27,8 +37,8 @@ enum GroupsShowProbe {
             let bitmap = NSBitmapImageRep(cgImage: image)
             if let saveTo { try? bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: saveTo + "/\(samples.count).png")) }
             let scale = CGFloat(bitmap.pixelsWide) / (window.contentView?.bounds.width ?? 1)
-            let values = rows.map { y in
-                bitmap.colorAt(x: Int(CGFloat(x) * scale), y: Int(CGFloat(y) * scale)).map { Int(($0.redComponent * 255).rounded()) } ?? -1
+            let values = points.map { point in
+                bitmap.colorAt(x: Int(CGFloat(point.x) * scale), y: Int(CGFloat(point.y) * scale)).map { Int(($0.redComponent * 255).rounded()) } ?? -1
             }
             samples.append(Sample(time: time, column: values))
         }

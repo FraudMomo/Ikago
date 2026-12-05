@@ -49,6 +49,12 @@ extension BrowserState {
         scheduleSave()
     }
 
+    /// The Space dots show the other Spaces as small dots (a click on the current Space's dot toggles it). Unset: all in full.
+    var spacesCollapsed: Bool {
+        get { browserPreferences.spacesCollapsed ?? false }
+        set { browserPreferences.spacesCollapsed = newValue ? true : nil }
+    }
+
     /// Puts the Space at `index` in the Spaces' order, which the icons, the Spaces menu, swiping and Next Space follow.
     func moveSpace(_ id: UUID, to index: Int) {
         guard let from = spaces.firstIndex(where: { $0.id == id }) else { return }

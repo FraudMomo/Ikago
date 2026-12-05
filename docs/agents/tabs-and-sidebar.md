@@ -284,6 +284,15 @@
   `CustomColorPicker`). A group's own color is "#RRGGBB" in `TabFolder.tag` (`TabFolder.color`); a Space's is made into
   its light and dark tints by `SpaceColors(tint:)`. `SpaceProfile.symbol` may be an emoji: draw it with `SpaceIcon`, and
   in menus with `SpaceMenuLabel` (menus draw symbols only).
+- **Collapsed Space dots.** Clicking the dot of the Space already shown (`SpaceBar.choose`, with `toggleCollapsed`; also
+  Collapse Other Spaces / Show All Spaces in a dot's menu and as an accessibility action) folds the other Spaces into
+  small dots (9 pt wide with no gap between them, 5 pt, a dot under the pointer grows to 7 and takes the Space's name as its tooltip and
+  accessibility label) while the current one stays a 30 pt icon with 3 pt either side, so many Spaces keep to the room of one. The choice is
+  `BrowserPreferences.spacesCollapsed` (optional, nil = all shown, as before) through `BrowserState.spacesCollapsed`: it
+  is saved because a person who folds the row wants it to stay folded. Clicking a small dot switches to its Space and
+  the row follows (the old current one folds, the new one opens, on `.ikago`; none with Reduce Motion for the toggle).
+  Reordering takes each dot's own length (`spaceReorder(extents:)`): the nearest slot wins, and the dots passed move by
+  the dragged one's length. Tabs still drop on a small dot.
 - **Space order** is `BrowserState.spaces` (`moveSpace`). The sidebar dots, the rail's column and Manage Spaces' rows
   reorder with `spaceReorder` (`Spaces/SpaceReorder.swift`): a high-priority drag on the icon's button, so a click still
   switches and tabs still drop on it; the others make room by offset and the order changes once, on release. Manage

@@ -1002,6 +1002,7 @@ enum TestDriver {
             let p = arg.split(separator: "|").map(String.init)
             state.createSpace(name: p[0], symbol: p.count > 1 ? p[1] : "star", isolated: p.count > 2 && p[2] == "1")
         case "switchspace": if let i = Int(arg), state.spaces.indices.contains(i - 1) { state.switchSpace(state.spaces[i - 1].id) }
+        case "spacescollapsed": state.spacesCollapsed = arg != "off"  // on | off: the Space dots' other Spaces as small dots
         case "deletespace": if let i = Int(arg), state.spaces.indices.contains(i - 1) { state.deleteSpace(state.spaces[i - 1].id) }
         case "groupdemo":  // groups for screenshots: Work (blue, open), Reading (orange, collapsed), Old (green, hidden), loose tabs
             func group(_ name: String, _ tag: FolderTag, _ pages: [String]) -> TabFolder {
