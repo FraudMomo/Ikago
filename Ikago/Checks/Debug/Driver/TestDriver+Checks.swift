@@ -95,6 +95,7 @@ extension TestDriver {
         case "newtabfocuschecks": await NewTabFocusChecks.run(c, base: arg)
         case "bookmarkdemo": BookmarkBarChecks.seed(c)
         case "bookmarkbarchecks": await BookmarkBarChecks.run(c)
+        case "bookmarkschecks": await BookmarksChecks.run(c, shots: arg)  // [<dir>]: also saves screenshots of the page there
         case "storebridgechecks": await StoreBridgeChecks.run(c)
         case "groupseed": GroupDisclosureProbe.seed(c, perGroup: Int(arg) ?? 8)
         case "groupprobe":  // <group number>[,<scroll fraction 0…1>]

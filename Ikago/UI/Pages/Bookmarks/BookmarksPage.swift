@@ -11,12 +11,12 @@ struct BookmarksPage: View {
     /// Rows drawn so far: big folders and searches show 200 at a time instead of building thousands of rows at once.
     @State private var limit = Self.pageSize
     private static let pageSize = 200
-    /// Bookmarks picked for a batch action. Shift-click picks a range, ⌘-click one more; in Select mode a plain
-    /// click picks too. Kept across searches so a search's results can be gathered and removed together.
-    @State private var selection = Set<String>()
-    @State private var anchor: String?
+    /// Folders and bookmarks picked for a batch action. Shift-click picks a range, ⌘-click one more; in Select mode a
+    /// plain click picks too. Kept across searches so a search's results can be gathered and removed together.
+    @State private var selection = BookmarkSelection()
     @State private var selecting = false
-    @State private var confirmingDelete = false
+    /// The list has the keyboard: Delete, Return, Escape and ⌘A act on the selection.
+    @FocusState private var listFocused: Bool
     /// Moving bookmarks and folders around the list.
     @State private var reorder = BookmarkReorder(layout: .list)
 
@@ -35,29 +35,32 @@ struct BookmarksPage: View {
         // Worked out once per update: the filters run over every bookmark.
         let matches = matches, folders = folders
         let shown = matches.prefix(limit)
+        let order = folders.map { BookmarkItem.folder($0.id) } + matches.map { BookmarkItem.bookmark($0.id) }
+        let inside = Dictionary(grouping: state.bookmarks, by: \.folderID).mapValues(\.count)
+        let below = Dictionary(grouping: state.bookmarkFolders, by: \.parentID).mapValues(\.count)
         return PageScaffold(title: "Bookmarks", colors: state.palette, trailing: AnyView(
             TextField("Search bookmarks", text: $query).textFieldStyle(.roundedBorder).frame(maxWidth: 240)),
                             autoscroll: reorder.autoscroll) {
             VStack(alignment: .leading, spacing: 28) {
                 if selecting || !selection.isEmpty {
-                    selectionBar(matches)
+                    selectionBar(order)
                 } else {
                     ViewThatFits(in: .horizontal) {
-                        HStack { navigation; Spacer(minLength: 12); selectButton(matches); newFolder }
-                        VStack(alignment: .leading, spacing: 12) { navigation; HStack { selectButton(matches); newFolder } }
+                        HStack { navigation; Spacer(minLength: 12); toolbar(order) }
+                        VStack(alignment: .leading, spacing: 12) { navigation; HStack { toolbar(order) } }
                     }
                 }
                 if matches.isEmpty && folders.isEmpty {
-                    EmptyNote(symbol: "bookmark", text: query.isEmpty ? "Press ⌘D on a page to bookmark it, or drop a tab here" : "No matches")
+                    EmptyNote(symbol: query.isEmpty && folderID != nil ? "folder" : "bookmark", text: emptyText)
                 }
                 PageSection(title: query.isEmpty ? (folder?.name ?? "Bookmarks Bar") : "Search Results",
-                            footer: "Shared across Spaces. Drag bookmarks and folders to reorder them, onto a folder to put them inside, or onto Back to move them up. Right-click to move, edit and organize them. Shift-click or ⌘-click to pick several.",
+                            footer: "Shared across Spaces. Drag bookmarks and folders to reorder them, onto a folder to put them inside, or onto Back to move them up. Right-click a row, or use its ⋯ button, for more. Shift-click or ⌘-click to pick several.",
                             clips: false) {
                     ForEach(folders) { child in
-                        folderRow(child)
+                        folderRow(child, bookmarks: inside[child.id] ?? 0, folders: below[child.id] ?? 0, order: order)
                     }
                     ForEach(shown) { bookmark in
-                        bookmarkRow(bookmark, in: matches)
+                        bookmarkRow(bookmark, order: order)
                     }
                     if matches.count > limit {
                         Button { limit += Self.pageSize } label: {
@@ -77,215 +80,216 @@ struct BookmarksPage: View {
                                   items: folders.map { .folder($0.id) } + shown.map { .bookmark($0.id) },
                                   following: matches.dropFirst(limit).first.map { .bookmark($0.id) },
                                   parent: query.isEmpty ? folder.map { $0.parentID } : .none, reorders: query.isEmpty)
+            .focusable().focused($listFocused).focusEffectDisabled()
+            .onKeyPress(phases: [.down, .repeat]) { press in
+                guard press.modifiers.isEmpty else { return .ignored }
+                // By the character the key types: Delete and Forward Delete, Return and Enter, Escape.
+                return switch press.characters {
+                case "\u{7F}", "\u{F728}": removeSelection()
+                case "\r", "\u{3}": openSelection()
+                case "\u{1B}": endSelection()
+                default: .ignored
+                }
+            }
+            .onCommand(#selector(NSResponder.selectAll(_:))) { withAnimation(.ikagoQuick) { selection.pick(Set(order)) } }
         }
         .onChange(of: query) { _, _ in limit = Self.pageSize }
-        .onChange(of: folderID) { _, _ in limit = Self.pageSize; selection = []; anchor = nil }
+        .onChange(of: folderID) { _, _ in limit = Self.pageSize; selection.end() }
         .onChange(of: state.bookmarkFolders) { _, _ in
             if folderID != nil && folder == nil { folderID = nil }
+            pruneSelection()
         }
-        .onChange(of: state.bookmarks) { _, bookmarks in
-            // Bookmarks removed elsewhere (the bar, the drawer, another window) leave the selection.
-            let ids = Set(bookmarks.map(\.id))
-            if !selection.isSubset(of: ids) { selection.formIntersection(ids) }
-        }
-        .alert("Delete \(selection.count) \(selection.count == 1 ? "Bookmark" : "Bookmarks")?", isPresented: $confirmingDelete) {
-            Button("Delete", role: .destructive) { deleteSelection() }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This can't be undone. It changes only Ikago: imported bookmarks are copies, so Safari and other browsers keep theirs. Folders and open tabs stay.")
-        }
+        // Items removed elsewhere (the bar, the drawer, another window) leave the selection.
+        .onChange(of: state.bookmarks) { _, _ in pruneSelection() }
+    }
+
+    private var emptyText: String {
+        if !query.isEmpty { return "No matches" }
+        return folderID == nil ? "Press ⌘D on a page to bookmark it, or drop a tab here"
+            : "This folder is empty. Drop bookmarks here, or press ⌘D on a page"
     }
 
     // MARK: Rows
 
-    private func folderRow(_ child: BookmarkFolder) -> some View {
-        VStack(spacing: 0) {
-            Button { withAnimation(.ikago) { folderID = child.id; query = "" } } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "folder").frame(width: 16).foregroundStyle(state.palette.secondary)
-                    Text(child.name).fadeTruncated()
-                    Spacer(minLength: 4)
-                    Image(systemName: "chevron.right").font(.system(size: 10)).foregroundStyle(.tertiary)
-                }.padding(16).contentShape(Rectangle())
-                .chromeHover(Rectangle(), state.palette, glass: false)
-            }
-            .buttonStyle(.plain)
-            .bookmarkDropInto(state: state, folderID: child.id, radius: Radius.row, color: state.palette.accent)
+    private func folderRow(_ child: BookmarkFolder, bookmarks: Int, folders: Int, order: [BookmarkItem]) -> some View {
+        let item = BookmarkItem.folder(child.id)
+        return VStack(spacing: 0) {
+            BookmarkListRow(title: child.name, detail: BookmarkListRow<EmptyView, EmptyView>.folderDetail(bookmarks: bookmarks, folders: folders),
+                            palette: state.palette, picking: selecting || !selection.isEmpty, picked: selection.contains(item), opens: true,
+                            action: { click(item, in: order) { withAnimation(.ikago) { folderID = child.id; query = "" } } },
+                            leading: { Image(systemName: "folder").frame(width: 16).foregroundStyle(state.palette.secondary) },
+                            actions: { menu(for: item) })
+                .bookmarkDropInto(state: state, folderID: child.id, radius: Radius.row, color: state.palette.accent)
+                .recordLayout("bookmark-row-\(child.id)")
             PageDivider()
         }
-        .contextMenu { BookmarkFolderContextMenu(folder: child, state: state, commands: commands) }
-        .bookmarkReorder(.folder(child.id), in: reorder, radius: Radius.row, color: state.palette.accent, lifted: state.palette.pageBackground)
+        .help(child.name)
+        .contextMenu { menu(for: item) }
+        .bookmarkReorder(item, in: reorder, radius: Radius.row, color: state.palette.accent, lifted: state.palette.pageBackground)
     }
 
-    private func bookmarkRow(_ bookmark: Bookmark, in matches: [Bookmark]) -> some View {
-        let picked = selection.contains(bookmark.id)
+    private func bookmarkRow(_ bookmark: Bookmark, order: [BookmarkItem]) -> some View {
+        let item = BookmarkItem.bookmark(bookmark.id)
         return VStack(spacing: 0) {
-            Button { click(bookmark, in: matches) } label: {
-                HStack(spacing: 12) {
-                    if selecting || !selection.isEmpty {
-                        Image(systemName: picked ? "checkmark.circle.fill" : "circle")
-                            .font(.system(size: 15))
-                            .foregroundStyle(picked ? state.palette.accent : state.palette.tertiary)
-                            .transition(.opacity.combined(with: .scale(scale: 0.8)))
-                    }
-                    FaviconView(pageURL: bookmark.url, iconURL: bookmark.favicon)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(bookmark.title).fadeTruncated()
-                        Text(bookmark.url).font(.caption).foregroundStyle(.secondary).fadeTruncated()
-                    }
-                    Spacer(minLength: 4)
-                }.padding(16).contentShape(Rectangle())
-                .chromeHover(Rectangle(), state.palette, glass: false)
-            }
-            .buttonStyle(.plain)
-            .tabSelectionTint(picked, colors: state.palette)
+            BookmarkListRow(title: bookmark.title, detail: bookmark.url, palette: state.palette,
+                            picking: selecting || !selection.isEmpty, picked: selection.contains(item),
+                            action: { click(item, in: order) { commands?.openBookmark(bookmark, forceNewTab: false) } },
+                            leading: { FaviconView(pageURL: bookmark.url, iconURL: bookmark.favicon) },
+                            actions: { menu(for: item) })
+                .recordLayout("bookmark-row-\(bookmark.id)")
             PageDivider()
         }
-        .contextMenu {
-            if picked && selection.count > 1 { batchMenu } else {
-                BookmarkContextMenu(bookmark: bookmark, state: state, commands: commands)
-            }
+        .help("\(bookmark.title)\n\(bookmark.url)")
+        .contextMenu { menu(for: item) }
+        .bookmarkReorder(item, in: reorder, radius: Radius.row, color: state.palette.accent, lifted: state.palette.pageBackground)
+    }
+
+    /// The menu of a row: its own, or one for all the picked rows when it is one of several.
+    @ViewBuilder private func menu(for item: BookmarkItem) -> some View {
+        if selection.contains(item) && selection.count > 1 {
+            batchMenu
+        } else if case .bookmark(let id) = item, let bookmark = state.bookmarks.first(where: { $0.id == id }) {
+            BookmarkContextMenu(bookmark: bookmark, state: state, commands: commands)
+        } else if case .folder(let id) = item, let folder = state.bookmarkFolders.first(where: { $0.id == id }) {
+            BookmarkFolderContextMenu(folder: folder, state: state, commands: commands)
         }
-        .bookmarkReorder(.bookmark(bookmark.id), in: reorder, radius: Radius.row, color: state.palette.accent, lifted: state.palette.pageBackground)
     }
 
     // MARK: Selection
 
-    /// Finder's rules: Shift picks every bookmark from the last one clicked, ⌘ adds or removes one; a plain click
-    /// opens the bookmark and ends the selection, or picks it while Select is on.
-    private func click(_ bookmark: Bookmark, in order: [Bookmark]) {
+    /// A plain click opens the row (a bookmark's page, a folder) and ends the selection, or picks it while Select is on.
+    private func click(_ item: BookmarkItem, in order: [BookmarkItem], open: () -> Void) {
         let flags = NSEvent.modifierFlags
+        listFocused = true
         withAnimation(.ikagoQuick) {
             if flags.contains(.shift) {
-                let ids = order.map(\.id)
-                let start = anchor.flatMap { ids.firstIndex(of: $0) } ?? ids.firstIndex(of: bookmark.id)
-                if let start, let end = ids.firstIndex(of: bookmark.id) {
-                    selection.formUnion(ids[min(start, end)...max(start, end)])
-                }
-                if anchor == nil { anchor = bookmark.id }
+                selection.extend(to: item, in: order)
             } else if flags.contains(.command) || selecting {
-                if selection.remove(bookmark.id) == nil { selection.insert(bookmark.id) }
-                anchor = bookmark.id
+                selection.toggle(item)
             } else {
-                selection = []
-                anchor = bookmark.id
-                commands?.openBookmark(bookmark, forceNewTab: false)
+                selection.end(at: item)
+                open()
             }
         }
     }
 
-    private func selectButton(_ matches: [Bookmark]) -> some View {
-        Button { withAnimation(.ikagoQuick) { selecting = true } } label: { Label("Select", systemImage: "checkmark.circle") }
-            .disabled(matches.isEmpty)
-            .help("Pick bookmarks to move or delete together. Shift-click picks a range, ⌘-click one more.")
+    private func selectButton(_ order: [BookmarkItem]) -> some View {
+        Button { withAnimation(.ikagoQuick) { selecting = true; listFocused = true } } label: { Label("Select", systemImage: "checkmark.circle") }
+            .disabled(order.isEmpty)
+            .help("Pick bookmarks and folders to open, move or delete together. Shift-click picks a range, ⌘-click one more.")
+            .recordLayout("bookmarks-select")
     }
 
-    private func selectionBar(_ matches: [Bookmark]) -> some View {
-        let all = Set(matches.map(\.id))
-        let allPicked = !all.isEmpty && all.isSubset(of: selection)
+    private func selectionBar(_ order: [BookmarkItem]) -> some View {
+        let all = Set(order)
+        let allPicked = !all.isEmpty && all.isSubset(of: selection.items)
+        let opens = state.bookmarksToOpen(from: selection.items)
         return HStack(spacing: 10) {
-            Text(selection.isEmpty ? "Click bookmarks to select them" : "\(selection.count) selected")
-                .font(.system(size: 13)).foregroundStyle(.secondary).monospacedDigit()
+            Text(selection.isEmpty ? "Click bookmarks and folders to select them" : "\(selection.count) selected")
+                .font(.system(size: 13)).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
             Spacer(minLength: 12)
-            Button(allPicked ? "Deselect All" : "Select All (\(matches.count))") {
-                withAnimation(.ikagoQuick) { if allPicked { selection.subtract(all) } else { selection.formUnion(all) } }
+            Button(allPicked ? "Deselect All" : "Select All (\(order.count))") {
+                withAnimation(.ikagoQuick) { if allPicked { selection.drop(all) } else { selection.pick(all) } }
             }
-            .disabled(matches.isEmpty)
+            .disabled(order.isEmpty)
+            .help(allPicked ? "Clear the selection" : "Pick everything shown (⌘A)")
+            .recordLayout("bookmarks-select-all")
+            Button("Open") { commands?.openBookmarks(opens) }
+                .disabled(opens.isEmpty).help("Open the picked bookmarks, and the ones inside picked folders, in new tabs")
             Menu("Move To") { moveTargets }
-                .fixedSize().disabled(selection.isEmpty)
-            Button("Delete…", role: .destructive) { confirmingDelete = true }
-                .disabled(selection.isEmpty)
-            Button("Done") { withAnimation(.ikagoQuick) { selection = []; anchor = nil; selecting = false } }
-                .keyboardShortcut(.cancelAction)
+                .fixedSize().disabled(selection.isEmpty).help("Move the picked bookmarks and folders into a folder")
+            Button("Delete…", role: .destructive) { _ = removeSelection() }
+                .disabled(selection.isEmpty).help("Delete the picked bookmarks, and folders with everything in them (Delete)")
+            Button("Done") { withAnimation(.ikagoQuick) { selection.end(); selecting = false } }
+                .keyboardShortcut(.cancelAction).help("Stop selecting (Esc)")
         }
         .controlSize(.small)
     }
 
+    /// Every folder the whole selection can go into: a folder never goes into itself or one of its own.
     @ViewBuilder private var moveTargets: some View {
         Button("Bookmarks Bar") { moveSelection(to: nil) }
+            .disabled(!state.canMoveBookmarkItems(selection.items, to: nil))
         ForEach(state.bookmarkFolderChoices, id: \.id) { choice in
             Button(choice.path) { moveSelection(to: choice.id) }
+                .disabled(!state.canMoveBookmarkItems(selection.items, to: choice.id))
         }
     }
 
-    /// The menu for a right-click on one of several selected bookmarks: it acts on all of them.
+    /// The menu for a right-click on one of several picked rows: it acts on all of them.
     @ViewBuilder private var batchMenu: some View {
-        MenuButton("Open \(selection.count) in New Tabs", MenuSymbol.openInTab) {
-            for bookmark in state.bookmarks where selection.contains(bookmark.id) { commands?.openBookmark(bookmark, forceNewTab: true) }
+        if !state.bookmarksToOpen(from: selection.items).isEmpty {
+            MenuButton("Open in New Tabs", MenuSymbol.openInTab) { commands?.openBookmarks(state.bookmarksToOpen(from: selection.items)) }
         }
         SymbolMenu(title: "Move \(selection.count) to Folder", symbol: MenuSymbol.group) { moveTargets }
         Divider()
-        MenuButton("Delete \(selection.count) Bookmarks…", MenuSymbol.delete, role: .destructive) { confirmingDelete = true }
+        MenuButton("Delete \(selection.count) Items…", MenuSymbol.delete, role: .destructive) { _ = removeSelection() }
     }
 
     private func moveSelection(to folder: String?) {
-        withAnimation(.ikago) { state.moveBookmarks(selection, to: folder) }
-        selection = []; anchor = nil
+        withAnimation(.ikago) { state.moveBookmarkItems(selection.items, to: folder) }
+        selection.end()
     }
 
-    private func deleteSelection() {
-        withAnimation(.ikago) { state.removeBookmarks(selection) }
-        selection = []; anchor = nil; selecting = false
+    /// Delete: asks first unless it is one bookmark or one empty folder, and ends the selection once they are gone.
+    private func removeSelection() -> KeyPress.Result {
+        guard !selection.isEmpty else { return .ignored }
+        commands?.deleteBookmarkItems(selection.items) { selection.end(); selecting = false }
+        return .handled
     }
+
+    /// Return: a lone folder opens, a lone bookmark opens here, several open their pages in new tabs.
+    private func openSelection() -> KeyPress.Result {
+        guard let first = selection.items.first else { return .ignored }
+        if selection.count == 1, case .folder(let id) = first {
+            withAnimation(.ikago) { folderID = id; query = "" }
+        } else if selection.count == 1, case .bookmark(let id) = first, let bookmark = state.bookmarks.first(where: { $0.id == id }) {
+            commands?.openBookmark(bookmark, forceNewTab: false)
+        } else {
+            commands?.openBookmarks(state.bookmarksToOpen(from: selection.items))
+        }
+        return .handled
+    }
+
+    private func endSelection() -> KeyPress.Result {
+        guard selecting || !selection.isEmpty else { return .ignored }
+        withAnimation(.ikagoQuick) { selection.end(); selecting = false }
+        return .handled
+    }
+
+    private func pruneSelection() {
+        selection.keep(Set(state.bookmarks.map { BookmarkItem.bookmark($0.id) } + state.bookmarkFolders.map { BookmarkItem.folder($0.id) }))
+    }
+
+    // MARK: Toolbar
 
     private var navigation: some View {
         HStack(spacing: 10) {
-            if folderID != nil {
-                Button { withAnimation(.ikago) { folderID = folder?.parentID; query = "" } } label: {
+            if let folderID {
+                Button { withAnimation(.ikago) { self.folderID = folder?.parentID; query = "" } } label: {
                     Label("Back", systemImage: "chevron.left")
-                }.controlSize(.small)
+                }.controlSize(.small).help("Back to the folder above")
                 // A row dragged onto Back, or a bookmark dropped there, moves up a level.
                 .bookmarkDropInto(state: state, folderID: folder?.parentID, radius: 8, color: state.palette.accent)
                 .bookmarkReorderUp(reorder, color: state.palette.accent)
-                Button("All Bookmarks") { folderID = nil; query = "" }.controlSize(.small)
+                BookmarkBreadcrumb(state: state, folderID: folderID) { id in withAnimation(.ikago) { self.folderID = id; query = "" } }
             } else { Text("Organize your saved pages").font(.system(size: 13)).foregroundStyle(.secondary) }
         }
     }
 
-    private var newFolder: some View {
-        Button { commands?.newBookmarkFolder(parentID: folderID) } label: { Label("New Folder", systemImage: "folder.badge.plus") }
-    }
-}
-
-// MARK: - Bookmark editor
-
-struct BookmarkEditor: View {
-    let state: BrowserState
-    let bookmark: Bookmark
-    @Environment(\.dismiss) private var dismiss
-    @State private var title: String
-    @State private var address: String
-    @State private var folderID: String
-
-    init(state: BrowserState, bookmark: Bookmark) {
-        self.state = state; self.bookmark = bookmark
-        _title = State(initialValue: bookmark.title)
-        _address = State(initialValue: bookmark.url)
-        _folderID = State(initialValue: bookmark.folderID ?? "")
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            ModalHeading(title: "Edit Bookmark", colors: state.palette.card) { dismiss() }
-            TextField("Title", text: $title).modalInput(state.palette.card)
-            TextField("https://example.com", text: $address).modalInput(state.palette.card)
-            Picker("Folder", selection: $folderID) {
-                Text("Bookmarks Bar").tag("")
-                ForEach(state.bookmarkFolderChoices, id: \.id) { choice in Text(choice.path).tag(choice.id) }
-            }
-            HStack {
-                Spacer()
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                    .buttonStyle(ModalButtonStyle(colors: state.palette.card))
-                Button("Save") {
-                    state.updateBookmark(bookmark.id, title: title, url: address, folderID: folderID.isEmpty ? nil : folderID)
-                    dismiss()
+    private func toolbar(_ order: [BookmarkItem]) -> some View {
+        HStack(spacing: 10) {
+            selectButton(order)
+            Button { commands?.newBookmarkFolder(parentID: folderID) } label: { Label("New Folder", systemImage: "folder.badge.plus") }
+                .help("Make a folder here")
+            Menu {
+                if let folder {
+                    BookmarkFolderContextMenu(folder: folder, state: state, commands: commands)
+                } else {
+                    MenuButton("Sort by Name", MenuSymbol.sort) { withAnimation(.ikago) { state.sortBookmarkFolder(nil) } }
                 }
-                .buttonStyle(ModalButtonStyle(colors: state.palette.card, primary: true))
-                .disabled(!AddressResolver.isWebURL(address) || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .keyboardShortcut(.defaultAction)
-            }
+            } label: { Image(systemName: "ellipsis") }
+                .menuIndicator(.hidden).fixedSize().accessibilityLabel("More").help(folder == nil ? "Sort the Bookmarks Bar" : "Actions for this folder")
         }
-        .modalCard(state.palette.card, width: 380)
     }
 }

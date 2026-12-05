@@ -88,4 +88,9 @@ protocol BrowserCommands: AnyObject {
     func newBookmarkFolder(parentID: String?)
     func renameBookmarkFolder(_ id: String)
     func editBookmark(_ bookmark: Bookmark)
+    /// Deletes folders (with their subfolders and bookmarks) and bookmarks, asking first unless it is one bookmark or one
+    /// empty folder. `then` runs once they are gone.
+    func deleteBookmarkItems(_ items: Set<BookmarkItem>, then: (() -> Void)?)
+    /// Opens bookmarks in new tabs, asking first when there are many.
+    func openBookmarks(_ bookmarks: [Bookmark])
 }

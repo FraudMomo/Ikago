@@ -117,6 +117,49 @@ extension BrowserWindowController {
 
     func editBookmark(_ bookmark: Bookmark) { chrome.bookmarkToEdit = bookmark }
 
+    func deleteBookmarkItems(_ items: Set<BookmarkItem>, then done: (() -> Void)?) {
+        let reach = state.bookmarkReach(of: items)
+        guard !reach.isEmpty else { return }
+        let delete = { [weak self] in
+            withAnimation(.ikago) { self?.state.removeBookmarkItems(items) }
+            done?()
+        }
+        guard !reach.isSingle, let window else { return delete() }
+        let alert = NSAlert()
+        alert.messageText = "Delete \(reach.summary)?"
+        alert.informativeText = (reach.folders.isEmpty ? "" : "A folder goes with its subfolders and everything in them. ")
+            + "This can't be undone. It changes only Ikago: imported bookmarks are copies, so Safari and other browsers keep theirs. Open tabs stay."
+        alert.addButton(withTitle: "Delete")
+        alert.addButton(withTitle: "Cancel")
+        alert.buttons.first?.hasDestructiveAction = true
+        alert.beginSheetModal(for: window) { if $0 == .alertFirstButtonReturn { delete() } }
+    }
+
+    func openBookmarks(_ bookmarks: [Bookmark]) {
+        let pages = bookmarks.filter { AddressResolver.isWebURL($0.url) }
+        guard !pages.isEmpty else { return }
+        let open = { [weak self] in
+            guard let self else { return }
+            dismissCommandPalette()
+            chrome.showDownloads = false
+            withAnimation(.ikago) {
+                let tabs = pages.compactMap { self.state.openBookmark($0, forceNewTab: true) }
+                if let first = tabs.first { self.state.select(first.id) }
+            }
+            window?.makeKeyAndOrderFront(nil)
+        }
+        guard pages.count > Self.manyTabs, let window else { return open() }
+        let alert = NSAlert()
+        alert.messageText = "Open \(pages.count) Tabs?"
+        alert.informativeText = "Each bookmark opens in a tab of its own."
+        alert.addButton(withTitle: "Open Tabs")
+        alert.addButton(withTitle: "Cancel")
+        alert.beginSheetModal(for: window) { if $0 == .alertFirstButtonReturn { open() } }
+    }
+
+    /// Opening more bookmarks than this at once asks first.
+    private static let manyTabs = 20
+
     @objc func toggleBookmarksBar(_ sender: Any?) {
         withAnimation(.ikago) { state.showsBookmarksBar.toggle() }
     }

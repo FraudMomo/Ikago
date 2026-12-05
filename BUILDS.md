@@ -11,6 +11,7 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 - **One background at a time.** Choosing Photo of the Day in Ikago Home's menu no longer leaves the previous background checked too.
 - **No more beeps on pages.** Keys a page reacts to, like ← and → to seek a video, no longer play the system alert sound.
 - **Swipe between Spaces in the icon sidebar.** The icons follow your fingers as they do in the full sidebar, and the page slides over to the new Space with them.
+- **A fuller Bookmarks page.** Folders can be picked like bookmarks, together with them, to open, move or delete in one go, and a folder with things in it can be deleted after a check that says how many folders and bookmarks go with it. Folders show what they hold, a path at the top leads back to any level, rows have a ⋯ menu, and Delete, Return, Escape and ⌘A work on the list. Folders also offer Open All in Tabs and Sort by Name.
 
 ## 0.12.1 — 2026-12-05
 

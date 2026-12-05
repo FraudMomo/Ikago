@@ -43,6 +43,19 @@ A map of the features around the page. Each one works on both engines unless it 
   `placeBookmark`/`placeBookmarkFolder` order `bookmarks`/`bookmarkFolders` in place, the order every list shows, and
   never move a folder into itself. Tiles ask `FaviconView` without an icon
   address: the site's remembered icon wins over the guessed `/favicon.ico`, which is fetched only when none is saved.
+- **Bookmarks page** (`ikago://bookmarks`, `UI/Pages/Bookmarks/`). Rows are folders then bookmarks (`BookmarkListRow`: a
+  pick mark while selecting, a ⋯ menu on hover that is the right-click menu, a folder's contents counted under its name).
+  Inside a folder a breadcrumb (`BookmarkBreadcrumb`) leads back to any level; Back stays the drop target for moving up.
+  The selection is a `BookmarkSelection` of `BookmarkItem`s, folders and bookmarks together (Finder's rules: Shift range,
+  ⌘ toggle, Select mode). Keys work while the list has focus (set by a click): Delete, Return, Escape (by the typed
+  character: `KeyEquivalent.delete` didn't match a real Delete) and ⌘A (`onCommand(selectAll)`). Batch actions live in
+  `BrowserState+BookmarkItems.swift`: `bookmarkReach` (a folder covers its subfolders and every bookmark inside),
+  `removeBookmarkItems`, `moveBookmarkItems` (all or nothing: a folder never goes into itself or a folder of its own, nor
+  deeper than the tree allows; a bookmark picked with its folder stays in it), `sortBookmarkFolder`. Deleting goes
+  through `BrowserCommands.deleteBookmarkItems`, which asks with the counts ("Delete 4 Folders and 5 Bookmarks?") unless it
+  is one bookmark or one empty folder; every surface's folder menu (`BookmarkFolderContextMenu`) uses it, and keeps
+  "Remove Folder, Keep Bookmarks". `openBookmarks` asks above 20 tabs. `bookmarkschecks` drives the page with
+  synthetic clicks (`recordLayout` names) and keys, and `bookmarkschecks:<dir>` saves light and dark screenshots.
 - **Bookmark star** (`BookmarkStarButton`): last in the address field in every layout, gold when the page is bookmarked,
   shown on hover otherwise.
 - **Home over a picture** (the photo of the day, a built-in background or the person's image): the search field is frosted and the sections sit on one panel (`homeFrost`, `homePanel`) with a little blur (a thin material, a light or dark tint and a hairline), so the picture stays itself behind it. Nothing on Home has a shadow or a glow: on the panel the tiles are flat tints (no glass, no frost), and the names read on the panel's ground. The photo of the day lies under a light wash, a little darker at the bottom for its credit. Off the panel, with Liquid Glass on, the search field and the corner button are glass (`HomeFrosted`). Customize's backgrounds are one choice with one checkmark (`BackgroundChoice`): choosing one clears the others.

@@ -64,9 +64,9 @@ enum SpaceMoveChecks {
         }
         let folder = state.createBookmarkFolder(named: "Batch")!
         let ids = state.bookmarks.suffix(4).map(\.id)
-        state.moveBookmarks(Set(ids.prefix(2)), to: folder.id)
+        state.moveBookmarkItems(Set(ids.prefix(2).map(BookmarkItem.bookmark)), to: folder.id)
         check(state.bookmarks(in: folder.id).map(\.id) == Array(ids.prefix(2)), "selected bookmarks move together")
-        state.removeBookmarks(Set(ids.suffix(3)))
+        state.removeBookmarkItems(Set(ids.suffix(3).map(BookmarkItem.bookmark)))
         check(state.bookmarks.map(\.id) == [ids[0]], "selected bookmarks are deleted together; others stay")
         check(state.bookmarkFolders.contains { $0.id == folder.id }, "deleting bookmarks keeps their folder")
 

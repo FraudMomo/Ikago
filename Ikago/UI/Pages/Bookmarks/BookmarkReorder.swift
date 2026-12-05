@@ -1,16 +1,5 @@
 import SwiftUI
 
-/// A folder or a bookmark in a list or a grid of bookmarks.
-enum BookmarkItem: Hashable {
-    case folder(String)
-    case bookmark(String)
-
-    var id: String {
-        switch self { case .folder(let id), .bookmark(let id): id }
-    }
-    var isFolder: Bool { if case .folder = self { true } else { false } }
-}
-
 /// Moving a folder's bookmarks and folders around in place, on Ikago Home's grid and the Bookmarks page's list.
 ///
 /// The dragged item itself follows the pointer, and the others of its kind slide into the places they would take, so

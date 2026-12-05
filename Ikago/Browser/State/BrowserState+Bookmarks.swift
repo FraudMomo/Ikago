@@ -23,7 +23,7 @@ extension BrowserState {
         let name = BookmarkFolder.savedName(name.trimmingCharacters(in: .whitespacesAndNewlines), maxCharacters: 60)
         guard !name.isEmpty, bookmarkFolders.count < 500,
               parentID == nil || bookmarkFolders.contains(where: { $0.id == parentID }),
-              bookmarkFolderDepth(parentID) < 30 else { return nil }
+              bookmarkFolderLineage(parentID).count < 30 else { return nil }
         let folder = BookmarkFolder(name: name, parentID: parentID)
         bookmarkFolders.append(folder)
         scheduleSave()
@@ -68,15 +68,10 @@ extension BrowserState {
     /// A folder dragged into `parentID` (nil: the top level), just before `before`, another folder there, or last.
     /// Never into itself or one of its own folders, which would cut the tree off.
     func placeBookmarkFolder(_ id: String, in parentID: String?, before: String? = nil) {
+        let lineage = bookmarkFolderLineage(parentID)
         guard id != before, let index = bookmarkFolders.firstIndex(where: { $0.id == id }),
-              parentID == nil || bookmarkFolders.contains(where: { $0.id == parentID }) else { return }
-        var parent = parentID, depth = 0
-        while let current = parent, depth <= BookmarkFolder.maxDepth {
-            if current == id { return }
-            parent = bookmarkFolders.first { $0.id == current }?.parentID
-            depth += 1
-        }
-        guard bookmarkFolderDepth(parentID) + subtreeDepth(id) < 30 else { return }
+              parentID == nil || bookmarkFolders.contains(where: { $0.id == parentID }),
+              !lineage.contains(id), lineage.count + subtreeDepth(id) < 30 else { return }
         var folder = bookmarkFolders.remove(at: index)
         folder.parentID = parentID
         let target = before.flatMap { id in bookmarkFolders.firstIndex { $0.id == id && $0.parentID == parentID } }
@@ -85,27 +80,13 @@ extension BrowserState {
     }
 
     /// How many levels a folder holds, itself included.
-    private func subtreeDepth(_ id: String, level: Int = 0) -> Int {
+    func subtreeDepth(_ id: String, level: Int = 0) -> Int {
         guard level < BookmarkFolder.maxDepth else { return level }
         return 1 + (bookmarkChildren(of: id).map { subtreeDepth($0.id, level: level + 1) }.max() ?? 0)
     }
 
     func removeBookmark(_ id: String) {
         bookmarks.removeAll { $0.id == id }
-        scheduleSave()
-    }
-
-    /// Removes several bookmarks in one change (one save, one redraw).
-    func removeBookmarks(_ ids: Set<String>) {
-        guard !ids.isEmpty else { return }
-        bookmarks.removeAll { ids.contains($0.id) }
-        scheduleSave()
-    }
-
-    /// Moves several bookmarks into one folder (nil: the Bookmarks Bar).
-    func moveBookmarks(_ ids: Set<String>, to folderID: String?) {
-        guard !ids.isEmpty, folderID == nil || bookmarkFolders.contains(where: { $0.id == folderID }) else { return }
-        for index in bookmarks.indices where ids.contains(bookmarks[index].id) { bookmarks[index].folderID = folderID }
         scheduleSave()
     }
 
@@ -131,12 +112,14 @@ extension BrowserState {
         return children(nil, prefix: "")
     }
 
-    private func bookmarkFolderDepth(_ id: String?) -> Int {
-        var depth = 0, parent = id
-        while let id = parent, let folder = bookmarkFolders.first(where: { $0.id == id }), depth < BookmarkFolder.maxDepth {
-            depth += 1; parent = folder.parentID
+    /// The folder and the folders above it, nearest first.
+    func bookmarkFolderLineage(_ id: String?) -> [String] {
+        var lineage: [String] = [], parent = id
+        while let current = parent, lineage.count < BookmarkFolder.maxDepth,
+              let folder = bookmarkFolders.first(where: { $0.id == current }) {
+            lineage.append(current); parent = folder.parentID
         }
-        return depth
+        return lineage
     }
 }
 

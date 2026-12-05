@@ -50,6 +50,7 @@ enum MenuSymbol {
     static let open = "arrow.up.forward.app"
     static let showInFinder = "magnifyingglass"
     static let copy = "doc.on.doc"
+    static let sort = "arrow.up.arrow.down"
 
     /// A group in a list of groups (Move to Group): its own symbol, or a folder when it has none or an emoji.
     static func group(_ folder: TabFolder) -> String {

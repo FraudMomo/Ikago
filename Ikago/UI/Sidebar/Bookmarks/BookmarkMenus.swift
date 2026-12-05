@@ -29,17 +29,42 @@ struct BookmarkContextMenu: View {
     }
 }
 
+/// A folder's menu, the same on the Bookmarks Bar, in the drawer and on the Bookmarks page.
 struct BookmarkFolderContextMenu: View {
     let folder: BookmarkFolder
     let state: BrowserState
     weak var commands: BrowserCommands?
 
     var body: some View {
+        let item = BookmarkItem.folder(folder.id)
+        let reach = state.bookmarkReach(of: [item])
+        let pages = state.bookmarksToOpen(from: [item])
+        if !pages.isEmpty {
+            MenuButton("Open All in Tabs", MenuSymbol.openInTab) { commands?.openBookmarks(pages) }
+            Divider()
+        }
         MenuButton("New Folder Inside…", MenuSymbol.newGroup) { commands?.newBookmarkFolder(parentID: folder.id) }
         MenuButton("Rename Folder…", MenuSymbol.rename) { commands?.renameBookmarkFolder(folder.id) }
-        Divider()
-        MenuButton("Remove Folder, Keep Bookmarks", MenuSymbol.removeFromGroup) {
-            withAnimation(.ikago) { state.removeBookmarkFolder(folder.id) }
+        SymbolMenu(title: "Move to Folder", symbol: MenuSymbol.group) {
+            Button("Bookmarks Bar") { withAnimation(.ikago) { state.moveBookmarkItems([item], to: nil) } }
+                .disabled(!state.canMoveBookmarkItems([item], to: nil))
+            ForEach(state.bookmarkFolderChoices, id: \.id) { choice in
+                Button(choice.path) { withAnimation(.ikago) { state.moveBookmarkItems([item], to: choice.id) } }
+                    .disabled(!state.canMoveBookmarkItems([item], to: choice.id))
+            }
+        }
+        if !reach.isSingle {
+            MenuButton("Sort by Name", MenuSymbol.sort) { withAnimation(.ikago) { state.sortBookmarkFolder(folder.id) } }
+            Divider()
+            MenuButton("Remove Folder, Keep Bookmarks", MenuSymbol.removeFromGroup) {
+                withAnimation(.ikago) { state.removeBookmarkFolder(folder.id) }
+            }
+            MenuButton("Delete Folder and Contents…", MenuSymbol.delete, role: .destructive) {
+                commands?.deleteBookmarkItems([item], then: nil)
+            }
+        } else {
+            Divider()
+            MenuButton("Delete Folder", MenuSymbol.delete, role: .destructive) { commands?.deleteBookmarkItems([item], then: nil) }
         }
     }
 }
