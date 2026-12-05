@@ -4,7 +4,9 @@ import IKCEFBridge
 /// Element fullscreen on Chromium (a video's fullscreen button on YouTube). WebKit does this by itself;
 /// CEF only reports it. The page view moves above Ikago's own interface, fills the window below the camera
 /// housing, and the window goes full screen; leaving puts everything back as it was. Leaving the window's full screen
-/// (the green button, Mission Control) also ends the page's.
+/// (the green button, Mission Control) also ends the page's. The window leaves full screen only when this fullscreen
+/// put it there: a window that was already full screen stays so, whichever way the page's fullscreen ends (Esc is the
+/// bridge's, `IKCEFClient.OnPreKeyEvent`).
 @MainActor
 final class ChromiumFullscreen {
     private weak var page: IKCEFPage?

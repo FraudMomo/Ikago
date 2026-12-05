@@ -50,6 +50,7 @@ extension TestDriver {
         case "sidebarprobe": await SidebarToggleProbe.run(c)
         case "islandprobe": await GroupDisclosureProbe.shared.runIsland(c)
         case "mediafullscreenchecks": await MediaFullscreenChecks.run(c)
+        case "fullscreenescapechecks": await FullscreenEscapeChecks.run(c)
         case "mediadetectionchecks": await MediaDetectionChecks.run(c)
         case "performancechecks": await PerformanceChecks.run(c)
         case "resourcechecks": await TabMemoryChecks.run(c, base: arg)
@@ -149,6 +150,7 @@ extension TestDriver {
         case "tabscrollprobe": await TabRowScrollChecks.scrollProbe(c)
         case "panebarchecks": await PaneBarChecks.run(c)
         case "railhoverchecks": await RailHoverChecks.run(c)
+        case "edgepeekchecks": await EdgePeekChecks.run(c)
         case "railseed": RailHoverShots.seed(Int(arg) ?? 8, c)  // <tabs>: tabs with cached sharp icons
         case "tooltipprobe": await RailHoverShots.tooltip(arg, c)  // <layout name>: the help tip a pointer resting on it opens
         case "railhoverat": await RailHoverShots.point(arg, c)  // <points from the rail's top>|off[,<png>]: window + effects, one picture

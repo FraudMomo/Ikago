@@ -57,6 +57,11 @@ enum MediaFullscreenChecks {
         browser.toggleMute(tab.id)
         await settle()
         check(tab.isMuted && !tab.isPlayingAudio && tab.playback.available, "muting silences media and retains player")
+        // The page never sees the tab's mute: a player that follows its element (Apple Music sets its own volume to 0
+        // when the element is muted) would stay silent after unmuting.
+        let element = try? await page.callAsync("const a=document.querySelector('audio');return [a.muted, a.volume];") as? [Any]
+        check(element?.first as? Bool == false && (element?.last as? Double).map { abs($0 - 0.01) < 0.001 } == true,
+              "muting leaves the page's own mute and volume alone (\(page.engine.rawValue))")
         browser.toggleMute(tab.id)
         try? await Task.sleep(for: .seconds(2))
         check(!tab.isMuted && tab.isPlayingAudio, "unmuting restores sound")

@@ -11,6 +11,9 @@ final class BrowserWindow: NSWindow {
     /// Letters typed after ⌘L or ⌘T before the address field has the keyboard: they go to the field's text instead
     /// of nowhere. True when taken.
     var typeAhead: @MainActor (String) -> Bool = { _ in false }
+    /// Esc with a page element (a video) fullscreen: leaves that, true when it did. Esc is also the way out of the
+    /// window's own full screen (AppKit, and WebKit's page view, take it from any responder), which must stay then.
+    var leavesElementFullscreen: @MainActor () -> Bool = { false }
     private var closing = false
 
     /// Movable for macOS's window management (Window ▸ Fill, Center, Move & Resize, another display, tiling, which it
@@ -24,6 +27,10 @@ final class BrowserWindow: NSWindow {
     private var handlingPress = false
 
     override func sendEvent(_ event: NSEvent) {
+        if event.type == .keyDown, event.keyCode == 53, event.modifierFlags.isDisjoint(with: [.command, .control, .option, .shift]),
+           leavesElementFullscreen() {
+            return
+        }
         if event.type == .keyDown, protectsAddressFocus(), !(firstResponder is NSTextView),
            event.modifierFlags.isDisjoint(with: [.command, .control, .option, .function]),
            let characters = event.characters, !characters.isEmpty,

@@ -38,6 +38,19 @@ enum CEFPictureInPictureChecks {
         }
         page.floatingVideo.end()
         try await wait { !page.floatingVideo.isActive && page.page.superview === host }
+        // Esc while the page is fullscreen is consumed by the browser (`IKCEFClient.OnPreKeyEvent`) and leaves that
+        // fullscreen, here the video's float, and nothing else: the page never sees the key.
+        _ = try await page.callAsync("window.escSeen = 0; addEventListener('keydown', e => { if (e.key === 'Escape') window.escSeen++ }, true); return true")
+        try await page.pictureInPicture()
+        try await wait { page.floatingVideo.isActive && page.page.window?.title == "Picture in Picture" }
+        for type in ["rawKeyDown", "keyUp"] {
+            _ = try await page.devTools("Input.dispatchKeyEvent", ["type": type, "key": "Escape", "code": "Escape",
+                                                                   "windowsVirtualKeyCode": 27, "nativeVirtualKeyCode": 53])
+        }
+        try await wait { !page.floatingVideo.isActive && page.page.superview === host }
+        guard (try await page.callAsync("return document.fullscreenElement === null && window.escSeen === 0")) as? Bool == true else {
+            throw CEFError.script("Esc didn't leave the page's fullscreen on its own, or the page saw the key.")
+        }
         _ = try await page.callAsync("document.getElementById('ikago-pip-fixture').remove(); return true")
     }
 

@@ -17,7 +17,7 @@ namespace {
 class Client final : public CefClient, public CefLifeSpanHandler,
     public CefDisplayHandler, public CefLoadHandler, public CefRequestHandler,
     public CefPermissionHandler, public CefFindHandler, public CefDownloadHandler,
-    public CefDevToolsMessageObserver {
+    public CefKeyboardHandler, public CefDevToolsMessageObserver {
  public:
   explicit Client(IKCEFPage *page) : page_(page), dialogs_(IKCEFMakeDialogs(page)) {}
   Client(IKCEFPage *page, IKCEFPage *opener, int popup) : page_(page), opener_(opener), popup_(popup), dialogs_(IKCEFMakeDialogs(page)) {}
@@ -29,6 +29,7 @@ class Client final : public CefClient, public CefLifeSpanHandler,
   CefRefPtr<CefRequestHandler> GetRequestHandler() override { return this; }
   CefRefPtr<CefPermissionHandler> GetPermissionHandler() override { return this; }
   CefRefPtr<CefFindHandler> GetFindHandler() override { return this; }
+  CefRefPtr<CefKeyboardHandler> GetKeyboardHandler() override { return this; }
   bool OnProcessMessageReceived(CefRefPtr<CefBrowser>, CefRefPtr<CefFrame> frame,
       CefProcessId source, CefRefPtr<CefProcessMessage> message) override {
     if (source != PID_RENDERER || !frame->IsMain() || message->GetName() != "ikago.rendererPID") return false;
@@ -115,7 +116,17 @@ class Client final : public CefClient, public CefLifeSpanHandler,
   }
   // A page entered or left element fullscreen (a video's fullscreen button); Ikago gives it the screen.
   void OnFullscreenModeChange(CefRefPtr<CefBrowser>, bool fullscreen) override {
+    fullscreen_ = fullscreen;
     [page_ emit:@"fullscreen" payload:@{@"value": @(fullscreen)}];
+  }
+  // Esc in element fullscreen leaves that and nothing else. Alloy pages don't do it themselves, and an Esc left
+  // unhandled would reach the window, which leaves its own full screen for it. Consuming the key keeps it from the
+  // page and the window (the window's cancel is its key-down action).
+  bool OnPreKeyEvent(CefRefPtr<CefBrowser> browser, const CefKeyEvent& event, CefEventHandle,
+      bool*) override {
+    if (!fullscreen_ || event.windows_key_code != 27) return false;
+    if (event.type == KEYEVENT_RAWKEYDOWN) browser->GetHost()->ExitFullscreen(true);
+    return true;
   }
   // The address of the link under the pointer (empty when it leaves), for the status bar.
   void OnStatusMessage(CefRefPtr<CefBrowser>, const CefString& value) override {
@@ -294,6 +305,7 @@ class Client final : public CefClient, public CefLifeSpanHandler,
   __weak IKCEFPage *page_;
   __weak IKCEFPage *opener_;
   int popup_ = 0;
+  bool fullscreen_ = false;  // the UI thread's, like every callback here
   IMPLEMENT_REFCOUNTING(Client);
 };
 }

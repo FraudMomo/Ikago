@@ -50,6 +50,14 @@ extension BrowserWindowController {
 
     private func leaveFullScreen() { state.isFullScreen = false }
 
+    /// Esc reached the window while a page of it has an element fullscreen: that one leaves, the window's own full
+    /// screen stays (`BrowserWindow.cancelOperation`). False when no page is in element fullscreen.
+    func leaveElementFullscreen() -> Bool {
+        let pages = content.controllers.values.compactMap(\.page).filter(\.isElementFullscreen)
+        pages.forEach { $0.exitElementFullscreen() }
+        return !pages.isEmpty
+    }
+
     private func refitChromiumPages() {
         window?.contentView?.layoutSubtreeIfNeeded()
         for controller in content.controllers.values {

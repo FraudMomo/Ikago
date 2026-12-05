@@ -59,6 +59,8 @@ final class CEFWebTab: WebTab {
         set { page.zoomLevel = min(9, max(-7, newValue)) }
     }
     var isInspectorVisible: Bool { page.devToolsVisible }
+    var isElementFullscreen: Bool { fullscreen.isActive }
+    func exitElementFullscreen() { page.exitFullscreen() }
     init(profileID: String, adopting: IKCEFPage? = nil) throws {
         self.profileID = profileID
         try CEFSessions.prepare(profileID)

@@ -28,6 +28,10 @@ protocol WebTab: AnyObject {
     func setCaptureMuted(_ muted: Bool, microphone: Bool)
     func setMuted(_ muted: Bool)
     func pictureInPicture() async throws
+    /// A page element (a video) is fullscreen, or going in or out of it.
+    var isElementFullscreen: Bool { get }
+    /// Leaves element fullscreen, as Esc does. The window's own full screen is never touched.
+    func exitElementFullscreen()
     /// The page's Back history for the session (`TabHistory`), nil when there is nothing to keep.
     func sessionHistory() async -> TabHistory?
     /// Restores saved history into a page that hasn't loaded yet, in place of loading its address. False when the

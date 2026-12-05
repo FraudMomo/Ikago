@@ -209,8 +209,10 @@ final class WebKitTab: NSObject, WebTab {
         else if webView.cameraCaptureState != .none { webView.setCameraCaptureState(state) }
     }
 
-    /// WebKit has no public mute API: MediaMonitor's script mutes media in every frame that
-    /// has reported media, and keeps new playback muted. Re-applied after each load.
+    /// Mutes the page's sound the way WebKit's own page mute does, out of the page's sight: the page's media keep their
+    /// volume and `muted`, so a player that follows its element (Apple Music sets its own volume to 0 when the element is
+    /// muted) is unchanged when the tab is unmuted. Without that SPI, MediaMonitor's script mutes media in every frame
+    /// that has reported media, and keeps new playback muted; re-applied after each load.
     func setMuted(_ muted: Bool) {
         isMuted = muted
         applyMute()
@@ -218,11 +220,30 @@ final class WebKitTab: NSObject, WebTab {
     }
 
     func applyMute() {
+        if setPageAudioMuted(isMuted) { return }
         let script = "window.__ikagoSetMuted && window.__ikagoSetMuted(\(isMuted))"
         webView.evaluateJavaScript(script, in: nil, in: .defaultClient) { _ in }
         for (_, entry) in audibleFrames where !entry.frame.isMainFrame {
             webView.evaluateJavaScript(script, in: entry.frame, in: .defaultClient) { _ in }
         }
+    }
+
+    // SPI: `WKWebView._mediaMutedState` and `_setPageMuted:` (`_WKMediaMutedState`, what Safari's tab mute uses); no
+    // public page mute exists. The state also holds the capture mutes (camera, microphone, screen), so only the audio
+    // bit changes: a muted camera never comes back on. Guarded; false without it.
+    private static let audioMutedBit: UInt = 1 << 0  // _WKMediaAudioMuted
+
+    private func setPageAudioMuted(_ muted: Bool) -> Bool {
+        let get = NSSelectorFromString("_mediaMutedState"), set = NSSelectorFromString("_setPageMuted:")
+        guard webView.responds(to: get), webView.responds(to: set),
+              let getter = class_getMethodImplementation(type(of: webView), get),
+              let setter = class_getMethodImplementation(type(of: webView), set) else { return false }
+        typealias Get = @convention(c) (AnyObject, Selector) -> UInt
+        typealias Set = @convention(c) (AnyObject, Selector, UInt) -> Void
+        let current = unsafeBitCast(getter, to: Get.self)(webView, get)
+        let next = muted ? current | Self.audioMutedBit : current & ~Self.audioMutedBit
+        if next != current { unsafeBitCast(setter, to: Set.self)(webView, set, next) }
+        return true
     }
 
     /// Runs `script` in an isolated world the page cannot see or tamper with.
@@ -261,6 +282,10 @@ final class WebKitTab: NSObject, WebTab {
         let selector = NSSelectorFromString(isInspectorVisible ? "close" : "show")
         if inspector.responds(to: selector) { inspector.perform(selector) }
     }
+
+    var isElementFullscreen: Bool { webView.fullscreenState != .notInFullscreen }
+
+    func exitElementFullscreen() { webView.closeAllMediaPresentations {} }
 
     var isInspectorVisible: Bool {
         guard let inspector = inspectorObject, inspector.responds(to: NSSelectorFromString("isVisible")) else { return false }

@@ -12,6 +12,7 @@ feature off instead of crashing. Mark new uses `// SPI:` and add them here.
 | Edit ▸ AutoFill ▸ Passwords… (`_handleInsertFromPasswordsCommand:`) | `PasswordAutoFill.swift` | Apple Passwords' panel |
 | `responsibility_get_pid_responsible_for_pid` | `PerformanceSampler` | find WebKit processes that belong to Ikago |
 | `WKWebView._isPlayingAudio` | `PlayingAudioObserver` | the tab's speaker for every kind of audio |
+| `WKWebView._mediaMutedState`, `_setPageMuted:` (audio bit only) | `WebTab.setPageAudioMuted` | Mute Tab without touching the page's media, which players watch |
 | `WKWebView._webProcessIdentifier` | `PagePerformance` | map a tab to its process |
 | `_updateMediaPlaybackControlsManager`, `_canTogglePictureInPicture`, `_togglePictureInPicture` | `MediaPictureInPicture` | Picture in Picture for Media Source video |
 | `WKPreferences` `_setAllowsPictureInPictureMediaPlayback:` | `MediaPictureInPicture.allow` | WebKit turns PiP off for embedding apps |

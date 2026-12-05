@@ -39,8 +39,9 @@ class Application final : public CefApp, public CefBrowserProcessHandler {
         "SpareRendererForSitePerProcess,OptimizationHints,OptimizationHintsFetching,PageContentAnnotations,"
         "OmniboxOnDeviceHeadProviderNonIncognito,OmniboxOnDeviceHeadProviderIncognito,OmniboxOnDeviceTailModel";
     // Chromium 157+ refuses element fullscreen unless the page's view has keyboard focus in the key window. Check runs
-    // keep every window hidden and never take focus, so only they lift it; Ikago itself keeps the rule.
-    if (fixture_) disabled += ",SuppressFullscreenFromUnfocusedView";
+    // keep every window hidden and never take focus, so only they lift it (and the driver's fullscreen checks, which
+    // run in the background: `IKAGO_TEST_FULLSCREEN` in test mode); Ikago itself keeps the rule.
+    if (fixture_ || (getenv("IKAGO_TEST_MODE") && getenv("IKAGO_TEST_FULLSCREEN"))) disabled += ",SuppressFullscreenFromUnfocusedView";
     command->AppendSwitchWithValue("disable-features", disabled);
     // Web Serial has no browser-wide feature switch, only the page feature.
     command->AppendSwitchWithValue("disable-blink-features", "Serial");

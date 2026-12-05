@@ -70,6 +70,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
             return true
         }
         window.dismissAddress = { [weak self] in self?.dismissCommandPalette() }
+        window.leavesElementFullscreen = { [weak self] in self?.leaveElementFullscreen() ?? false }
         content.host = self
         // An extension's popup is a native popover over this window; while one is open the tabs beneath it stay quiet.
         var shownPopovers = Set<ObjectIdentifier>()

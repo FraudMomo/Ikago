@@ -35,11 +35,20 @@
   `TabController` turns it into a per-window suggestion for the top site (frames count toward it). It never switches
   anything: Open Once moves one tab (`EngineCookieSync.siteOpensOnce` first), Always is a site rule, the card's ×
   (always shown) is saved in `siteSuggestionsOff` (private windows remember nothing; `hide` is for the window). It skips X, popups,
-  web apps, and any site with a rule (a site set to Chromium is respected). Limits: a direct 404 media file also errors with
+  and web apps. A Chromium rule doesn't silence it: a site the person switched to Chromium by hand (the site card, a list) is where its video then fails, and the tab that follows the rule reports like any Chromium page. A WebKit rule never reaches it (the page isn't on Chromium). Limits: a direct 404 media file also errors with
   code 4; a stalled H.264 stream that never errors is not detected. `enginesuggestionchecks` runs the real flow against
   `scripts/fixtures/media-problem.html` (Chromium launch).
 - **Page state on Chromium** (media, theme, passwords) reports through per-document isolated worlds and
   `Runtime.addBinding`, never polling.
+- **Element fullscreen and Esc.** WebKit puts a video's fullscreen in a `WebCoreFullScreenWindow` of its own (a Space
+  of its own), which takes Esc. On Chromium (`ChromiumFullscreen`) the page's view fills Ikago's window and the window
+  goes full screen only if it wasn't (`tookWindowFullScreen`), so leaving gives back only what the video took.
+  Alloy pages don't handle Esc: the bridge's `OnPreKeyEvent` calls `ExitFullscreen` and consumes the key while the page
+  is fullscreen. An Esc left over would reach the window, whose own full screen ends on Esc (AppKit, and WebKit's page
+  view too, not through `cancelOperation:`), so `BrowserWindow.sendEvent` drops Esc while a page of the window
+  reports `isElementFullscreen` and asks it to leave (`WebTab.exitElementFullscreen`). `fullscreenescapechecks`
+  drives it with real transitions (a Chromium launch needs `IKAGO_TEST_FULLSCREEN=1`, which lifts Chromium's
+  focused-page rule for element fullscreen in test mode); `CEFPictureInPictureChecks` covers the bridge's Esc.
 - **Picture in Picture.** On WebKit it's macOS's own, turned on by SPI. On Chromium, `ChromiumPictureInPicture` moves
   the page into Ikago's floating panel.
 - **DevTools** dock inside the window (`DevToolsDock`).
