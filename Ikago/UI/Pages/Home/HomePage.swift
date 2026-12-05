@@ -258,53 +258,68 @@ struct HomePage: View {
         return prefs.homeBackgroundImage == true || prefs.homeBackgroundColor != nil || prefs.homeBackgroundPreset != nil || photoOn
     }
 
-    /// Any other background replaces the photo of the day, as a colour replaces an image.
-    private func leavePhoto() { if photoOn { HomePhoto.shared.setEnabled(false, in: state) } }
+    /// What lies behind Ikago Home, as the backdrop picks it: the photo, then a preset, the person's image, a colour.
+    private enum BackgroundChoice: Equatable { case photo, preset(HomeBackground.Preset), image, color, plain }
+
+    private var background: BackgroundChoice {
+        let prefs = state.browserPreferences
+        if photoOn { return .photo }
+        if let preset = prefs.homeBackgroundPreset.flatMap(HomeBackground.Preset.init(rawValue:)) { return .preset(preset) }
+        if prefs.homeBackgroundImage == true { return .image }
+        return prefs.homeBackgroundColor != nil ? .color : .plain
+    }
+
+    /// A menu row checked while `choice` is the background; choosing it again (Color…, Image…) runs `choose` too.
+    private func chosen(_ choice: BackgroundChoice, _ choose: @escaping () -> Void) -> Binding<Bool> {
+        Binding(get: { background == choice }, set: { _ in choose() })
+    }
+
+    /// Clears every background, so the one chosen next is the only one. The person's image file stays for Image….
+    private func clearBackground(keepingImage: Bool = false) {
+        if photoOn { HomePhoto.shared.setEnabled(false, in: state) }
+        state.browserPreferences.homeBackgroundPreset = nil
+        state.browserPreferences.homeBackgroundColor = nil
+        if !keepingImage { state.browserPreferences.homeBackgroundImage = nil }
+    }
 
     /// Customize, quietly in the page's corner: the background, the sections, and what new tabs open.
     private func customize(_ colors: Palette) -> some View {
         Menu {
+            // One background at a time, so one checkmark.
             Section("Background") {
                 ForEach(HomeBackground.Preset.allCases) { preset in
-                    Toggle(preset.name, isOn: Binding(
-                        get: { state.browserPreferences.homeBackgroundPreset == preset.rawValue },
-                        set: { _ in
-                            leavePhoto()
-                            state.browserPreferences.homeBackgroundPreset = preset.rawValue
-                            state.browserPreferences.homeBackgroundColor = nil
-                        }))
+                    Toggle(preset.name, isOn: chosen(.preset(preset)) {
+                        clearBackground()
+                        state.browserPreferences.homeBackgroundPreset = preset.rawValue
+                    })
                 }
-                Toggle("Photo of the Day", isOn: Binding(get: { photoOn }, set: { HomePhoto.shared.setEnabled($0, in: state) }))
-                Button("Color…") {
+                Toggle("Photo of the Day", isOn: chosen(.photo) {
+                    clearBackground()
+                    HomePhoto.shared.setEnabled(true, in: state)
+                })
+                Toggle("Color…", isOn: chosen(.color) {
                     SystemColorPanel.shared.show(current: state.browserPreferences.homeBackgroundColor.map { Color(hex: $0) }
                                                ?? colors.pageBackground) { color in
-                        // A colour of the person's choosing replaces an image or a preset.
-                        leavePhoto()
+                        clearBackground()
                         state.browserPreferences.homeBackgroundColor = color.hexValue
-                        state.browserPreferences.homeBackgroundImage = nil
-                        state.browserPreferences.homeBackgroundPreset = nil
                     }
-                }
-                Button("Image…") {
+                })
+                Toggle("Image…", isOn: chosen(.image) {
                     if HomeBackground.choose() {
-                        leavePhoto()
+                        clearBackground(keepingImage: true)
                         state.browserPreferences.homeBackgroundImage = true
-                        state.browserPreferences.homeBackgroundPreset = nil
                         imageVersion += 1
                     }
-                }
+                })
+                Toggle("Plain", isOn: chosen(.plain) {
+                    clearBackground()
+                    HomeBackground.remove()
+                    imageVersion += 1
+                })
+                Divider()
                 Toggle("Blur", isOn: Binding(get: { state.browserPreferences.homeBackgroundBlur == true },
                                              set: { state.browserPreferences.homeBackgroundBlur = $0 ? true : nil }))
                     .disabled(!customBackground)
-                Button("Plain") {
-                    leavePhoto()
-                    state.browserPreferences.homeBackgroundColor = nil
-                    state.browserPreferences.homeBackgroundImage = nil
-                    state.browserPreferences.homeBackgroundPreset = nil
-                    HomeBackground.remove()
-                    imageVersion += 1
-                }
-                .disabled(!customBackground)
             }
             Section("Show") {
                 Toggle("Favorites", isOn: Binding(get: { showsFavorites },
