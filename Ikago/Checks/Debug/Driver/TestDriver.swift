@@ -1053,6 +1053,16 @@ enum TestDriver {
         case "space":  // name|symbol|isolated
             let p = arg.split(separator: "|").map(String.init)
             state.createSpace(name: p[0], symbol: p.count > 1 ? p[1] : "star", isolated: p.count > 2 && p[2] == "1")
+        case "hidesections":  // pins,groups | off: hide the Space's pinned tabs and groups, as the rail's handle does
+            let parts = Set(arg.split(separator: ","))
+            state.setRailPinsHidden(parts.contains("pins"))
+            state.setSpaceGroupsHidden(parts.contains("groups"))
+        case "essentials": state.browserPreferences.showPinnedGrid = arg == "off" ? false : nil  // on | off
+        case "newtabrow": state.chromeLayout.sidebarShowsNewTab = arg != "off"  // on | off: New Tab under the sidebar's line
+        case "toprow":  // <item>,<item>…|<item>…: the sidebar's top row, beside the traffic lights | at its end, by ChromeItem name
+            let sides = arg.split(separator: "|", omittingEmptySubsequences: false).map { $0.split(separator: ",").compactMap { ChromeItem(rawValue: String($0)) } }
+            state.chromeLayout.sidebarTopLeading = sides.first ?? []
+            state.chromeLayout.sidebarTop = sides.count > 1 ? sides[1] : []
         case "railbuttons":  // <item>,<item>…: the icons-only sidebar's foot buttons (Customize), by ChromeItem name
             state.chromeLayout.rail = arg.split(separator: ",").compactMap { ChromeItem(rawValue: String($0)) }
         case "switchspace": if let i = Int(arg), state.spaces.indices.contains(i - 1) { state.switchSpace(state.spaces[i - 1].id) }

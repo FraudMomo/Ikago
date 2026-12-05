@@ -112,6 +112,7 @@ extension TestDriver {
         case "groupsmotionchecks": await GroupsMotionChecks.run(c)
         case "layoutdemo": LayoutChecks.seed(c)
         case "sizingchecks": await LayoutChecks.run(c)
+        case "hiddenreachchecks": await HiddenReachChecks.run(c)
         case "layoutmetrics": LayoutChecks.dump(c)
         case "splitinteractionchecks":
             await SplitInteractionChecks.run(c)

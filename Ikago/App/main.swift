@@ -53,6 +53,13 @@ if CommandLine.arguments.contains("--cef-smoke") {
 }
 
 ensureOnlyCopy()
+#if DEBUG
+// Test runs stop at an Objective-C exception instead of AppKit logging and swallowing it: one thrown inside a SwiftUI
+// update (a table row of no height) left Observation's tracking state behind and crashed at a later, unrelated read.
+if ProcessInfo.processInfo.environment["IKAGO_TEST_MODE"] != nil {
+    UserDefaults.standard.register(defaults: ["NSApplicationCrashOnExceptions": true])
+}
+#endif
 openProtectedStorage()
 unlockLocalData()
 let delegate = AppDelegate()

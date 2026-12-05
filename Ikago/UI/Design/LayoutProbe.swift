@@ -5,8 +5,15 @@ extension View {
     @ViewBuilder func recordLayout(_ name: String, enabled: Bool = true) -> some View {
         #if DEBUG
         onGeometryChange(for: LayoutSample.self) { LayoutSample(frame: $0.frame(in: .global), enabled: enabled) } action: {
-            if $0.enabled { LayoutChecks.frames[name] = $0.frame }
+            if $0.enabled {
+                LayoutChecks.frames[name] = $0.frame
+                LayoutChecks.disabled.remove(name)
+            } else {
+                LayoutChecks.disabled.insert(name)
+            }
         }
+        .onAppear { LayoutChecks.appeared[name, default: 0] += 1 }
+        .onDisappear { LayoutChecks.appeared[name, default: 1] -= 1 }
         #else
         self
         #endif

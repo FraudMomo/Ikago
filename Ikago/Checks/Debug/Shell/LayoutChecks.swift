@@ -6,6 +6,19 @@ import AppKit
 @MainActor
 enum LayoutChecks {
     static var frames: [String: CGRect] = [:]
+    /// How many views of each recorded name are on screen now (`frames` keeps a view's last frame after it goes); a
+    /// name can be drawn twice (a list and its copy), so one going doesn't take the other with it.
+    static var appeared: [String: Int] = [:]
+    /// Recorded names whose views say they don't count now (`recordLayout(enabled: false)`).
+    static var disabled: Set<String> = []
+    static func isPresent(_ name: String) -> Bool { appeared[name, default: 0] > 0 && !disabled.contains(name) }
+    /// List rows on screen whose content is taller than the row (the row clips it), by cell: what they hold and how much
+    /// is cut. Reported by the rows themselves as they lay out (`OutlineHostingCell`).
+    static var cutRows: [ObjectIdentifier: String] = [:]
+    static func noteRow(_ cell: NSView, _ what: String, needs: CGFloat, has: CGFloat) {
+        cutRows[ObjectIdentifier(cell)] = cell.window != nil && needs > has + 0.5
+            ? "\(what) needs \(Int(needs.rounded())) pt, has \(Int(has.rounded()))" : nil
+    }
 
     static func seed(_ controller: BrowserWindowController) {
         let state = controller.state

@@ -42,13 +42,28 @@ struct SidebarOutlineList: View {
             .recordLayout(rail == nil ? "sidebar-tab-list" : "rail-tab-list")
     }
 
-    /// The rows this list shows: the model's, without the divider when New Tab is off, without the loose tabs under Top
-    /// Tabs (the tab row has them), and through the icon sidebar's filter (which shows the essentials as its own tiles).
+    /// New Tab under the line: not when it is turned off, nor under Top Tabs (the tab row has its +).
+    @MainActor static func showsNewTab(_ state: BrowserState) -> Bool {
+        state.chromeLayout.sidebarShowsNewTab && !state.showsSidebarTopTabs
+    }
+
+    /// The line stays without New Tab while it is the way back to something hidden: the icon sidebar's handle (pins and
+    /// groups), or the full sidebar's "groups hidden" note. Dropped with New Tab, hidden pins and groups had no way back.
+    @MainActor static func keepsLine(_ state: BrowserState, rail: Bool) -> Bool {
+        if rail {
+            let sections = RailSectionHandle.sections(state)
+            return sections.pins || sections.groups
+        }
+        return state.hidesSpaceGroups && state.showsGroupsInSidebar && !state.listedFolders.isEmpty
+    }
+
+    /// The rows this list shows: the model's, without the divider when it has nothing to do, without the loose tabs under
+    /// Top Tabs (the tab row has them), and through the icon sidebar's filter (which shows the essentials as its own tiles).
     @MainActor static func shown(_ state: BrowserState, rail: OutlineRailCells?) -> SidebarOutline {
         var full = state.sidebarOutline.rows
         if rail != nil { full.removeAll { $0.kind == .essentials } }
         let topTabs = state.showsSidebarTopTabs
-        let divider = state.chromeLayout.sidebarShowsNewTab && !topTabs
+        let divider = showsNewTab(state) || keepsLine(state, rail: rail != nil)
         var loose = false
         var rows: [SidebarOutline.Row] = []
         for row in full {
@@ -482,11 +497,18 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
         return height
     }
 
+    /// Never under a point: AppKit asserts every row has a height, and its exception, thrown inside SwiftUI's update and
+    /// swallowed, left Observation's tracking state behind and crashed the next read of the state (a row being removed
+    /// can be measured once more under the state that removes it).
     private func height(of node: OutlineNode) -> CGFloat {
+        max(1, rowHeight(of: node))
+    }
+
+    private func rowHeight(of node: OutlineNode) -> CGFloat {
         if let rail { return rail.height(node.row) }
         switch node.row.kind {
         case .tabs: return 34
-        case .divider: return OutlineNewTabRow.height
+        case .divider: return SidebarOutlineList.showsNewTab(state) ? OutlineNewTabRow.height : OutlineNewTabRow.lineBand
         case .essentials: return essentialsHeight
         case .group: return node.depth > 0 ? 30 : style.pills ? 32 : 34
         }
@@ -582,7 +604,9 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
         case .group(let id):
             view = AnyView(OutlineGroupHeader(id: id, state: state, chrome: chrome, colors: colors, commands: commands))
         case .divider:
-            view = AnyView(OutlineNewTabRow(state: state, colors: colors) { [weak self] in self?.commands?.newTab() })
+            view = AnyView(OutlineNewTabRow(state: state, colors: colors, showsNewTab: SidebarOutlineList.showsNewTab(state)) { [weak self] in
+                self?.commands?.newTab()
+            })
         case .essentials:
             view = AnyView(SidebarEssentials(state: state, chrome: chrome, commands: commands, onSelection: onSelection))
         }
@@ -606,7 +630,7 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
             // The line above New Tab: while the groups are hidden it says so, and a click there shows them.
             if y < OutlineNewTabRow.lineBand {
                 if state.hidesSpaceGroups { withAnimation(.ikago) { state.setSpaceGroupsHidden(false) } }
-            } else {
+            } else if SidebarOutlineList.showsNewTab(state) {
                 commands?.newTab()
             }
         case .essentials: break

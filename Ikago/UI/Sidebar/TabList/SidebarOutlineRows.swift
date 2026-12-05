@@ -278,7 +278,27 @@ final class OutlineHostingCell: NSTableCellView {
     override func layout() {
         super.layout()
         host.frame = NSRect(x: insets.leading, y: 0, width: max(0, bounds.width - insets.leading - insets.trailing), height: bounds.height)
+        #if DEBUG
+        noteFit()
+        #endif
     }
+
+    #if DEBUG
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        noteFit()
+    }
+
+    /// Checks: the row's content measured on its own at the row's width (the row's host has no size of its own), so a
+    /// row shorter than what it holds is reported (`LayoutChecks.cutRows`).
+    private static let measure = NSHostingView(rootView: AnyView(EmptyView()))
+    private func noteFit() {
+        guard window != nil, host.bounds.width > 0 else { return LayoutChecks.noteRow(self, "", needs: 0, has: 0) }
+        Self.measure.rootView = AnyView(root.frame(width: host.bounds.width))
+        LayoutChecks.noteRow(self, "\(kind)", needs: Self.measure.fittingSize.height, has: bounds.height)
+        Self.measure.rootView = AnyView(EmptyView())
+    }
+    #endif
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         guard let hit = super.hitTest(point) else { return nil }
@@ -454,6 +474,8 @@ struct OutlineGroupHeader: View {
 struct OutlineNewTabRow: View {
     let state: BrowserState
     let colors: Palette
+    /// Off, only the line shows (`SidebarOutlineList.keepsLine`).
+    var showsNewTab = true
     let action: () -> Void
     @State private var lineHovering = false
     /// The groups were hidden a moment ago: the line says so before the note fades.
@@ -468,7 +490,7 @@ struct OutlineNewTabRow: View {
     var body: some View {
         VStack(spacing: 0) {
             line.frame(height: Self.lineBand).padding(.horizontal, 10)
-            SidebarNewTabLabel(colors: colors)
+            if showsNewTab { SidebarNewTabLabel(colors: colors) }
         }
     }
 
@@ -498,6 +520,7 @@ struct OutlineNewTabRow: View {
             .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { withAnimation(reduceMotion ? nil : .ikago) { state.setSpaceGroupsHidden(false) } }
+            .recordLayout("show-hidden-groups")
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: shown)
             .help("Show Groups")
             .accessibilityLabel(label)

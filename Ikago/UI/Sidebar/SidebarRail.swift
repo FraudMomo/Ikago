@@ -115,9 +115,12 @@ struct SidebarRail: View {
     }
 
     /// Anything above the New Tab tile (essentials, pinned tiles, groups), shown or hidden, so the line before it
-    /// separates something (and can hide it or bring it back, `RailSectionHandle`).
+    /// separates something, or anything its handle hides or brings back (`RailSectionHandle.sections`). Only the
+    /// groups above the line counted, so groups placed among the tabs (made in Top Tabs), once hidden, had no handle
+    /// to bring them back.
     private var hasItemsAboveNewTab: Bool {
-        !state.pinnedTabs.isEmpty || (state.showsGroupsInSidebar && !state.blockFolders.isEmpty)
+        let sections = RailSectionHandle.sections(state)
+        return !state.pinnedTabs.isEmpty || (state.showsGroupsInSidebar && !state.blockFolders.isEmpty) || sections.pins || sections.groups
     }
 
     /// Tiles sit this far in from the rail's leading edge: a 36 pt tile centred in its 64 pt column.
@@ -234,54 +237,61 @@ struct SidebarRail: View {
 
     // MARK: Groups
 
+    /// A row's tile in the rail's list (`railCells`).
+    private func railCell(_ row: SidebarOutline.Row, colors: Palette) -> AnyView {
+        switch row.kind {
+        case .tabs(let ids):
+            if let namedWidth {
+                return AnyView(VStack(alignment: .leading, spacing: 4) {
+                    ForEach(ids, id: \.self) { id in
+                        OutlineTabRow(id: id, state: state, chrome: chrome, colors: colors, commands: commands, namedRail: true)
+                    }
+                }.frame(width: namedWidth - 2 * Self.tileInset))
+            }
+            return AnyView(VStack(alignment: .leading, spacing: 4) {
+                ForEach(ids.compactMap(state.tab)) { tab in tabTile(tab, colors: colors, listed: true) }
+            })
+        case .group(let id):
+            if let namedWidth {
+                return AnyView(OutlineGroupHeader(id: id, state: state, chrome: chrome, colors: colors,
+                                                  commands: commands, namedRail: true)
+                    .frame(width: namedWidth - 2 * Self.tileInset, height: 36))
+            }
+            guard let folder = state.folders.first(where: { $0.id == id }) else { return AnyView(EmptyView()) }
+            return AnyView(groupTile(folder, colors: colors))
+        case .divider:
+            return AnyView(VStack(alignment: .leading, spacing: 4) {
+                if hasItemsAboveNewTab {
+                    RailSectionHandle(state: state, colors: colors, width: width - 2 * Self.tileInset)
+                }
+                if !SidebarOutlineList.showsNewTab(state) {
+                    // Under Top Tabs, or turned off: the handle alone.
+                } else if let namedWidth {
+                    Button { commands?.newTab() } label: { SidebarNewTabLabel(colors: colors, namedRail: true) }
+                        .buttonStyle(.plain)
+                        .frame(width: namedWidth - 2 * Self.tileInset)
+                } else {
+                    tile(symbol: "plus", label: "New Tab", colors: colors) { commands?.newTab() }
+                }
+            })
+        case .essentials:
+            return AnyView(EmptyView())
+        }
+    }
+
     /// The rail's list as tiles (`OutlineRailCells`): a tab, a split row's tabs stacked, a group, the New Tab tile.
     private func railCells(_ colors: Palette, model: RailHoverModel) -> OutlineRailCells {
         let state = state
         let rowsAbove = hasItemsAboveNewTab
         return OutlineRailCells(
-            cell: { row in
-                switch row.kind {
-                case .tabs(let ids):
-                    if let namedWidth {
-                        return AnyView(VStack(alignment: .leading, spacing: 4) {
-                            ForEach(ids, id: \.self) { id in
-                                OutlineTabRow(id: id, state: state, chrome: chrome, colors: colors, commands: commands, namedRail: true)
-                            }
-                        }.frame(width: namedWidth - 2 * Self.tileInset))
-                    }
-                    return AnyView(VStack(alignment: .leading, spacing: 4) {
-                        ForEach(ids.compactMap(state.tab)) { tab in tabTile(tab, colors: colors, listed: true) }
-                    })
-                case .group(let id):
-                    if let namedWidth {
-                        return AnyView(OutlineGroupHeader(id: id, state: state, chrome: chrome, colors: colors,
-                                                          commands: commands, namedRail: true)
-                            .frame(width: namedWidth - 2 * Self.tileInset, height: 36))
-                    }
-                    guard let folder = state.folders.first(where: { $0.id == id }) else { return AnyView(EmptyView()) }
-                    return AnyView(groupTile(folder, colors: colors))
-                case .divider:
-                    return AnyView(VStack(alignment: .leading, spacing: 4) {
-                        if rowsAbove {
-                            RailSectionHandle(state: state, colors: colors, width: width - 2 * Self.tileInset)
-                        }
-                        if let namedWidth {
-                            Button { commands?.newTab() } label: { SidebarNewTabLabel(colors: colors, namedRail: true) }
-                                .buttonStyle(.plain)
-                                .frame(width: namedWidth - 2 * Self.tileInset)
-                        } else {
-                            tile(symbol: "plus", label: "New Tab", colors: colors) { commands?.newTab() }
-                        }
-                    })
-                case .essentials:
-                    return AnyView(EmptyView())
-                }
-            },
+            // Built in a view's body, so a cell follows what it reads (New Tab shown, the handle): built once as the outline
+            // asked for the row, it kept the New Tab tile after Top Tabs took it away and the row shrank, cutting it.
+            cell: { row in AnyView(ReadsState { railCell(row, colors: colors) }) },
             height: { row in
                 switch row.kind {
                 case .tabs(let ids): CGFloat(ids.count) * 36 + CGFloat(max(0, ids.count - 1)) * 4
                 case .group: 36
-                case .divider: rowsAbove ? 32 + RailSectionHandle.height + 4 : 32
+                case .divider: (SidebarOutlineList.showsNewTab(state) ? 32 : 0) + (rowsAbove ? RailSectionHandle.height + 4 : 0)
                 case .essentials: 0
                 }
             },
@@ -330,6 +340,7 @@ struct SidebarRail: View {
         .contentShape(RoundedRectangle(cornerRadius: Radius.row, style: .continuous))
         .modifier(RailTileHover(colors: colors, quiet: quietHover))
         .help(effect != nil ? "" : "\(folder.name) · \(tabs.count) \(tabs.count == 1 ? "tab" : "tabs")")
+        .recordLayout("rail-folder-\(folder.id)", enabled: !isCopy)
         .contextMenu { FolderContextMenu(folder: folder, state: state, commands: commands) }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(folder.name)
@@ -368,6 +379,7 @@ struct SidebarRail: View {
             .contentShape(RoundedRectangle(cornerRadius: Radius.row, style: .continuous))
             .tabNumber(tab.id, state: state, chrome: chrome, colors: colors, alignment: .topTrailing,
                        padding: EdgeInsets(top: -3, leading: 0, bottom: 0, trailing: -3))
+            .recordLayout("rail-tab-\(tab.id)", enabled: !isCopy && !(essential && state.hidesRailPins))
         if listed {
             face
                 .modifier(RailTileHover(colors: colors, quiet: quietHover))
@@ -631,7 +643,7 @@ private struct RailButtonStyle: ButtonStyle {
 /// So that people find it, it shows itself as the rail comes on screen: the chevron nods twice, then settles back into
 /// the line. Under Magnify the overlay takes the pointer over the rail, so there the copy's handle is the one in use and
 /// the rail's own steps aside while it is covered, like the icons (`RailMagnifyIcon`).
-private struct RailSectionHandle: View {
+struct RailSectionHandle: View {
     let state: BrowserState
     let colors: Palette
     @State private var hovering = false
@@ -645,8 +657,14 @@ private struct RailSectionHandle: View {
     let width: CGFloat
     static let height: CGFloat = 13
 
-    private var hasPins: Bool { !state.pinnedTabs.isEmpty && (state.pinsInRail || !(state.showsPinnedGrid || state.showsSidebarTopTabs)) }
-    private var hasGroups: Bool { state.showsGroupsInSidebar && !state.listedFolders.isEmpty }
+    /// What the handle hides and brings back: the rail's pins, and the groups the sidebar lists (above the line or
+    /// among the tabs).
+    static func sections(_ state: BrowserState) -> (pins: Bool, groups: Bool) {
+        (!state.pinnedTabs.isEmpty && (state.pinsInRail || !(state.showsPinnedGrid || state.showsSidebarTopTabs)),
+         state.showsGroupsInSidebar && !state.listedFolders.isEmpty)
+    }
+    private var hasPins: Bool { Self.sections(state).pins }
+    private var hasGroups: Bool { Self.sections(state).groups }
     private var pinsHidden: Bool { hasPins && state.hidesRailPins }
     private var groupsHidden: Bool { hasGroups && state.hidesSpaceGroups }
     private var anyHidden: Bool { pinsHidden || groupsHidden }
@@ -666,15 +684,16 @@ private struct RailSectionHandle: View {
         let shape = Capsule()
         let open = hovering || anyHidden || hinting
         Button(action: toggle) {
-            HStack(spacing: open ? 4 : 0) {
-                Capsule().fill(colors.separator).frame(height: 1)
+            // A line while everything shows; open (hovered, or something hidden), the chevron alone in its place.
+            ZStack {
                 if open {
                     Image(systemName: anyHidden ? "chevron.compact.down" : "chevron.compact.up")
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(hovering || hinting ? colors.secondary : colors.tertiary)
                         .offset(y: nod ? -2 : 0)
+                } else {
+                    Capsule().fill(colors.separator).frame(height: 1)
                 }
-                Capsule().fill(colors.separator).frame(height: 1)
             }
             .frame(width: width - 16)
             .frame(width: width - 8, height: Self.height)
@@ -683,6 +702,7 @@ private struct RailSectionHandle: View {
             .frame(width: width)
         }
         .buttonStyle(.plain)
+        .recordLayout("show-hidden-sections", enabled: anyHidden && !copy)
         .onHover { hovering = $0 }
         .animation(.ikagoQuick, value: hovering)
         .animation(.ikagoQuick, value: anyHidden)
@@ -803,4 +823,11 @@ private struct RailButtonArea: ViewModifier {
             content
         }
     }
+}
+
+/// Builds its content in its own body, so the content follows the observable state it reads (a list cell's view is
+/// otherwise made once, outside any body, and keeps what it read then).
+private struct ReadsState<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    var body: some View { content() }
 }

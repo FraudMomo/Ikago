@@ -26,6 +26,7 @@ struct PinnedTabsGrid: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .recordLayout("grid-tab-\(tab.id)")
                     .overlay(alignment: .bottomTrailing) {
                         TabAudioButton(tab: tab, colors: colors, commands: commands)
                             .background { if tab.isMuted || tab.isPlayingAudio { Circle().fill(colors.panel) } }

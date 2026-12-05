@@ -67,7 +67,7 @@ struct SidebarTopTabs: View {
                 }
                 ScrollView(.horizontal) {
                     HStack(spacing: 0) {
-                        ForEach(pins) { tab in pinnedTab(tab, colors: colors).tabSlot() }
+                        ForEach(pins) { tab in pinnedTab(tab, colors: colors).recordLayout("top-tab-\(tab.id)").tabSlot() }
                         ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
                             switch entry {
                             case .chip(let folder, let count):
