@@ -5,6 +5,14 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 
 ## Unreleased
 
+- **Show Names on hover.** The icon sidebar widens to show tab, group and Space names. Show Names and Full Sidebar both use the same Liquid Glass selection as the docked sidebar and keep the page underneath from reacting to the pointer.
+- **Smoother sidebar controls.** Pinned tabs and groups expand without overlapping open tabs. Tabs and buttons give clearer hover feedback, and the vertical traffic lights stay steady as you move between them.
+- **More control over Liquid Glass.** Apply it everywhere or just to controls, with a solid sidebar and tab strip. Ikago Home’s tiles also read more clearly over background photos.
+- **Choose what opens at startup.** Continue where you left off, open a new tab, or open specific pages. Start fresh closes unpinned tabs and keeps your pinned tabs.
+- **Tidy up Spaces and groups.** Fold inactive Spaces into dots, hide all tab groups from one menu, and choose whether group pills show a colored edge.
+- **Everyday controls within reach.** Add a Menu button with common commands and page zoom. The two address bar styles are now called **Address Field** and **Site and Title**.
+- **Playback fixes.** Unmuting restores sound on players such as Apple Music. Pressing Escape exits video fullscreen while keeping the browser window fullscreen.
+
 ## 0.11.0 — 2026-12-03
 
 - **A new look for Top Tabs:** the tabs sit just above the page, the active tab grows out of it, and the page runs to
