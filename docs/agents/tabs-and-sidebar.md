@@ -465,6 +465,11 @@
 - **Rail hover state changes only through `RailHoverModel`'s graph.** AppKit doesn't send exit events when a window
   covers the rail or the rail slides away, so a second path left the wide rail stuck open.
 - **Never swap Spaces while a list is on screen** during the Space swipe; that was the visible pop.
+- **The Space swipe** (`SidebarSpaceSwipe`, one `SpaceSwipe` per window) moves the Space's list with the fingers in
+  the full sidebar and the icon rail alike (`SpaceSwipeContent` around the rail's essentials and list, clipped to its
+  column); the rail only switched on lift before, which felt unresponsive. When the Space changes, by swipe, click or
+  shortcut, the page pushes in from the side the Space lies on (`SpacePageTransition`, a Core Animation push on the
+  pages' surface, clipped to it): it moves what is drawn, so pages never resize. `transitionchecks` records it.
 - **Split panes:** never `removeArrangedSubview`, and a parked view goes back to autoresizing (Auto Layout sized it
   0×0). Corner flipping follows the view's own `isFlipped`, not the layer's.
 - **Tab drags never use plain text** on the pasteboard: web views would take it.

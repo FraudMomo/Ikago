@@ -58,7 +58,36 @@ enum TransitionChecks {
             report(closing, "\(effect) closes onto the rail without a pop", check)
             try? await Task.sleep(for: .milliseconds(300))
         }
+        await pageMovesWithSpace(browser, from: space.id, check)
         print("IKTEST transitionchecks \(failures == 0 ? "PASS" : "FAIL") failures=\(failures)")
+    }
+
+    /// Moving to the next Space and back, the page slides between the two Spaces' pages (`SpacePageTransition`): two
+    /// pages that look nothing alike, so a swap in one frame would be the whole change.
+    private static func pageMovesWithSpace(_ browser: BrowserWindowController, from home: UUID, _ check: (Bool, String) -> Void) async {
+        let state = browser.state
+        state.switchSpace(home)
+        state.newTab(url: "ikago://history")
+        let other = state.createSpace(name: "Transition Pages", symbol: "square", isolated: false)
+        state.switchSpace(other.id)
+        state.newTab(url: "ikago://settings")
+        defer { state.switchSpace(home); state.deleteSpace(other.id) }
+        state.switchSpace(home)
+        try? await Task.sleep(for: .milliseconds(900))
+        let page = browser.content.pageArea
+        guard let window = browser.window, page.window === window, let screen = NSScreen.screens.first else {
+            return check(false, "the page is on screen to record")
+        }
+        let frame = page.convert(page.bounds, to: nil)
+        let rect = CGRect(x: window.frame.minX + frame.minX, y: screen.frame.maxY - (window.frame.minY + frame.maxY),
+                          width: frame.width, height: frame.height)
+        for (target, name) in [(other.id, "next"), (home, "previous")] {
+            async let steps = record(window, rect: rect, seconds: 0.6, name: "space-\(name)")
+            try? await Task.sleep(for: .milliseconds(40))
+            state.switchSpace(target)
+            report(await steps, "the page moves to the \(name) Space without a pop", check)
+            try? await Task.sleep(for: .milliseconds(300))
+        }
     }
 
     /// Each frame's mean change from the one before (0–255 grey). With `IKAGO_TRANSITION_FRAMES` set to a folder, the

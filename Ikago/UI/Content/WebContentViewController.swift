@@ -15,6 +15,8 @@ final class WebContentViewController: NSViewController {
     private(set) var controllers: [String: TabController] = [:]
     private var stopped = false
     private var lastActiveID: String?
+    /// The Space whose pages were shown last: moving to another one slides its pages in (`SpacePageTransition`).
+    private var shownSpaceID: UUID?
     private var mouseMonitor: Any?
     private var historySwipe: HistorySwipe?
     private(set) lazy var memoryManagement = TabMemoryManagement(content: self)
@@ -121,6 +123,7 @@ final class WebContentViewController: NSViewController {
         _ = state.splitLayout
         _ = state.isDark
         _ = state.activeTabID
+        _ = state.activeSpaceID
         _ = state.palette.nsTint
         _ = state.pageCornerRadius
         _ = state.pageTopIsSquare
@@ -154,6 +157,12 @@ final class WebContentViewController: NSViewController {
         for controller in controllers.values where controller.tab.isHibernating && !controller.isActive { controller.hibernate() }
         let visible = state.visibleTabIDs.compactMap { id in controllers[id].map { (id: id, view: $0.hostView as NSView) } }
         emptyView.isHidden = !visible.isEmpty
+        if let shown = shownSpaceID, shown != state.activeSpaceID, surface.window != nil,
+           let from = state.spaces.firstIndex(where: { $0.id == shown }),
+           let to = state.spaces.firstIndex(where: { $0.id == state.activeSpaceID }) {
+            SpacePageTransition.add(to: surface, forward: to > from)
+        }
+        shownSpaceID = state.activeSpaceID
         surface.show(visible, layout: state.splitLayout)
         surface.highlight(state.activeTabID, views: visible, color: state.palette.nsAccent)
         // Native video overlays stop monitoring while parked and resume when shown.

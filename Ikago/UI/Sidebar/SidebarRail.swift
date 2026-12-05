@@ -56,8 +56,10 @@ struct SidebarRail: View {
             if !state.pinnedTabs.isEmpty && state.pinsInRail {
                 let hidden = state.hidesRailPins
                 let height = CGFloat(state.pinnedTabs.count) * 42 - 6
-                VStack(spacing: 6) {
-                    ForEach(state.pinnedTabs) { tab in tabTile(tab, colors: colors, essential: true) }
+                SpaceSwipeContent(swipe: chrome.spaceSwipe, width: swipeWidth) {
+                    VStack(spacing: 6) {
+                        ForEach(state.pinnedTabs) { tab in tabTile(tab, colors: colors, essential: true) }
+                    }
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, Self.tileInset)
@@ -77,8 +79,11 @@ struct SidebarRail: View {
             }
             // The full sidebar's order and list (`SidebarOutlineList`): pinned tabs, groups, a line, New Tab, then the
             // tabs, as tiles. Rows lift and move like the full sidebar's, with the same slot where they will land.
-            SidebarOutlineList(state: state, chrome: chrome, colors: colors, commands: commands,
-                               rail: railCells(colors, model: model))
+            // A two-finger swipe moves the Space's tiles with the fingers, as in the full sidebar, inside the rail's column.
+            SpaceSwipeContent(swipe: chrome.spaceSwipe, width: swipeWidth) {
+                SidebarOutlineList(state: state, chrome: chrome, colors: colors, commands: commands,
+                                   rail: railCells(colors, model: model))
+            }
             .frame(maxHeight: .infinity)
             .clipped()
             railFooter(colors)
@@ -105,7 +110,7 @@ struct SidebarRail: View {
         .onChange(of: effect) { if !isCopy { model.reset() } }
         .onDisappear { if !isCopy { model.disappeared(surface) } }
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(SidebarSpaceSwipe(state: state))
+        .background(SidebarSpaceSwipe(state: state, swipe: chrome.spaceSwipe))
         .background { if !isCopy { WindowDragArea() } }
         // The wider rail is sized to the rail's own frame, which already reaches under the title bar.
         .ignoresSafeArea(.container, edges: isCopy ? [] : .top)
@@ -113,6 +118,9 @@ struct SidebarRail: View {
         .environment(\.colorScheme, colors.surfaceIsDark ? .dark : .light)
         .animation(.ikagoQuick, value: state.activeTabID)
     }
+
+    /// How far a swipe's tiles travel to fade out: as far as the gesture measures it (`SidebarSpaceSwipeView.width`).
+    private var swipeWidth: CGFloat { max(120, width) }
 
     /// Anything above the New Tab tile (essentials, pinned tiles, groups), shown or hidden, so the line before it
     /// separates something, or anything its handle hides or brings back (`RailSectionHandle.sections`). Only the
