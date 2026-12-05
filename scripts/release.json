@@ -1,6 +1,6 @@
 {
-  "version": "0.11.0",
-  "build": 35,
+  "version": "0.12.0",
+  "build": 36,
   "repository": "FraudMomo/Ikago",
   "feed": "https://github.com/FraudMomo/Ikago/releases/latest/download/appcast.xml",
   "updatePublicKey": "BsRTMloXIKtqhoWhF0BMK+RhykoGKc9/Xo4OEJy79us=",

@@ -5,6 +5,8 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 
 ## Unreleased
 
+## 0.12.0 — 2026-12-05
+
 - **Show Names on hover.** The icon sidebar widens to show tab, group and Space names. Show Names and Full Sidebar both use the same Liquid Glass selection as the docked sidebar and keep the page underneath from reacting to the pointer.
 - **Smoother sidebar controls.** Pinned tabs and groups expand without overlapping open tabs. Tabs and buttons give clearer hover feedback, and the vertical traffic lights stay steady as you move between them.
 - **More control over Liquid Glass.** Apply it everywhere or just to controls, with a solid sidebar and tab strip. Ikago Home’s tiles also read more clearly over background photos.
