@@ -9,6 +9,7 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 - **Lighter Performance Stats.** Performance Stats is one small card again and no longer slows the browser down while it's shown. The colored window-dragging areas are gone.
 - **Cleaner Ikago Home.** Over a picture or the photo of the day, the tiles sit on a softly blurred panel, with no glow around icons, buttons or names, and the photo shows more clearly.
 - **One background at a time.** Choosing Photo of the Day in Ikago Home's menu no longer leaves the previous background checked too.
+- **No more beeps on pages.** Keys a page reacts to, like ← and → to seek a video, no longer play the system alert sound.
 
 ## 0.12.1 — 2026-12-05
 

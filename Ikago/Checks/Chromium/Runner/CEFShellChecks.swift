@@ -103,6 +103,7 @@ enum CEFShellChecks {
               shell.window?.makeFirstResponder(nativeResponder) == true else {
             throw CEFError.script("CEF focus positive control failed.")
         }
+        if let chromium = original as? CEFWebTab { try await CEFPageKeyChecks.run(shell, page: chromium) }
         guard try CEFShortcutChecks.dispatch("l", shell: shell) else { throw CEFError.script("Open Location key equivalent was not handled.") }
         guard shell.isEditingAddress else { throw CEFError.script("Open Location did not start address editing.") }
         guard shell.window?.makeFirstResponder(nativeResponder) == false else {

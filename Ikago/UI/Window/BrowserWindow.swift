@@ -52,6 +52,39 @@ final class BrowserWindow: NSWindow {
 
     override func close() { closing = true; super.close() }
 
+    /// A key the page didn't mark handled (its script reacted without `preventDefault`, and the key had nothing to do
+    /// by default, as Left and Right on a page that can't scroll sideways) comes back from the engine, climbs the
+    /// responder chain and ends here, where AppKit beeps: YouTube seeked and beeped at once. A key from a page never
+    /// beeps; one from a field or control still does.
+    override func noResponder(for eventSelector: Selector) {
+        if eventSelector == #selector(NSResponder.keyDown(with:)), pageHasKeyboard {
+            #if DEBUG || IKAGO_CHECKS
+            Self.silenced += 1
+            #endif
+            return
+        }
+        #if DEBUG || IKAGO_CHECKS
+        Self.unanswered.append(NSStringFromSelector(eventSelector))
+        #endif
+        super.noResponder(for: eventSelector)
+    }
+
+    /// The keyboard is with a page: a WebKit or Chromium page view, or a view inside one.
+    var pageHasKeyboard: Bool {
+        var view = firstResponder as? NSView
+        while let current = view {
+            if current is WKWebView || current is IKCEFPage { return true }
+            view = current.superview
+        }
+        return false
+    }
+
+    #if DEBUG || IKAGO_CHECKS
+    /// Keys nothing took, which AppKit beeped for, and page keys that ended here silently (`pagekeychecks`).
+    static var unanswered: [String] = []
+    static var silenced = 0
+    #endif
+
     /// Browser commands can deliberately end the old address edit before preparing a new one.
     func clearAddressFocus() { _ = super.makeFirstResponder(nil) }
 

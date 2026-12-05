@@ -96,6 +96,11 @@
   pointer areas from where they were, redoing them only when the window is activated again. Until then nothing in the
   titlebar's strip (the sidebar's top row, the Top Tabs row) lit up under the pointer, so it refreshes them after a move.
   The driver's `eventlog` and `hitat` show what the pointer reaches; hover needs a real pointer to check.
+- **Keys a page didn't mark handled** (its script reacted without `preventDefault`, and the key had nothing to do by
+  default) come back from the engine through `NSApp.sendEvent`, climb the responder chain and end at the window, where
+  AppKit beeps. `BrowserWindow.noResponder(for:)` ends a page's key there silently; fields and controls keep the beep.
+  The re-sent key goes to the key window, which a check's background window isn't: test the window's decision
+  (`pagekeychecks`, `CEFPageKeyChecks`), not a key's sound.
 - AppKit views in SwiftUI that fill their space conform to `FillingViewRepresentable`. A plain `NSViewRepresentable`
   makes SwiftUI solve Auto Layout on every layout, which is slow.
 - A host's `updateNSView` sets `rootView` inside `withTransaction(context.transaction)`, or animations stop at the host
