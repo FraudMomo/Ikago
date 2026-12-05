@@ -28,9 +28,10 @@
 - **Overlays** (site card, prompts, password list, command bar, update card) live in the window's SwiftUI tree and
   show through `ChromeModel`. The command bar is in `coversTabs` while it floats, not while it is Ikago Home's search
   field (`paletteInHome`): a new Home tab keeps its hover and × in the sidebar. Every card, prompt, sheet and dropdown is one design (`UI/Design/ModalDesign.swift`): an
-  `modalSurface` with one corner for everything that floats (`Radius.card`, 12 pt, below the window's 16), a lit top edge,
-  a deep shadow over a crisp contact line, no outline; frosted (regular material tinted with the card color, which blurs
-  the page behind) while glass is on, opaque with glass off or Reduce Transparency; modals dim the page (`ModalBackdrop`),
+  `modalSurface` with one corner for everything that floats (`Radius.card`, 12 pt, below the window's 16),
+  a deep shadow over a crisp contact line, no outline; Liquid Glass tinted with the card color while glass is on (its own
+  edge, no line of ours), opaque with glass off or Reduce Transparency, where dark cards get a faint light edge from above
+  (`softEdge`); modals dim the page (`ModalBackdrop`),
   content in `Palette.card` (ink chosen for the card, not the Space), `CardHeader` (an icon on a quiet tile, title,
   subtitle, Close), `CardActions` with `InkButtonStyle` buttons (ink for the primary, never the accent),
   `CardLinkButtonStyle` for a quiet leading action, `modalInset` for grouped rows and `modalInput` for fields, all
@@ -90,7 +91,11 @@
   through.
 - Don't switch between large subtrees with an `if` at the root of a view: it rebuilds the window and once overflowed
   the stack.
-- Glass can't render offscreen, so drag images use plain fills. Never call `glassEffect` directly; use `.surface`.
+- Glass can't render offscreen, so drag images use plain fills. Never call `glassEffect` directly; use `.surface`
+  (`.glassControl`, `ModalSurface` and `TabSelectionHighlight` are the other places that call it).
+- **`CardShadow` casts from a shape half a point inside the outline and cuts at the outline.** Cutting a point past the
+  outline (an older fix for a dark antialiased line round light cards) left a ring of the page, unshadowed, round every
+  see-through card: a white outline on dark glass cards over a light page.
 - Lay out for full screen from `state.isFullScreen` (set as the transition starts), not the window's style mask.
 - Quitting answers `.terminateLater` and flushes cookies first. Terminate from the run loop, never from inside a
   main-actor `Task`, which blocks.

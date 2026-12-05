@@ -55,6 +55,7 @@ struct DownloadsDropdown: View {
                     Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold))
                 }.font(.system(size: 12, weight: .medium)).foregroundStyle(colors.secondary)
                     .padding(.horizontal, 16).frame(height: 42).contentShape(Rectangle())
+                    .chromeHover(Rectangle(), colors, glass: false)
             }.buttonStyle(.plain)
         }
         .foregroundStyle(colors.text)

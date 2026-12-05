@@ -138,7 +138,7 @@ struct TabRowView: View {
         .frame(height: 34)
         .background {
             TabSelectionHighlight(shape: RoundedRectangle(cornerRadius: Radius.row, style: .continuous), active: isActive,
-                                  color: colors.selected)
+                                  colors: colors)
             if !isActive && isInSplit {
                 RoundedRectangle(cornerRadius: Radius.row, style: .continuous).fill(colors.selected.opacity(0.45))
             } else if !isActive && hovering {

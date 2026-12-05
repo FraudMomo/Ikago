@@ -4,10 +4,12 @@ extension View {
     /// A card in the sidebar's footer (the media player, the agents, an update): the sidebar controls' own glass, or a
     /// solid card in the page's color with glass off, a soft shadow and no outline. Every footer card takes it, so they
     /// stack as one family. Glass draws its own edge, so the light top edge of a solid dark card is for glass off only:
-    /// on glass it read as a white outline.
-    func footerCard(_ colors: Palette, expanded: Bool = false) -> some View {
+    /// on glass it read as a white outline. `hovered`: a card that answers a click lifts a little under the pointer
+    /// (lighter in dark, darker in light), above the surface and under the content, so it reads as pressable.
+    func footerCard(_ colors: Palette, expanded: Bool = false, hovered: Bool = false) -> some View {
         let shape = RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-        return background { if !colors.glass { shape.fill(colors.pageBackground) } }
+        return background(shape.fill(colors.text.opacity(hovered ? (colors.isDark ? 0.08 : 0.05) : 0)))
+            .background { if !colors.glass { shape.fill(colors.pageBackground) } }
             .glassControl(shape, colors, reacts: false)
             .softEdge(shape, colors, onGlass: colors.glass)
             .background(CardShadow(shape: shape, color: .black.opacity(colors.isDark ? 0.22 : 0.07), radius: expanded ? 12 : 5, y: expanded ? 4 : 1.5))

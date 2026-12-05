@@ -139,7 +139,7 @@ struct FigureCard<Page: View>: View {
             .frame(height: barHeight)
             page.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .background(colors.tabSheet)
+        .background(flush ? colors.tabSheet : colors.pageBackground)
         .modifier(FigureCardEdge(flush: flush, radius: radius, colors: colors))
     }
 }

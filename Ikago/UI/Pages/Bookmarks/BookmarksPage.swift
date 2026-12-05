@@ -63,6 +63,7 @@ struct BookmarksPage: View {
                         Button { limit += Self.pageSize } label: {
                             Text("Show \(min(Self.pageSize, matches.count - limit)) More of \(matches.count - limit)")
                                 .frame(maxWidth: .infinity).padding(14).contentShape(Rectangle())
+                                .chromeHover(Rectangle(), state.palette, glass: false)
                         }
                         .buttonStyle(.plain).foregroundStyle(state.palette.secondary)
                     }
@@ -106,6 +107,7 @@ struct BookmarksPage: View {
                     Spacer(minLength: 4)
                     Image(systemName: "chevron.right").font(.system(size: 10)).foregroundStyle(.tertiary)
                 }.padding(16).contentShape(Rectangle())
+                .chromeHover(Rectangle(), state.palette, glass: false)
             }
             .buttonStyle(.plain)
             .bookmarkDropInto(state: state, folderID: child.id, radius: Radius.row, color: state.palette.accent)
@@ -133,6 +135,7 @@ struct BookmarksPage: View {
                     }
                     Spacer(minLength: 4)
                 }.padding(16).contentShape(Rectangle())
+                .chromeHover(Rectangle(), state.palette, glass: false)
             }
             .buttonStyle(.plain)
             .tabSelectionTint(picked, colors: state.palette)

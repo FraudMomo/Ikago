@@ -37,8 +37,10 @@
   view, set again after every change, never baked into its content. The icon rail uses the same list with tiles as cells
   (`OutlineRailCells`).
 - **Selection.** The active row's highlight fades from the old tab to the new one (`TabSelectionHighlight`) in the
-  sidebar, rail and tab row: rows live in separate hosts, so it can't slide between them. The page switches at once
-  (`WebTabContainerView.show`).
+  sidebar and rail (a quiet piece of Liquid Glass with glass on; a flat fill otherwise and in lifted drag images) and tab row: rows live in separate hosts, so it can't slide between them. The page switches at once
+  (`WebTabContainerView.show`). The list's rows hold the palette they were made with, so anything they draw from it
+  that can change (dark mode, glass) belongs in `OutlineStyle`, whose change makes them again: without `glass` there,
+  turning glass off left the selection as glass.
 - **Fixed design.** Most of the look is fixed, not a setting: the sidebar is on the left, no gap between sidebar and
   page (`sidebarGap`), the Top Tabs bar 34 pt (`tabsToolbarHeight`), the
   address Full Width or Page Title. Groups have a switch, Color pill (`groupsAsPills`): pills in tinted cards, or a
@@ -136,13 +138,17 @@
   register with the model; the copy's icons grow by the real rail's keys (`RailMagnify`), or nothing grows on screen.
   The driver's `railpoint` steps and the checks start the machine directly, so they don't cover real pointer tracking.
 - **Top Tabs** (`SidebarTopTabs`, `TabsToolbar`): the Space's tabs above the page card, groups as chips, an optional rail
-  of pins and groups. The card has one hairline (`Palette.ring`, 0.5 pt), along its top edge, drawn by the tab row
+  of pins and groups. The strip of tabs is the window's surface and the sheet (the active tab and the toolbar,
+  `Palette.tabSheet`) is lighter than it in both modes, as in Chrome: white over the Space's color in light, the Space's
+  color lifted toward white in dark (more with glass, whose own surface is lighter). The Sidebar layout's bar above the
+  page and the split panes' bars there stay the page's color (`pageBackground`). The card has one hairline
+  (`Palette.ring`, 0.5 pt, quiet: the sheet already differs from the strip, and quieter still with glass), along its top edge, drawn by the tab row
   (`PageCardTopEdge`) so the active tab can open it; it runs to the window's edges and has no other line. Both address
   styles draw the row the same (`TabRowStyle`): the active tab is `AttachedTabShape` in the card's color
   (`Palette.tabSheet`, the page's default color), its bottom edge the card's top edge: its concave flares land exactly
   on it, its fill covers the top-edge hairline under the tab, and its outline (`AttachedTabOutline`, half a stroke
   inside) carries the hairline up the arch and down, so tab and card are one shape with no line across the tab's base.
-  Inactive tabs are pills on the surface with a hover fill, no dividers. A group's colored outline replaces the arch's
+  Inactive tabs are pills on the surface with a hover fill, no dividers. The + after the tabs is a glass circle (`glassControl`) with glass on. A group's colored outline replaces the arch's
   hairline on its active tab, and the line under its tabs and chip is as before. The styles differ only in the address
   bar, which is the card's own color in both (`BrowserState.cardBarColor`, also the pane bars in split view): Full Width
   has a filled field with the whole address; Page Title has no field at rest, the page's title and site as words on the

@@ -195,7 +195,8 @@ final class OutlineRowView: NSTableRowView {
         // two shut groups' cards stay apart, and its middle fills the gaps, so an open group's card is one surface.
         let half = ((enclosingScrollView?.documentView as? NSTableView)?.intercellSpacing.height ?? 0) / 2
         let row = area.insetBy(dx: 0, dy: half)
-        let radius = Radius.card
+        // A tab's corner (`Radius.row`): the group's pill is the card's top and takes the same one.
+        let radius = Radius.row
         var rect = area
         switch card.piece {
         case .top: rect = row; rect.size.height += half + radius; if !isFlipped { rect.origin.y -= half + radius }
@@ -328,6 +329,9 @@ struct OutlineGroupHeader: View {
             let sleeping = TabItem.allAsleep(members, activeID: state.activeTabID)
             let agents = folder.role == .agents
             let tint = AnyShapeStyle(folder.color ?? colors.tertiary)
+            // A tab's corner. A pill is also the top of its group's card (`OutlineRowView`), which takes the same one, or
+            // the card would show past the pill's corners.
+            let radius = Radius.row
             HStack(spacing: 9) {
                 if agents {
                     AgentsGroupGlyph(members: members, colors: colors).recordLayout("folder-icon-symbol-\(folder.id)")
@@ -359,9 +363,9 @@ struct OutlineGroupHeader: View {
             .background {
                 if agents {
                     // Translucent; while an agent uses the group the rainbow glows behind it, inset to leave the glow room.
-                    AgentsBackdrop(colors: colors, radius: Radius.control, active: AgentActivity.shared.isUsing(members), insets: true)
+                    AgentsBackdrop(colors: colors, radius: radius, active: AgentActivity.shared.isUsing(members), insets: true)
                 } else if pill {
-                    let shape = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                    let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
                     shape.fill(tint.opacity(colors.isDark ? 0.18 : 0.12))
                         .overlay(alignment: .leading) { if state.groupsShowColorEdge { Rectangle().fill(tint).frame(width: 3) } }
                         .clipShape(shape)
@@ -369,10 +373,10 @@ struct OutlineGroupHeader: View {
             }
             .opacity(sleeping && !hovering ? 0.5 : 1)
             .background {
-                TabSelectionHighlight(shape: RoundedRectangle(cornerRadius: Radius.row, style: .continuous),
-                                      active: containsActive && !folder.isOpen, color: colors.selected)
+                TabSelectionHighlight(shape: RoundedRectangle(cornerRadius: radius, style: .continuous),
+                                      active: containsActive && !folder.isOpen, colors: colors)
                 if hovering && !(containsActive && !folder.isOpen) {
-                    RoundedRectangle(cornerRadius: Radius.row, style: .continuous).fill(colors.hover)
+                    RoundedRectangle(cornerRadius: radius, style: .continuous).fill(colors.hover)
                 }
             }
             .contentShape(Rectangle())

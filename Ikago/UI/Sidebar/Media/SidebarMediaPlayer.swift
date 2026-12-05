@@ -135,7 +135,7 @@ struct SidebarMediaPlayer: View {
         .padding(.trailing, expanded ? 8 : 4)
         .padding(.vertical, expanded ? 10 : 6)
         // The footer cards' one surface (`footerCard`): glass like the sidebar's controls, or a solid card with glass off.
-        .footerCard(colors, expanded: expanded)
+        .footerCard(colors, expanded: expanded, hovered: hovering && !expanded)
         .footerClose(hovering && !expanded, label: "Close Player") { close() }
         .environment(\.colorScheme, colors.isDark ? .dark : .light)
         // Started here, so the whole sidebar takes part: the list above gives way as the island grows upward.

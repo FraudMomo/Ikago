@@ -81,7 +81,7 @@ struct SplitGroupRow: View {
         .frame(height: 34)
         .background {
             TabSelectionHighlight(shape: RoundedRectangle(cornerRadius: Radius.row, style: .continuous), active: shown,
-                                  color: colors.selected)
+                                  colors: colors)
             if !shown {
                 RoundedRectangle(cornerRadius: Radius.row, style: .continuous).fill(hovering ? colors.hover.opacity(1.6) : colors.hover)
             }

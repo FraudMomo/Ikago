@@ -69,8 +69,7 @@ struct SidebarUpdatePill: View {
             }
             .padding(.trailing, 10).frame(minHeight: 50)
             // The whole card answers the pointer, so it reads as something to click.
-            .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(colors.text.opacity(hovering ? 0.06 : 0)))
-            .footerCard(colors)
+            .footerCard(colors, hovered: hovering)
             .footerClose(hovering && closeLabel(phase) != nil, label: closeLabel(phase) ?? "") { later() }
             .onHover { hovering = $0 }
             .animation(reduceMotion ? nil : .ikagoQuick, value: hovering)

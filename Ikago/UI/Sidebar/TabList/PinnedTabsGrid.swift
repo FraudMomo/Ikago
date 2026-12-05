@@ -36,7 +36,7 @@ struct PinnedTabsGrid: View {
                             .fill(hoveredID == tab.id ? colors.hover.opacity(2) : colors.glass ? .clear : colors.hover)
                             .animation(reduceMotion ? nil : .easeOut(duration: hoveredID == tab.id ? 0.1 : 0.2), value: hoveredID == tab.id)
                         TabSelectionHighlight(shape: RoundedRectangle(cornerRadius: Radius.card, style: .continuous), active: active,
-                                              color: colors.selected)
+                                              colors: colors)
                     }
                     // Glass tiles with Liquid Glass on, like every other control in the sidebar.
                     .glassControl(RoundedRectangle(cornerRadius: Radius.card, style: .continuous), colors, reacts: false)

@@ -34,6 +34,7 @@ struct SidebarBookmarksDrawer: View {
                             .rotationEffect(.degrees(state.sidebarBookmarksExpanded ? 180 : 0))
                     }
                     .padding(.horizontal, 10).frame(height: 32).contentShape(Rectangle())
+                    .chromeHover(RoundedRectangle(cornerRadius: Radius.inner, style: .continuous), state.palette, glass: false)
                 }
                 .buttonStyle(.plain)
                 .accessibilityValue(state.sidebarBookmarksExpanded ? "Expanded" : "Collapsed")
@@ -74,6 +75,7 @@ private struct SidebarBookmarkTree: View {
                             .rotationEffect(.degrees(expanded.contains(folder.id) ? 90 : 0))
                     }
                     .padding(.horizontal, 8).frame(height: 28).contentShape(Rectangle())
+                    .chromeHover(RoundedRectangle(cornerRadius: Radius.inner, style: .continuous), state.palette, glass: false)
                 }
                 .buttonStyle(.plain).foregroundStyle(state.palette.secondary)
                 .contextMenu { BookmarkFolderContextMenu(folder: folder, state: state, commands: commands) }

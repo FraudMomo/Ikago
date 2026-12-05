@@ -133,6 +133,7 @@ extension TestDriver {
         case "extensionaccesschecks": await ExtensionAccessChecks.run(c, base: arg)
         case "tabplacementchecks": await TabPlacementChecks.run()
         case "spacemovechecks": SpaceMoveChecks.run()
+        case "glasslaunchchecks": await GlassLaunchChecks.run(c)
         case "animationprobe": await AnimationProbe.run(c, only: arg)  // [<phase>]: one phase only
         case "sidebarmotionchecks": await SidebarMotionChecks.run(c, base: arg)
         case "sidebartimeline": await SidebarMotionProbe.timeline(c, only: arg)  // [hide|to-icons|assistant]

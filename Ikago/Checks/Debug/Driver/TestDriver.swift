@@ -942,6 +942,18 @@ enum TestDriver {
             state.browserPreferences.railHover = RailHoverEffect(rawValue: arg)
         case "sidebartoptabs": state.browserPreferences.sidebarTopTabs = arg == "on" ? true : nil
         case "sidebartranslucency": state.browserPreferences.translucentSidebar = arg == "on"
+        case "glasscensus":  // the window's Liquid Glass layers: class, and where each is
+            var list: [String] = []
+            func walk(_ layer: CALayer, in root: CALayer) {
+                let name = String(describing: type(of: layer))
+                if ["glass", "backdrop", "material", "lens"].contains(where: { name.localizedCaseInsensitiveContains($0) }) {
+                    list.append("\(name) frame=\(layer.convert(layer.bounds, to: root).integral) hidden=\(layer.isHidden) opacity=\(layer.opacity)")
+                }
+                for sub in layer.sublayers ?? [] { walk(sub, in: root) }
+            }
+            if let root = c.window?.contentView?.layer { walk(root, in: root) }
+            print("IKTEST glasscensus \(arg) count=\(list.count)")
+            for line in list.sorted() { print("IKTEST glasscensus   \(line)") }
         case "glass": state.useGlass = arg != "off"
         case "addressbuttons":  // <reload|site>:<on|off>
             let p = arg.split(separator: ":").map(String.init)

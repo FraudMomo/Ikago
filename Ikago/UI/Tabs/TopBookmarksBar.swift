@@ -23,6 +23,7 @@ struct TopBookmarksBar: View {
                         }
                         .padding(.horizontal, 8).frame(maxWidth: 160).frame(height: 26)
                         .contentShape(Rectangle())
+                        .chromeHover(RoundedRectangle(cornerRadius: Radius.inner, style: .continuous), colors, glass: false)
                     }
                     .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
                     .foregroundStyle(colors.text.opacity(0.85))
@@ -49,6 +50,7 @@ struct TopBookmarksBar: View {
                     } label: {
                         Image(systemName: "chevron.right.2").font(.system(size: 10, weight: .semibold))
                             .frame(width: 26, height: 26).contentShape(Rectangle())
+                            .chromeHover(RoundedRectangle(cornerRadius: Radius.inner, style: .continuous), colors, glass: false)
                     }
                     .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
                     .foregroundStyle(colors.secondary).help("More Bookmarks")

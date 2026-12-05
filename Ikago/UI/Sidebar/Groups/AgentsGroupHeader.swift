@@ -74,18 +74,20 @@ struct AgentsBackdrop: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        // Inset for the glow, it stays concentric with the room it sits in.
+        let inset = insets && active ? AgentsLook.reach : 0
+        let shape = RoundedRectangle(cornerRadius: max(radius - inset, 0), style: .continuous)
         let soft = active ? AgentsLook.feather : 0
         shape.fill(AgentsLook.fill(colors))
             // The edge fades into the glow: the fill seen through its own blurred, slightly smaller shape.
             .mask { shape.inset(by: soft * 0.7).fill(.black).blur(radius: soft * 0.8) }
             .background {
                 if active {
-                    AgentsGlow(colors: colors, radius: radius)
+                    AgentsGlow(colors: colors, radius: max(radius - inset, 0))
                         .transition(.opacity)
                 }
             }
-            .padding(insets && active ? AgentsLook.reach : 0)
+            .padding(inset)
             .animation(reduceMotion ? nil : .ikago, value: active)
     }
 }

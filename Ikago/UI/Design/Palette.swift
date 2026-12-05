@@ -24,10 +24,11 @@ struct Palette: Equatable {
     let nsAccent: NSColor
     /// Behind web pages before they paint.
     let pageBackground: Color
-    /// The page card's own color in Top Tabs: the card's top rows (the address bar) and the active tab that grows out of it.
+    /// Top Tabs' sheet: the active tab and the toolbar it grows into, one surface. Lighter than the strip of tabs on the
+    /// window's surface in both modes: white over the Space's color in light, the Space's color lifted in dark.
     let tabSheet: Color
-    /// The 0.5 pt hairline along the page card's top edge and around the active tab: strong enough that a page the same
-    /// color as the window's surface still reads as a card.
+    /// The 0.5 pt hairline along the page card's top edge and around the active tab. The sheet already differs from the
+    /// strip, so the line only finishes the edge: quieter with Liquid Glass, whose own surface is softer.
     let ring: Color
 
     init(colors: SpaceColors, isDark: Bool, glass: Bool = true) {
@@ -48,8 +49,8 @@ struct Palette: Equatable {
         nsAccent = .controlAccentColor
         accent = Color(nsColor: .controlAccentColor)
         pageBackground = isDark ? Color(hex: 0x1C1C1E) : .white
-        tabSheet = pageBackground
-        ring = (isDark ? Color.white : Color.black).opacity(isDark ? 0.16 : 0.14)
+        tabSheet = isDark ? Color(nsColor: nsTint.blended(withFraction: glass ? 0.15 : 0.09, of: .white) ?? nsTint) : .white
+        ring = (isDark ? Color.white : Color.black).opacity(isDark ? (glass ? 0.07 : 0.09) : (glass ? 0.09 : 0.12))
     }
 }
 

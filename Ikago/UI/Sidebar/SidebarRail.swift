@@ -244,7 +244,7 @@ struct SidebarRail: View {
         .background {
             // An active tab hidden in a closed group still shows where it is.
             TabSelectionHighlight(shape: RoundedRectangle(cornerRadius: Radius.row, style: .continuous),
-                                  active: !open && !magnified && tabs.contains { $0.id == state.activeTabID }, color: colors.selected)
+                                  active: !open && !magnified && tabs.contains { $0.id == state.activeTabID }, colors: colors)
                 .railTileChrome(.folder(folder.id))
         }
         .contentShape(RoundedRectangle(cornerRadius: Radius.row, style: .continuous))
@@ -278,7 +278,7 @@ struct SidebarRail: View {
             .glassControl(RoundedRectangle(cornerRadius: Radius.row, style: .continuous), colors, active: essential && !magnified)
             .background {
                 TabSelectionHighlight(shape: RoundedRectangle(cornerRadius: Radius.row, style: .continuous), active: active && !magnified,
-                                      color: colors.selected)
+                                      colors: colors)
             }
             .railTileChrome(.tab(tab.id))
             .contentShape(RoundedRectangle(cornerRadius: Radius.row, style: .continuous))

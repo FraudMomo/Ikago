@@ -1,10 +1,10 @@
 import SwiftUI
 
 /// Every card, prompt, sheet and popover Ikago draws over the window shares one look (`ModalSurface`): one corner
-/// (`Radius.card`), a lit top edge, a deep shadow with a crisp contact line under it, and no outline. With the glass
-/// setting on it is frosted: a thick material tinted with the card's color, so the page shows through blurred and text
-/// still reads; with glass off, or Reduce Transparency, it is opaque (white in light, a raised gray in dark). Text on it
-/// uses `Palette.card`, so it reads whatever the Space's color is.
+/// (`Radius.card`), a deep shadow with a crisp contact line under it, and no outline. With the glass setting on it is
+/// Liquid Glass tinted with the card's color, which draws its own edge, so the page shows through blurred and text
+/// still reads; with glass off, or Reduce Transparency, it is opaque (white in light, a raised gray in dark) with a faint
+/// light edge from above on dark cards. Text on it uses `Palette.card`, so it reads whatever the Space's color is.
 extension View {
     func modalCard(_ colors: Palette, width: CGFloat) -> some View {
         padding(20).frame(width: width).modalSurface(colors)
@@ -60,34 +60,24 @@ private struct ModalSurface: ViewModifier {
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        let frosted = colors.glass && !reduceTransparency
-        content
-            .background {
-                if frosted {
-                    // The material follows the card's ink, not the window's appearance: a light Space in dark mode
-                    // still gets a light card.
-                    ZStack {
-                        shape.fill(.regularMaterial)
-                        shape.fill(ModalMetrics.card(colors).opacity(colors.isDark ? 0.35 : 0.4))
-                    }
-                    .environment(\.colorScheme, colors.isDark ? .dark : .light)
-                } else {
-                    shape.fill(ModalMetrics.card(colors))
-                }
-            }
-            .overlay {
-                // Light from above: a bright top edge that fades down the sides, on dark cards and on frosted light ones.
-                if colors.isDark || frosted {
-                    shape.strokeBorder(LinearGradient(colors: [.white.opacity(colors.isDark ? 0.16 : 0.7), .white.opacity(0)],
-                                                      startPoint: .top, endPoint: .center), lineWidth: 0.5)
-                        .allowsHitTesting(false)
-                }
-            }
+        surfaced(content, shape: shape)
             .background {
                 CardShadow(shape: shape, color: .black.opacity(colors.isDark ? 0.45 : 0.14), radius: 28, y: 14)
                 CardShadow(shape: shape, color: .black.opacity(colors.isDark ? 0.25 : 0.06), radius: 6, y: 3)
                 CardShadow(shape: shape, color: .black.opacity(colors.isDark ? 0.35 : 0.08), radius: 1, y: 0.5)
             }
+    }
+
+    /// Liquid Glass tinted with the card's color while glass is on: it draws its own edge, so there is no line of ours on
+    /// it. Opaque with glass off or Reduce Transparency, with a faint light edge from above on dark cards.
+    @ViewBuilder private func surfaced(_ content: Content, shape: RoundedRectangle) -> some View {
+        if colors.glass && !reduceTransparency {
+            content.glassEffect(.regular.tint(ModalMetrics.card(colors).opacity(colors.isDark ? 0.5 : 0.55)), in: shape)
+        } else {
+            content
+                .background(shape.fill(ModalMetrics.card(colors)))
+                .softEdge(shape, colors)
+        }
     }
 }
 
@@ -162,9 +152,21 @@ extension CardActions where Leading == EmptyView {
 /// A quiet text button at the leading edge of a card's actions ("Never for This Site", "Skip This Version").
 struct CardLinkButtonStyle: ButtonStyle {
     let colors: Palette
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.system(size: 11.5)).foregroundStyle(colors.secondary.opacity(configuration.isPressed ? 0.6 : 1))
-            .contentShape(Rectangle())
+    func makeBody(configuration: Configuration) -> some View { CardLink(configuration: configuration, colors: colors) }
+
+    /// Secondary text that turns to the ink under the pointer, so it reads as something to click.
+    private struct CardLink: View {
+        let configuration: ButtonStyleConfiguration
+        let colors: Palette
+        @State private var hovering = false
+
+        var body: some View {
+            configuration.label.font(.system(size: 11.5))
+                .foregroundStyle((hovering ? colors.text : colors.secondary).opacity(configuration.isPressed ? 0.6 : 1))
+                .contentShape(Rectangle())
+                .onHover { hovering = $0 }
+                .animation(.ikagoQuick, value: hovering)
+        }
     }
 }
 

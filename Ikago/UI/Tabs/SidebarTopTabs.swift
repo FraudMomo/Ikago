@@ -366,7 +366,10 @@ private struct SidebarTopNewTabButton: View {
             Image(systemName: "plus").font(.system(size: 12, weight: .medium))
                 .frame(width: 26, height: 26).contentShape(Circle())
         }
-        .buttonStyle(CircleHoverButtonStyle(colors: colors))
+        .buttonStyle(.plain)
+        // Its own Liquid Glass, brightening under the pointer, like the sidebar's controls; a soft fill without glass.
+        .chromeHover(Circle(), colors)
+        .glassControl(Circle(), colors)
         .foregroundStyle(colors.secondary)
         .frame(height: SidebarTopTabs.tabHeight)
         .padding(.leading, -4)

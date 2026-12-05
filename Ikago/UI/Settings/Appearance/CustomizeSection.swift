@@ -103,7 +103,7 @@ private struct SidebarMockup: View {
                 }
                 .padding(6)
                 .background(UnevenRoundedRectangle(topLeadingRadius: Radius.control, topTrailingRadius: Radius.control,
-                                                   style: .continuous).fill(pageBar ? colors.tabSheet : .clear))
+                                                   style: .continuous).fill(pageBar ? colors.pageBackground : .clear))
                 UnevenRoundedRectangle(topLeadingRadius: pageBar ? 0 : Radius.control, bottomLeadingRadius: Radius.control,
                                        bottomTrailingRadius: Radius.control, topTrailingRadius: pageBar ? 0 : Radius.control,
                                        style: .continuous)

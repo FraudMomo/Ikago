@@ -53,7 +53,7 @@ struct AgentPill: View {
             .frame(width: floating && expanded ? 300 : nil)
             .frame(maxWidth: floating ? nil : .infinity)
             .fixedSize(horizontal: floating && !expanded, vertical: false)
-            .modifier(Surface(colors: colors, floating: floating, expanded: expanded))
+            .modifier(Surface(colors: colors, floating: floating, expanded: expanded, hovered: hovering && !expanded))
             .footerClose(hovering && !expanded, label: "Close") { close(overview) }
             .onHover { hovering = $0 }
             .animation(reduceMotion ? nil : .ikagoQuick, value: hovering)
@@ -97,12 +97,15 @@ struct AgentPill: View {
         let colors: Palette
         let floating: Bool
         let expanded: Bool
+        let hovered: Bool
 
         func body(content: Content) -> some View {
             if floating {
-                content.modalSurface(colors)
+                content.background(RoundedRectangle(cornerRadius: ModalMetrics.radius, style: .continuous)
+                    .fill(colors.text.opacity(hovered ? (colors.isDark ? 0.08 : 0.05) : 0)))
+                    .modalSurface(colors)
             } else {
-                content.footerCard(colors, expanded: expanded)
+                content.footerCard(colors, expanded: expanded, hovered: hovered)
             }
         }
     }

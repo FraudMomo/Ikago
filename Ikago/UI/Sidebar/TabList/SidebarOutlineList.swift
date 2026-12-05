@@ -33,7 +33,7 @@ struct SidebarOutlineList: View {
         let style = OutlineStyle(cards: rail != nil || state.groupsAsPills, pills: rail == nil && state.groupsAsPills,
                                  isDark: colors.isDark,
                                  // The rows live in other hosts: a change of mode reaches them only when they're given it.
-                                 scheme: environment.colorScheme)
+                                 scheme: environment.colorScheme, glass: colors.glass)
         OutlineRepresentable(outline: outline, style: style, state: state, chrome: chrome, colors: colors,
                              commands: commands, onSelection: onSelection, railHover: railHover, rail: rail,
                              essentialsHeight: essentials)
@@ -86,6 +86,8 @@ struct OutlineStyle: Equatable {
     var pills: Bool
     var isDark: Bool
     var scheme: ColorScheme
+    /// Liquid Glass on: the rows draw their selection as glass, so they are made again when it is turned on or off.
+    var glass = false
 }
 
 private struct OutlineRepresentable: FillingViewRepresentable {

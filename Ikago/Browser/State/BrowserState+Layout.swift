@@ -44,12 +44,12 @@ extension BrowserState {
     /// the bar reads as a lighter sheet of the frost that settles into the solid page below. In dark mode over the frost a
     /// darker veil all but vanished into it, so the bar lightens the frost instead.
     var pageBarColor: Color {
-        guard frostedChrome else { return palette.tabSheet }
-        return palette.isDark ? Color.white.opacity(0.12) : palette.tabSheet.opacity(0.62)
+        guard frostedChrome else { return palette.pageBackground }
+        return palette.isDark ? Color.white.opacity(0.12) : palette.pageBackground.opacity(0.62)
     }
-    /// The color of the card's top rows in Top Tabs (the address bar and the bookmarks bar): the card's own, in both address
-    /// styles, so the active tab and the bar are one shape.
-    var cardBarColor: Color { palette.tabSheet }
+    /// The color of the card's top rows in Top Tabs (the address bar and the bookmarks bar): the sheet's, in both address
+    /// styles, so the active tab and the bar are one shape. Split panes' bars in the Sidebar layout are the page's own.
+    var cardBarColor: Color { usesTabsLayout ? palette.tabSheet : palette.pageBackground }
     /// The sidebar's three states: full, a rail of icons, or hidden (`sidebarVisible`).
     /// Top Tabs: how the address bar sits under the tabs.
     /// The style of the address bar on screen: Top Tabs' (`tabsAddressStyle`), or the Sidebar layout's bar above the
