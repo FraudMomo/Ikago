@@ -539,6 +539,9 @@ extension EnvironmentValues {
     /// A picture lies behind Ikago Home: the scheme its frost takes (dark over the photo of the day, whose ink is light),
     /// or nil over a plain colour.
     @Entry var homeFrost: ColorScheme? = nil
+    /// The sections sit on Home's panel over a picture: their tiles are drawn as on a plain colour (the panel is the
+    /// ground), while the names keep their soft shadows.
+    @Entry var homeOnPanel = false
 }
 
 extension View {
@@ -563,15 +566,16 @@ private struct HomePanel: ViewModifier {
     func body(content: Content) -> some View {
         if let frost {
             let shape = RoundedRectangle(cornerRadius: Radius.bar, style: .continuous)
+            let dark = frost == .dark
             content
-                .environment(\.homeFrost, nil)
+                .environment(\.homeOnPanel, true)
                 .padding(.horizontal, 24).padding(.top, 20).padding(.bottom, 24)
                 .background {
-                    // Thin, so the picture still shows through the panel.
-                    shape.fill(.ultraThinMaterial)
-                        .overlay(shape.fill(colors.pageBackground.opacity(frost == .dark ? 0.06 : 0.1)))
-                        .environment(\.colorScheme, frost)
-                        .shadow(color: .black.opacity(frost == .dark ? 0.22 : 0.1), radius: 18, y: 6)
+                    // A veil, not frost: no blur, so the picture stays sharp behind the tiles and the panel reads as a
+                    // quiet shade rather than the page's main object. The names stay legible through their own shadows.
+                    shape.fill(dark ? Color.black.opacity(0.28) : Color.white.opacity(0.3))
+                        .overlay(shape.strokeBorder((dark ? Color.white : Color.black).opacity(0.06), lineWidth: 0.5))
+                        .shadow(color: .black.opacity(dark ? 0.1 : 0.04), radius: 24, y: 8)
                 }
         } else {
             content
@@ -579,21 +583,29 @@ private struct HomePanel: ViewModifier {
     }
 }
 
+/// With Liquid Glass on, Home's surfaces are glass. Otherwise, over a picture (on the panel too) they are a blurred
+/// material under the tint, so an icon reads on frost rather than on the photo; over a plain colour, a tint.
 private struct HomeFrosted<S: Shape>: ViewModifier {
     let shape: S
     let colors: Palette
     let tint: Double
     @Environment(\.homeFrost) private var frost
+    @Environment(\.homeOnPanel) private var onPanel
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     func body(content: Content) -> some View {
-        content.background {
-            if let frost {
-                shape.fill(.regularMaterial)
-                    .overlay(shape.fill(colors.text.opacity(tint)))
-                    .environment(\.colorScheme, frost)
-                    .shadow(color: .black.opacity(frost == .dark ? 0.18 : 0.08), radius: 8, y: 2)
-            } else {
-                shape.fill(colors.text.opacity(tint))
+        if colors.glass && !reduceTransparency {
+            content.glassEffect(.regular.tint(colors.text.opacity(tint)), in: shape)
+        } else {
+            content.background {
+                if let frost, !reduceTransparency {
+                    shape.fill(.regularMaterial)
+                        .overlay(shape.fill(colors.text.opacity(tint)))
+                        .environment(\.colorScheme, frost)
+                        .shadow(color: .black.opacity(onPanel ? 0 : frost == .dark ? 0.18 : 0.08), radius: 8, y: 2)
+                } else {
+                    shape.fill(colors.text.opacity(tint * 1.6))
+                }
             }
         }
     }

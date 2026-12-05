@@ -43,7 +43,7 @@ A map of the features around the page. Each one works on both engines unless it 
   address: the site's remembered icon wins over the guessed `/favicon.ico`, which is fetched only when none is saved.
 - **Bookmark star** (`BookmarkStarButton`): last in the address field in every layout, gold when the page is bookmarked,
   shown on hover otherwise.
-- **Home over a picture** (the photo of the day, a built-in background or the person's image): the search field is frosted and the sections sit on one frosted panel (`homeFrost`, `homePanel`), so a busy picture never washes out a name. Over a plain colour Home draws as before.
+- **Home over a picture** (the photo of the day, a built-in background or the person's image): the search field is frosted and the sections sit on one panel (`homeFrost`, `homePanel`) that is a quiet veil (a dark or light tint, a hairline and a soft shadow, no blur: the picture must stay the main thing) and the names keep soft shadows (`homeLegible`), so a busy picture never washes out a name. The tiles keep their own frost on the panel too (a blurred material, without the shadow they have off it), and with Liquid Glass on, the search field, the tiles and the corner button are glass (`HomeFrosted`).
 - **Home photo of the day** (`Browser/Home/`, off by default, Settings ▸ Tabs & Links ▸ New Tab and Customize ▸ Background,
   `BrowserPreferences.homePhoto`). Source: Commons' featured landscape pictures. `HomePhotoSource` builds the request and
   reads the answer, `HomePhotoNetwork` is the polite client, `HomePhotoStore` owns the cache and the day, `HomePhoto` is
