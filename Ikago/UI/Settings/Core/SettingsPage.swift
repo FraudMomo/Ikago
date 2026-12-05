@@ -1,11 +1,12 @@
 import SwiftUI
 
 enum SettingsCategory: String, CaseIterable, Identifiable {
-    case general, appearance, layout, tabs, search, performance, extensions, history, security, passwords, autofill, agents, imports, about
+    case general, startup, appearance, layout, tabs, search, performance, extensions, history, security, passwords, autofill, agents, imports, about
     var id: String { rawValue }
     var title: String {
         switch self {
         case .general: "General"
+        case .startup: "On Startup"
         case .appearance: "Appearance"
         case .layout: "Layout"
         case .tabs: "Tabs & Links"
@@ -22,11 +23,12 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         }
     }
     static var navigationGroups: [[Self]] {
-        [[.general, .appearance, .layout, .tabs, .search, .performance], [.security, .passwords, .autofill, .extensions, .agents, .history], [.imports, .about]]
+        [[.general, .startup, .appearance, .layout, .tabs, .search, .performance], [.security, .passwords, .autofill, .extensions, .agents, .history], [.imports, .about]]
     }
     var symbol: String {
         switch self {
         case .general: "gearshape"
+        case .startup: "power"
         case .appearance: "paintpalette"
         case .layout: "sidebar.left"
         case .tabs: "square.on.square"
@@ -178,6 +180,8 @@ struct SettingsPage: View {
             OtherDevicesSection(state: state)
             PageIntelligenceSection(state: state)
             KeyboardShortcutsSection(state: state)
+        case .startup:
+            StartupSettingsSection(state: state)
         case .search:
             SearchSettingsSection(state: state)
         case .appearance:

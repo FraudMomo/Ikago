@@ -81,6 +81,7 @@ enum SettingsSearch {
         .init(title: "Page thumbnail in previews", category: .tabs, section: "Tab Previews", keywords: "hover screenshot image"),
         .init(title: "Switch to an open tab", category: .tabs, section: "Opening Bookmarks", keywords: "bookmarks"),
 
+        .init(title: "On startup", category: .startup, section: "When Ikago Opens", keywords: "launch open continue where you left off restore session pages new tab start fresh close tabs pinned"),
         .init(title: "New tabs open", category: .tabs, section: "New Tab", keywords: "homepage command bar extension"),
         .init(title: "Focus address bar on new tabs", category: .tabs, section: "New Tab"),
         .init(title: "Photo of the day on Ikago Home", category: .tabs, section: "New Tab", keywords: "background wallpaper picture wikimedia commons landscape"),

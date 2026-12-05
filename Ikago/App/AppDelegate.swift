@@ -75,6 +75,9 @@ final class AppDelegate: NSObject, IKCEFApplicationDelegate {
         pendingHandoff = []
         if state.tabs.isEmpty, pendingURLs.isEmpty {
             state.newTab(url: state.pendingWelcome ? InternalPage.welcome.url : state.startPageURL)
+        } else if pendingURLs.isEmpty {
+            // A launch to open links shows those; any other shows what On Startup asks for.
+            state.applyStartup()
         }
         installInputMonitors()
         let controller = BrowserWindowController(state: state)

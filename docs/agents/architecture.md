@@ -52,6 +52,10 @@
   keep a layout: moving the address swaps `chromeLayout` with `otherChromeLayout` (`switchChromeLayout`, from
   `browserPreferences`' didSet), the standard one for that place the first time (`ChromeLayout.addressInSidebar`,
   `.addressInBar`, also what new profiles start with). Restore sets both after the preferences, so it never swaps.
+- **On Startup** (Settings ▸ On Startup, `StartupBehavior`): the session always restores; a launch that isn't opening
+  links then applies the choice (`BrowserState.applyStartup`): nothing, a new tab, a fresh start (a new tab, every
+  tab but the pinned ones closed as a close does, so Recently Closed has them), or the listed pages, each reusing a tab
+  already at that address. Unset is where you left off, so old profiles keep it.
 - **Performance Stats** (View menu) also tints what moves the window at its top: empty chrome blue, the page's edge
   orange, and purple where macOS itself would drag under the titlebar, as AppKit reports it (`DragAreasOverlay`,
   `TitlebarDragRegion`, a grid checked twice a second).

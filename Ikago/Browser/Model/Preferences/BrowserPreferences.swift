@@ -37,6 +37,10 @@ struct BrowserPreferences: Codable, Equatable {
     /// With Liquid Glass on, the window's own surface (the sidebar, the rail, the tab row) is glass too, not only the
     /// controls and overlays on it. Unset: on.
     var glassWindow: Bool? = nil
+    /// What a launch shows (`StartupBehavior`). Unset: continue where you left off.
+    var onStartup: StartupBehavior? = nil
+    /// The pages `StartupBehavior.pages` opens, as typed (resolved when they open).
+    var startupPages: [String]? = nil
     /// The shown sidebar is a rail of icons (`SidebarRail`) instead of the full list. Unset: full.
     var sidebarCompact: Bool? = nil
     /// Top Tabs: where tab groups show (`GroupPlacement`). Unset: the tab row.
@@ -173,6 +177,7 @@ struct BrowserPreferences: Codable, Equatable {
         copy.downloadSites = downloadSites.map { Array($0.prefix(2000)) }
         copy.siteSafetyExceptions = siteSafetyExceptions.map { Array($0.prefix(2000)) }
         copy.pinnedGridColumns = pinnedGridColumns.map { $0 >= 4 ? 4 : 3 }
+        copy.startupPages = startupPages.map { Array($0.prefix(StartupBehavior.pageLimit)).map { String($0.prefix(4096)) } }
         return copy
     }
 

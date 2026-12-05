@@ -21,6 +21,7 @@ extension SettingsCategory {
     var tint: Color {
         switch self {
         case .general: Color(hex: 0x64748B)
+        case .startup: Color(hex: 0x10B981)
         case .appearance: Color(hex: 0xEC4899)
         case .layout: Color(hex: 0x14B8A6)
         case .tabs: Color(hex: 0x6366F1)
@@ -71,6 +72,7 @@ extension SettingsCategory {
     var detail: String {
         switch self {
         case .general: "Your engine and everyday tools"
+        case .startup: "What Ikago shows when it opens"
         case .appearance: "Colors, themes and materials"
         case .layout: "Where tabs, the sidebar and buttons go"
         case .tabs: "Opening and organizing tabs"

@@ -37,7 +37,7 @@ extension SettingsCategory {
             return [page("AutoFill", "AutoFill"), page("Saved", "Saved in Ikago", "Import from Apple Passwords", "Export to Apple Passwords")]
         case .about:
             return [page("Overview", "Ikago", "Acknowledgements"), page("Developer", "Developer")]
-        case .appearance, .search, .history, .imports, .performance, .autofill, .agents:
+        case .appearance, .startup, .search, .history, .imports, .performance, .autofill, .agents:
             return []
         }
     }
