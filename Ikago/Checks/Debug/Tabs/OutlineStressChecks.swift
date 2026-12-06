@@ -59,8 +59,8 @@ enum OutlineStressChecks {
             made = []
         }
         await build()
-        guard let rig = OutlineDragRig(browser) else {
-            print("IKTEST \(name) FAIL the sidebar list is on screen")
+        guard let rig = OutlineDragRig(browser), (rig.list.rail != nil) == rail, !rig.outlineView.visibleRect.isEmpty else {
+            print("IKTEST \(name) FAIL the \(rail ? "icon sidebar's" : "sidebar's") list is on screen")
             return
         }
         var random = SplitMix(seed: environment["IKAGO_STRESS_SEED"].flatMap(UInt64.init) ?? (rail ? 7 : 11))

@@ -56,15 +56,18 @@ struct SidebarRail: View {
             if !state.pinnedTabs.isEmpty && state.pinsInRail {
                 let hidden = state.hidesRailPins
                 let height = CGFloat(state.pinnedTabs.count) * 42 - 6
+                // At most their share of the rail between the lights and the foot (the list below takes the rest): more
+                // essentials than fit scroll, with faded edges, and the lights and the foot's controls keep their places.
                 SpaceSwipeContent(swipe: chrome.spaceSwipe, width: swipeWidth) {
-                    VStack(spacing: 6) {
-                        ForEach(state.pinnedTabs) { tab in tabTile(tab, colors: colors, essential: true) }
+                    OverflowScroll(axis: .vertical, focus: activePinnedID) {
+                        VStack(spacing: 6) {
+                            ForEach(state.pinnedTabs) { tab in tabTile(tab, colors: colors, essential: true) }
+                        }
+                        .padding(.horizontal, Self.tileInset)
+                        .padding(.vertical, 4)
                     }
                 }
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, Self.tileInset)
-                .padding(.vertical, 4)
-                .frame(height: hidden ? 0 : height + 8, alignment: .top)
+                .frame(maxHeight: hidden ? 0 : height + 8, alignment: .top)
                 .clipped()
                 // The adjacent stacks already provide the vertical padding.
                 .padding(.vertical, -4)
@@ -117,6 +120,11 @@ struct SidebarRail: View {
         // On the Space's color: light or dark by that color, not the mode, as the sidebar is.
         .environment(\.colorScheme, colors.surfaceIsDark ? .dark : .light)
         .animation(.ikagoQuick, value: state.activeTabID)
+    }
+
+    /// The active tab when it is one of the essentials, kept in view when they scroll.
+    private var activePinnedID: AnyHashable? {
+        state.pinnedTabs.contains { $0.id == state.activeTabID } ? state.activeTabID.map(AnyHashable.init) : nil
     }
 
     /// How far a swipe's tiles travel to fade out: as far as the gesture measures it (`SidebarSpaceSwipeView.width`).

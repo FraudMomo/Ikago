@@ -331,6 +331,11 @@
   people find it, the chevron shows and nods as the rail comes on screen, then goes back into the line. Under Magnify
   the overlay takes every click over the rail, so the copy's handle is the live one (the rail's steps aside while
   covered); drawn at opacity 0 it wasn't hit-tested, and a click there did nothing.
+- **The rail's column** keeps the lights' room (`SidebarRail.lightsHeight`) and the top controls at the top and the foot
+  at the bottom; the essentials and the list share what is between. The essentials take at most their own height and
+  scroll with faded edges past their share (`OverflowScroll(axis: .vertical)`), the active one kept in view; a fixed
+  height there once ran the column up behind the lights and out of the window. `sizingchecks` holds it with 24
+  essentials in a short window.
 - **The rail's Spaces** column shows only where Spaces is placed (Customize ▸ Icons-only sidebar, top or bottom), one
   button per Space with more than one; not placed, the rail has none (switch with a swipe or the shortcuts).
 - **The groups bar** (`SidebarGroupsBar`) sits at the foot of the essentials row whenever the Space lists groups, so it

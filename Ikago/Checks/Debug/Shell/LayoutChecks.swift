@@ -108,7 +108,40 @@ enum LayoutChecks {
                   "\(category.title) stays contained in Settings")
         }
         state.chromeLayout = ChromeLayout()
+        for essentials in [false, true] { await railWithManyTabs(controller, essentials: essentials, check: check) }
         print("IKTEST sizingchecks \(failures == 0 ? "PASS" : "FAIL") failures=\(failures)")
+    }
+
+    /// The icon sidebar in a short window with more tabs than fit, loose or essentials: the traffic lights' room and the
+    /// sidebar button keep their places at the top, and the tab list keeps room of its own (the essentials scroll past
+    /// their share). Essentials once took their whole height, and the rail's column ran up behind the lights with its foot
+    /// pushed out of the window.
+    private static func railWithManyTabs(_ controller: BrowserWindowController, essentials: Bool, check: (Bool, String) -> Void) async {
+        let state = controller.state
+        let saved = (state.browserPreferences.sidebarCompact, state.browserPreferences.showPinnedGrid)
+        let count = essentials ? 24 : 40
+        var added: [TabItem] = []
+        for index in 0..<count {
+            if let tab = state.newTab(url: "about:blank#many\(index)", select: false) { added.append(tab) }
+        }
+        if essentials { for tab in added { state.movePin(tab.id, intoGrid: true) } }
+        state.browserPreferences.showPinnedGrid = true
+        state.browserPreferences.sidebarCompact = true
+        state.sidebarVisible = true
+        controller.window?.setContentSize(NSSize(width: 1000, height: 600))
+        try? await Task.sleep(for: .milliseconds(900))
+        controller.window?.contentView?.layoutSubtreeIfNeeded()
+        let what = "\(count) \(essentials ? "essentials" : "tabs")"
+        let toggle = frames["rail-sidebar-toggle"]
+        check(toggle.map { $0.minY >= SidebarRail.lightsHeight - 1 && $0.maxY <= 600 } == true,
+              "the icon sidebar's button stays under the traffic lights with \(what) (\(String(describing: toggle)))")
+        let list = SidebarOutlineController.shown(in: controller.window)
+        let room = list.map { $0.rail != nil ? $0.outlineView.visibleRect.height : 0 } ?? 0
+        check(room >= 120, "the icon sidebar's tab list keeps room with \(what) (\(Int(room)) pt)")
+        for tab in added { state.closeTab(tab.id, removingPin: true) }
+        state.browserPreferences.sidebarCompact = saved.0
+        state.browserPreferences.showPinnedGrid = saved.1
+        try? await Task.sleep(for: .milliseconds(400))
     }
 
     /// The native buttons' vertical centre, from the window's top, matches `center`.

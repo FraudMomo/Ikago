@@ -873,8 +873,12 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
     #if DEBUG
     /// Every list alive; `shown(in:)` is the one in that window's sidebar (not the copy Expand draws over the rail).
     static let made = NSHashTable<SidebarOutlineController>.weakObjects()
+    /// A layout switch keeps the other layout's list alive in the window (fading out, then at no size), so the one shown
+    /// is the one with room on screen, of the layout the window has now.
     static func shown(in window: NSWindow?) -> SidebarOutlineController? {
-        made.allObjects.first { $0.outlineView.window === window && $0.outlineView.window != nil }
+        let lists = made.allObjects.filter { $0.outlineView.window === window && $0.outlineView.window != nil }
+        let onScreen = lists.filter { !$0.outlineView.visibleRect.isEmpty }
+        return onScreen.first { ($0.rail != nil) == $0.state.sidebarIsRail } ?? onScreen.first ?? lists.first
     }
     func liftedImage(row: Int) -> NSImage? {
         guard let node = outlineView.item(atRow: row) as? OutlineNode, node.row.kind != .divider else { return nil }
