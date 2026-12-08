@@ -34,15 +34,9 @@ struct PinnedTabsGrid: View {
                             .background { if tab.isMuted || tab.isPlayingAudio { Circle().fill(colors.panel) } }
                             .padding(2)
                     }
-                    .background {
-                        RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-                            .fill(hoveredID == tab.id ? colors.hover.opacity(2) : colors.glass ? .clear : colors.hover)
-                            .animation(reduceMotion ? nil : .easeOut(duration: hoveredID == tab.id ? 0.1 : 0.2), value: hoveredID == tab.id)
-                        TabSelectionHighlight(shape: RoundedRectangle(cornerRadius: Radius.card, style: .continuous), active: active,
-                                              colors: colors)
-                    }
-                    // Glass tiles with Liquid Glass on, like every other control in the sidebar.
-                    .glassControl(RoundedRectangle(cornerRadius: Radius.card, style: .continuous), colors, reacts: false)
+                    .background { tileBackground(hovered: hoveredID == tab.id, active: active, colors: colors.forTabs) }
+                    // Glass tiles with Liquid Glass on the tabs (from the Tabs level up).
+                    .glassControl(RoundedRectangle(cornerRadius: Radius.card, style: .continuous), colors.forTabs, reacts: false)
                     .tabNumber(tab.id, state: state, chrome: chrome, colors: colors, alignment: .topTrailing,
                                padding: EdgeInsets(top: 3, leading: 0, bottom: 0, trailing: 3))
                     .onHover { inside in
@@ -64,5 +58,17 @@ struct PinnedTabsGrid: View {
             }
         .animation(reduceMotion ? nil : .ikagoQuick, value: state.sidebarGridPinnedTabs.map(\.id))
         .onDisappear { hoveredID = nil }
+    }
+
+    /// A tile at rest is a soft lift off the Space's color (glass draws its own), a fill comes up on hover, and the
+    /// selection over both.
+    @ViewBuilder private func tileBackground(hovered: Bool, active: Bool, colors: Palette) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+        ZStack {
+            if !colors.glass { shape.fill(colors.tile) }
+            shape.fill(hovered ? colors.hover.opacity(colors.glass ? 2 : 1) : .clear)
+                .animation(reduceMotion ? nil : .easeOut(duration: hovered ? 0.1 : 0.2), value: hovered)
+            TabSelectionHighlight(shape: shape, active: active, colors: colors)
+        }
     }
 }

@@ -490,8 +490,7 @@ struct OutlineGroupHeader: View {
     }
 }
 
-/// The line between the block and the tabs, and New Tab under it: a row with a faint fill at rest, so it reads as a
-/// button. It is a row like the tabs (their height, the list's 2 pt under it), with 8 pt either side of the line.
+/// The line between the block and the tabs, and New Tab under it: a quiet row (its plus and name, a fill on hover). It is a row like the tabs (their height, the list's 2 pt under it), with 8 pt either side of the line.
 /// While the Space's groups are hidden, the line says so in its middle ("3 groups hidden") for a moment after hiding,
 /// then while the pointer is over it; a click there shows the groups.
 struct OutlineNewTabRow: View {
@@ -573,7 +572,7 @@ struct SidebarNewTabLabel: View {
         .padding(.leading, namedRail ? 0 : 10)
         .padding(.trailing, 10)
         .frame(height: namedRail ? 32 : 34)
-        .background(RoundedRectangle(cornerRadius: Radius.row).fill(colors.hover.opacity(hovering ? 1 : 0.45)))
+        .background(RoundedRectangle(cornerRadius: Radius.row, style: .continuous).fill(hovering ? colors.hover : .clear))
         .contentShape(Rectangle())
         .sidebarHover($hovering)
         .animation(.ikagoQuick, value: hovering)

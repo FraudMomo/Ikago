@@ -21,6 +21,8 @@ struct Palette: Equatable {
     let tertiary: Color
     let hover: Color
     let selected: Color
+    /// A resting tile without glass (the pinned grid): a soft lift off the Space's color, lighter than the selection.
+    let tile: Color
     let separator: Color
     /// Flat stand-in for glass when glass is off.
     let panel: Color
@@ -49,7 +51,8 @@ struct Palette: Equatable {
         secondary = ink.opacity(isDark ? 0.55 : 0.5)
         tertiary = ink.opacity(isDark ? 0.3 : 0.26)
         hover = ink.opacity(isDark ? 0.06 : 0.045)
-        selected = darkSurface ? Color.white.opacity(0.16) : Color.white.opacity(0.65)
+        selected = darkSurface ? Color.white.opacity(0.16) : Color.white.opacity(0.85)
+        tile = darkSurface ? Color.white.opacity(0.07) : Color.white.opacity(0.45)
         separator = ink.opacity(isDark ? 0.09 : 0.07)
         panel = Color(nsColor: nsTint.blended(withFraction: 0.06, of: darkSurface ? .black : .white) ?? nsTint)
         nsAccent = .controlAccentColor
@@ -94,6 +97,7 @@ extension Palette {
         tertiary = ink.opacity(onPhoto ? 0.6 : dark ? 0.32 : 0.28)
         hover = ink.opacity(dark ? 0.1 : 0.07)
         selected = dark ? Color.white.opacity(0.16) : Color.white.opacity(0.55)
+        tile = dark ? Color.white.opacity(0.08) : Color.white.opacity(0.4)
         separator = ink.opacity(dark ? 0.12 : 0.1)
         panel = Color(nsColor: panelIsSurface ? c : c.blended(withFraction: 0.12, of: dark ? .white : .black) ?? c)
         accent = base.accent

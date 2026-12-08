@@ -16,6 +16,7 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 - **Many pinned tabs in the icon sidebar.** With more pinned tabs than fit, they scroll with faded edges instead of pushing the sidebar's buttons up behind the window controls, and your other tabs keep their room below.
 - **Unread badges on tabs.** Tabs for chat and mail sites such as WhatsApp, Slack, Gmail and Discord show a small badge with the number of unread messages, or a dot when the site only says there's something new. It appears in the sidebar, the pinned tabs, the icon sidebar and Top Tabs, and goes away once you've read it.
 - **Groups as colored cards.** Settings ▸ Tab Groups has a new style, Card: each group and its tabs sit on one soft card of the group's color, with the group's name as a plain heading. Folders and Color pill are still there.
+- **A lighter sidebar.** Pinned tiles, the selected tab and New Tab are quieter and lighter, and the selected tab sits on a soft shadow instead of an outline.
 
 ## 0.12.2 — 2026-12-06
 

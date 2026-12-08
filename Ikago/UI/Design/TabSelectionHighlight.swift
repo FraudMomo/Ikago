@@ -24,15 +24,17 @@ struct TabSelectionHighlight<S: InsettableShape>: View {
     @ViewBuilder private var highlight: some View {
         if colors.glassTabs && !drawsPicture && !reduceTransparency {
             // Dark: regular glass, which lifts the surface without a rim; light: clear glass tinted white, a bright chip.
-            Color.clear.glassEffect(colors.isDark ? .regular.tint(Color.white.opacity(0.07)) : .clear.tint(Color.white.opacity(0.55)), in: shape)
-                .overlay {
-                    if !colors.isDark {
-                        // Keep the glass edge legible on a nearly white Space surface.
-                        shape.strokeBorder(.black.opacity(0.10), lineWidth: 0.5)
-                    }
-                }
+            Color.clear.glassEffect(colors.isDark ? .regular.tint(Color.white.opacity(0.07)) : .clear.tint(Color.white.opacity(0.7)), in: shape)
+                .background { if !colors.surfaceIsDark { lift } }
         } else {
             shape.fill(colors.selected)
+                .background { if !colors.surfaceIsDark { lift } }
         }
+    }
+
+    /// On a light surface the selection sits a hair above it: a soft shadow under it rather than a rim around it, so it
+    /// reads on a nearly white Space color and stays light.
+    private var lift: some View {
+        shape.fill(Color.white.opacity(0.6)).shadow(color: .black.opacity(drawsPicture ? 0 : 0.08), radius: 2, y: 1)
     }
 }
