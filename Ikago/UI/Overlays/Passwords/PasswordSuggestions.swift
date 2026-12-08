@@ -145,7 +145,7 @@ final class PasswordSuggestionsPresenter {
     /// Reads what the sign-in field's username holds now, after the person types; nil when they type in a password field.
     private var readTyped: (@MainActor () async -> String?)?
     private var refresh: Task<Void, Never>?
-    /// The list's one Touch ID indicator, its header slot and the list that has finished appearing (`attachIndicator`).
+    /// The list's one Touch ID indicator, its slot beside the highlighted row's Return mark and the list that has finished appearing (`attachIndicator`).
     private var indicator: (context: LAContext, view: NSView)?
     private weak var slot: NSView?
     private var shownList: UUID?
@@ -217,15 +217,15 @@ final class PasswordSuggestionsPresenter {
         attachIndicator()
     }
 
-    /// The header of list `list` has its place for the indicator in the window.
+    /// List `list` has its place for the indicator in the window.
     func slotReady(_ slot: NSView, list: UUID) {
         guard chrome?.passwordSuggestions?.id == list else { return }
         self.slot = slot
         attachIndicator()
     }
 
-    /// Puts the one indicator in the header of the list on screen, with the list's context, and starts its wait: only
-    /// once the list has appeared and its header is in the window. A new context gets a new indicator, the old one
+    /// Puts the one indicator in the slot of the list on screen, with the list's context, and starts its wait: only
+    /// once the list has appeared and its slot is in the window. A new context gets a new indicator, the old one
     /// leaving first.
     private func attachIndicator() {
         guard let suggestions = chrome?.passwordSuggestions, shownList == suggestions.id, let slot, slot.window != nil,

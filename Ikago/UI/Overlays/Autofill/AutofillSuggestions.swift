@@ -132,10 +132,6 @@ struct AutofillSuggestionsView: View {
                 Image(systemName: suggestions.card ? "creditcard.fill" : "person.crop.circle.fill").font(.system(size: 10, weight: .semibold))
                 Text(suggestions.card ? "Cards" : "Addresses").font(.system(size: 11, weight: .semibold))
                 Spacer(minLength: 8)
-                if suggestions.card {
-                    Image(systemName: "touchid").font(.system(size: 12)).foregroundStyle(colors.tertiary)
-                        .help("Each card fill asks for Touch ID or your Mac password")
-                }
             }
             .foregroundStyle(colors.secondary)
             .padding(.horizontal, 10)
@@ -183,8 +179,15 @@ struct AutofillSuggestionsView: View {
                     }
                 }
                 Spacer(minLength: 8)
-                Image(systemName: "return").font(.system(size: 10, weight: .semibold)).foregroundStyle(colors.tertiary)
-                    .opacity(selected ? 1 : 0)
+                HStack(spacing: 5) {
+                    if suggestions.card {
+                        Image(systemName: "touchid").font(.system(size: 11))
+                            .help("Each card fill asks for Touch ID or your Mac password")
+                    }
+                    Image(systemName: "return").font(.system(size: 10, weight: .semibold))
+                }
+                .foregroundStyle(colors.tertiary)
+                .opacity(selected ? 1 : 0)
             }
             .padding(.horizontal, 8)
             .frame(height: AutofillSuggestions.rowHeight)

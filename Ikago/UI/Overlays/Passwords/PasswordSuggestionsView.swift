@@ -33,6 +33,22 @@ struct PasswordSuggestionsView: View {
             }
             .scrollDisabled(rows.count <= PasswordSuggestions.visibleRows)
             .scrollIndicators(.automatic)
+            // One live Touch ID indicator, beside the highlighted row's Return mark: it moves with the highlight
+            // rather than being made again, which would restart the system's wait for a touch.
+            .overlayPreferenceValue(TouchIDMark.self) { anchor in
+                if suggestions.touch != nil {
+                    GeometryReader { proxy in
+                        let place = anchor.map { proxy[$0] }
+                        TouchIDSlot(list: suggestions.id, context: suggestions.touch.map(ObjectIdentifier.init))
+                            .frame(width: TouchIDIndicator.size, height: TouchIDIndicator.size)
+                            .position(x: place?.midX ?? 0, y: place?.midY ?? 0)
+                            .opacity(place == nil ? 0 : 1)
+                            .help("Touch ID fills the highlighted login")
+                            .accessibilityLabel("Touch ID fills the highlighted login")
+                    }
+                    .clipped()
+                }
+            }
             Rectangle().fill(colors.separator).frame(height: 0.5).padding(.horizontal, 6).padding(.vertical, 4)
             Button { presenter.manage() } label: {
                 HStack(spacing: 8) {
@@ -56,15 +72,6 @@ struct PasswordSuggestionsView: View {
     private var header: some View {
         HStack(spacing: 6) {
             Text(suggestions.site).font(.system(size: 12, weight: .semibold)).foregroundStyle(colors.text).lineLimit(1)
-            if suggestions.touch != nil {
-                TouchIDSlot(list: suggestions.id, context: suggestions.touch.map(ObjectIdentifier.init))
-                    .frame(width: TouchIDIndicator.size, height: TouchIDIndicator.size)
-                    .help("Touch ID fills the highlighted login")
-                    .accessibilityLabel("Touch ID fills the highlighted login")
-            } else {
-                Image(systemName: "touchid").font(.system(size: 11)).foregroundStyle(colors.tertiary)
-                    .help("Each fill asks for Touch ID or your Mac password")
-            }
             Spacer(minLength: 8)
             ChromeButton(symbol: "xmark", help: "Close", colors: colors, size: 20, iconSize: 9, glass: false) { presenter.dismiss() }
         }
@@ -89,14 +96,22 @@ struct PasswordSuggestionsView: View {
         RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(suggestions.selected == index ? colors.hover : .clear)
     }
 
-    /// On the highlighted row: Return fills it, and so does Touch ID when the list has it.
+    /// On the highlighted row: Return fills it, and Touch ID beside it (the live indicator, placed over this mark when
+    /// the list has one; otherwise a reminder that each fill asks for it).
     private func returnMark(_ index: Int) -> some View {
-        HStack(spacing: 5) {
-            if suggestions.touch != nil { Image(systemName: "touchid").font(.system(size: 11)) }
+        let selected = suggestions.selected == index
+        return HStack(spacing: 5) {
+            if suggestions.touch != nil {
+                Color.clear.frame(width: TouchIDIndicator.size, height: TouchIDIndicator.size)
+                    .anchorPreference(key: TouchIDMark.self, value: .bounds) { selected ? $0 : nil }
+            } else {
+                Image(systemName: "touchid").font(.system(size: 11))
+                    .help("Each fill asks for Touch ID or your Mac password")
+            }
             Image(systemName: "return").font(.system(size: 10, weight: .semibold))
         }
         .foregroundStyle(colors.tertiary)
-        .opacity(suggestions.selected == index ? 1 : 0)
+        .opacity(selected ? 1 : 0)
     }
 
     private func monogram(_ text: String, color: Color, size: CGFloat = 28) -> some View {
@@ -187,8 +202,15 @@ struct PasswordSuggestionsView: View {
     }
 }
 
-/// Where the list's Touch ID indicator goes in the header. The presenter puts it there (`attachIndicator`), since
-/// AppKit allows one indicator per window and a list fading out still holds its header while the next fades in.
+/// Where the highlighted row's Touch ID goes.
+private struct TouchIDMark: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
+}
+
+/// Where the list's Touch ID indicator goes, beside the highlighted row's Return mark. The presenter puts it there
+/// (`attachIndicator`), since AppKit allows one indicator per window and a list fading out still holds its slot while
+/// the next fades in.
 private struct TouchIDSlot: NSViewRepresentable {
     let list: UUID
     /// The list's context, so a new one reaches the presenter.
@@ -217,7 +239,7 @@ private struct TouchIDSlot: NSViewRepresentable {
 /// The system's Touch ID indicator (`LAAuthenticationView`), paired with the list's context: while it shows, a touch on
 /// the sensor is read here rather than in the system's dialog. It watches whether it can be seen, and a wait started
 /// while it can't (the list still fading in) is cancelled at once; AppKit allows one per window. It comes at 32 points,
-/// too big for the header, so its container's layer draws it at `size` (SwiftUI's scaling hid it, and AppKit's bounds
+/// too big for a row, so its container's layer draws it at `size` (SwiftUI's scaling hid it, and AppKit's bounds
 /// scaling left it at 32).
 @MainActor
 enum TouchIDIndicator {
