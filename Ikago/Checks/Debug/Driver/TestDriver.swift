@@ -1067,6 +1067,13 @@ enum TestDriver {
         case "newtabfocus": state.focusAddressBarOnNewTab = arg == "on"
         case "newtab": c.newTab()
         case "homepage": state.homepage = arg
+        case "homegreeting":  // greeting,below,quote,nosections (any of them) | off: Ikago Home's greeting, quote and sections (screenshots)
+            let parts = Set(arg.split(separator: ",").map(String.init))
+            state.browserPreferences.homeGreeting = parts.contains("greeting") ? true : nil
+            state.browserPreferences.homeGreetingBelow = parts.contains("below") ? true : nil
+            state.browserPreferences.homeQuote = parts.contains("quote") ? true : nil
+            state.browserPreferences.homeShowsFavorites = parts.contains("nosections") ? false : nil
+            state.browserPreferences.homeShowsFrequent = parts.contains("nosections") ? false : nil
         case "separate": if let id = state.activeTabID { state.separate(id) }
         case "unsplitall": state.splits = []
         case "panes":  // each visible pane's size, in pane order

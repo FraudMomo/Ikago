@@ -62,6 +62,10 @@ A map of the features around the page. Each one works on both engines unless it 
   `placeBookmark`/`placeBookmarkFolder` order `bookmarks`/`bookmarkFolders` in place, the order every list shows, and
   never move a folder into itself. Tiles ask `FaviconView` without an icon
   address: the site's remembered icon wins over the guessed `/favicon.ico`, which is fetched only when none is saved.
+- **Home greeting and quote** (`HomeGreeting`): Customize turns on a greeting for the time of day with macOS's first
+  name for the person, above or below the search field, and a quote of the day (Ikago's own public-domain list, by day
+  number) small at the foot, clear of the photo credit and Customize. Both are off while unset. With no tiles to show
+  the search and greeting sit in the middle. `homegreeting:` (driver), `homegreetingchecks`.
 - **Light and dark icons.** `FaviconScript` answers with the icon for Ikago's mode and the other mode's; the tab keeps
   both under per-mode page keys (`FaviconCache.modeImage`), so a sleeping or pinned tab switches with the mode without
   waking. `FaviconView` uses the page's own icon for the mode before fetching. `faviconappearancechecks`.

@@ -31,11 +31,17 @@ struct HomePage: View {
         let frost: ColorScheme? = showsPhoto ? .dark : pictured ? (colors.isDark ? .dark : .light) : nil
         GeometryReader { geometry in
             let width = max(0, min(760, geometry.size.width - 64))
+            // With no tiles to show, the search (and the greeting) sit in the middle of the page, a little above it.
+            let centered = !hasSections
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: 40) {
-                    search(colors)
-                        .zIndex(1)
-                    if showsFavorites || (showsFrequent && !frequent.isEmpty) {
+                    VStack(spacing: 20) {
+                        if showsGreeting && !greetingBelow { HomeGreetingLine(colors: colors) }
+                        search(colors).zIndex(1)
+                        if showsGreeting && greetingBelow { HomeGreetingLine(colors: colors) }
+                    }
+                    .zIndex(1)
+                    if hasSections {
                         VStack(alignment: .leading, spacing: 32) {
                             ForEach(sectionOrder, id: \.self) { kind in
                                 switch kind {
@@ -48,12 +54,22 @@ struct HomePage: View {
                     }
                 }
                 .frame(width: width, alignment: .leading)
-                .padding(.top, max(48, geometry.size.height * 0.18)).padding(.bottom, 72)
+                .padding(.top, centered ? 48 : max(48, geometry.size.height * 0.18))
+                .padding(.bottom, centered ? max(72, geometry.size.height * 0.2) : 72)
                 .frame(maxWidth: .infinity)  // the scroll view's width, so a scroll bar that takes room stays on the page
+                .frame(minHeight: centered ? geometry.size.height : nil)
             }
             .dragAutoscroll(reorder.autoscroll)
             .environment(\.homeFrost, frost)
             .overlay(alignment: .bottomTrailing) { customize(colors).padding(16).environment(\.homeFrost, frost) }
+            .overlay(alignment: .bottom) {
+                // Clear of the photo's credit on the left and Customize on the right.
+                if showsQuote, geometry.size.width > 520 {
+                    HomeQuoteLine(colors: colors)
+                        .frame(maxWidth: min(560, geometry.size.width - 440))
+                        .padding(.bottom, 24)
+                }
+            }
             .overlay(alignment: .bottomLeading) {
                 if showsPhoto, let credit = photo?.credit {
                     HomePhotoCredit(credit: credit) { commands?.openInNewTab($0.absoluteString) }
@@ -77,6 +93,10 @@ struct HomePage: View {
     private var photoOn: Bool { state.browserPreferences.homePhoto == true }
     private var showsFavorites: Bool { state.browserPreferences.homeShowsFavorites ?? true }
     private var showsFrequent: Bool { state.browserPreferences.homeShowsFrequent ?? true }
+    private var hasSections: Bool { showsFavorites || (showsFrequent && !frequent.isEmpty) }
+    private var showsGreeting: Bool { state.browserPreferences.homeGreeting == true }
+    private var greetingBelow: Bool { state.browserPreferences.homeGreetingBelow == true }
+    private var showsQuote: Bool { state.browserPreferences.homeQuote == true }
 
     /// The pages visited most, one per address, web pages only.
     private var frequent: [Visit] {
@@ -325,6 +345,15 @@ struct HomePage: View {
                                                   set: { state.browserPreferences.homeShowsFavorites = $0 ? nil : false }))
                 Toggle("Frequently Visited", isOn: Binding(get: { showsFrequent },
                                                            set: { state.browserPreferences.homeShowsFrequent = $0 ? nil : false }))
+                Toggle("Greeting", isOn: Binding(get: { showsGreeting }, set: { state.browserPreferences.homeGreeting = $0 ? true : nil }))
+                if showsGreeting {
+                    Picker("Greeting Position", selection: Binding(get: { greetingBelow },
+                                                                   set: { state.browserPreferences.homeGreetingBelow = $0 ? true : nil })) {
+                        Text("Above Search").tag(false)
+                        Text("Below Search").tag(true)
+                    }
+                }
+                Toggle("Quote of the Day", isOn: Binding(get: { showsQuote }, set: { state.browserPreferences.homeQuote = $0 ? true : nil }))
             }
             Picker("New Tabs Open", selection: Binding(get: { state.newTabMode }, set: { state.newTabMode = $0 })) {
                 ForEach(NewTabMode.allCases) { Text($0.name).tag($0) }

@@ -91,6 +91,11 @@ struct BrowserPreferences: Codable, Equatable {
     /// Ikago Home's sections (Customize on the page). Unset: shown.
     var homeShowsFavorites: Bool? = nil
     var homeShowsFrequent: Bool? = nil
+    /// Ikago Home's greeting ("Good morning, …") and its quote of the day at the foot (`HomeGreeting`). Unset: off.
+    var homeGreeting: Bool? = nil
+    var homeQuote: Bool? = nil
+    /// The greeting under the search field rather than over it. Unset: over.
+    var homeGreetingBelow: Bool? = nil
     /// Frequently Visited above Favorites on Ikago Home (a section's header dragged, or its menu). Unset: Favorites first.
     var homeFrequentFirst: Bool? = nil
     /// Ikago Home's background (`HomeBackground`): a picked colour (0xRRGGBB), the person's own image (saved beside the

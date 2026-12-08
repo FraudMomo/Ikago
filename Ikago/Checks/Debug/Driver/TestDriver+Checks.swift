@@ -109,6 +109,7 @@ extension TestDriver {
         case "importchecks": await BrowserImportChecks.run(c)
         case "mediaparserchecks": MediaParserChecks.run(iterations: Int(arg) ?? 4000)
         case "homephotochecks": await HomePhotoChecks.run(base: arg)
+        case "homegreetingchecks": HomeGreetingChecks.run(c)
         case "findalltabs":  // <text>: the find bar open on All Tabs, searching for text (screenshots)
             c.showFindBar(); c.find.text = arg; c.find.allTabs = true
         case "readinglater":  // adds the active tab to the Reading List (screenshots)

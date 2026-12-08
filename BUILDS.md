@@ -5,6 +5,7 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 
 ## Unreleased
 
+- **Greeting and quote of the day on Ikago Home.** Customize ▸ Greeting shows a “Good morning” above or below the search field, and Quote of the Day adds a short quote at the bottom. With Favorites and Frequently Visited off, the search sits in the middle of the page.
 - **Clearer Magnify in light mode.** With the standard colors in light mode, the icon sidebar’s Magnify labels are now a whiter frost that stands out from the page. Other colors, and dark mode, keep following your Space’s color.
 - **Tab icons follow light and dark mode.** Sites with a separate icon for dark mode now show the right one on sleeping and pinned tabs as soon as you switch, without opening them.
 - **New tab in a group.** Each tab group shows a + when you point at its header in the sidebar or its open label in Top Tabs; it opens a new tab inside that group. It is also in the group’s menu.
