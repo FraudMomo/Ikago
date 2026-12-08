@@ -76,6 +76,11 @@
   what comes (`ImportAccessPrompt`; Full Disk Access for Safari gets one too, before System Settings opens).
   Bookmark folder names are shortened at whole characters to fit the saved UTF-8 byte limit. Ikago's own export and
   re-import support the same folder depth as saved sessions.
+  Addresses and cards (`AutofillImport`): Chromium's `Web Data` (`addresses`/`local_addresses` with their type tokens,
+  or the older `autofill_profiles` tables) and Firefox's `autofill-profiles.json` (addresses only; its card numbers are
+  sealed to Firefox's own key). Chromium card numbers open with the same Safe Storage key as cookies (asked for once
+  per import, Web Data has no domain prefix) and go straight to `AutofillStore.saveCard`; a number that fails Luhn is
+  skipped and reported, never guessed. `autofillimportchecks` (inside `importchecks`).
 - **Agents.** `AgentServer` listens on loopback only, refuses requests with an `Origin`, and needs the sealed token.
   An agent's name only labels it and grants nothing. `fill` checks every field before it changes one: a password or card
   field refuses the whole call. The Claude app only starts local programs, so `ikago-mcp`
