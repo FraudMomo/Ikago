@@ -84,7 +84,25 @@ private final class RailOverlayHost<Content: View>: NSHostingView<Content> {
 }
 
 /// Never key or main: the browser window keeps the focus while the effects are used.
-private final class RailOverlayPanel: NSPanel {
+final class RailOverlayPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
+
+    // SPI: AppKit draws a window that isn't key as inactive, and Liquid Glass inactive is flat and grey with a dark rim.
+    // This window is never key, yet it is part of the browser window under it: it looks active exactly when that does.
+    // Overrides only: should AppKit stop asking, the islands are drawn inactive again, nothing else changes.
+    @objc func _hasActiveAppearance() -> Bool { parentLooksActive }
+    @objc func _hasActiveAppearanceIgnoringKeyFocus() -> Bool { parentLooksActive }
+
+    private var parentLooksActive: Bool {
+        #if DEBUG
+        if Self.looksActiveForChecks { return true }
+        #endif
+        return NSApp.isActive && parent?.isKeyWindow == true
+    }
+
+    #if DEBUG
+    /// Test runs are in the background, where nothing looks active: pictures of the islands as they look in use.
+    nonisolated(unsafe) static var looksActiveForChecks = false
+    #endif
 }

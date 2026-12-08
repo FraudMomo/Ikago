@@ -281,7 +281,17 @@ final class RailHoverModel {
         }
         let item = list[index]
         let around = [index - 1, index + 1].filter(list.indices.contains).map { list[$0] }
-        if item != hovered || around != neighbours {
+        guard item != hovered || around != neighbours else { return }
+        // The same items moved (the list scrolled under the pointer): the islands go with their tiles at once. A spring
+        // there trailed the scroll, a frame's worth more at every frame.
+        if item.key == hovered?.key && around.map(\.key) == neighbours.map(\.key) {
+            var still = Transaction()
+            still.disablesAnimations = true
+            withTransaction(still) {
+                hovered = item
+                neighbours = around
+            }
+        } else {
             withAnimation(RailHover.glide) {
                 hovered = item
                 neighbours = around

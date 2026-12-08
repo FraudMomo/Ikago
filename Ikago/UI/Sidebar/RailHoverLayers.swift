@@ -178,7 +178,11 @@ private struct RailMagnifyRow: View {
                         if main, abs(model.rowWidth - width) > 0.5 { model.rowWidth = width }
                     }
                     .frame(width: box, height: tile.height, alignment: .leading)
-                    .position(x: tile.minX + box / 2, y: tile.midY)
+                    // Only its size and fade animate: an island sits on its tile, which moves only when the list scrolls,
+                    // and then it moves with it, never after it.
+                    // Only its size and fade animate: an island sits on its tile, which moves only when the list scrolls,
+                    // and then it moves with it, never after it.
+                    .animation(nil) { $0.position(x: tile.minX + box / 2, y: tile.midY) }
                     .zIndex(main ? 1 : 0)
                     .transition(.opacity)
                 }
@@ -194,7 +198,6 @@ private struct RailMagnifyRow: View {
 private struct RailButtonLabel: View {
     let state: BrowserState
     let model: RailHoverModel
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         let colors = state.palette
@@ -205,14 +208,7 @@ private struct RailButtonLabel: View {
                     .lineLimit(1)
                     .padding(.horizontal, 12)
                     .frame(height: 30)
-                    .background {
-                        if colors.glass && !reduceTransparency {
-                            Color.clear.glassEffect(.regular.tint(colors.islandTint.opacity(colors.islandTint == colors.tint ? 0.35 : 0.6)), in: shape)
-                        } else {
-                            IslandShadow(shape: shape, color: .black.opacity(colors.isDark ? 0.28 : 0.1), radius: 10)
-                            FrostedBacking(shape: shape, colors: colors, island: true)
-                        }
-                    }
+                    .background { IslandBacking(shape: shape, colors: colors, scale: 1) }
                     .fixedSize()
                     // Just past the rail, the label's middle level with the button's.
                     .offset(x: rail.maxX + 6, y: label.frame.midY - 15)
@@ -223,6 +219,43 @@ private struct RailButtonLabel: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .animation(.ikagoQuick, value: model.buttonLabel?.text)
         .allowsHitTesting(false)
+    }
+}
+
+/// A Magnify island's backing. Liquid Glass while glass is on, as the app's other floating surfaces (clear with the
+/// standard colors, `Palette.islandGlassTint`); else frosted, with a hairline and a soft shadow on the island under the
+/// pointer (`lifted`) so it stands off a white page. The tab on screen has an accent wash in every color and material.
+private struct IslandBacking: View {
+    let shape: RoundedRectangle
+    let colors: Palette
+    /// The icon's growth there, which sets the shadow's reach.
+    let scale: CGFloat
+    /// How much the island shows: all of it under the pointer, less for a neighbour, none as Magnify fades.
+    var amount: Double = 1
+    var lifted = true
+    /// The active tab's island: an accent wash, fading with the frost (fading with Magnify's strength instead, it was
+    /// still there when the islands handed back to the rail, and the hand-off popped).
+    var active = false
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    var body: some View {
+        ZStack {
+            if colors.glass && !reduceTransparency {
+                Color.clear.glassEffect(colors.islandGlassTint.map { .regular.tint($0) } ?? .regular, in: shape)
+                    .opacity(min(1, amount * 3))
+            } else {
+                IslandShadow(shape: shape, color: .black.opacity((colors.isDark ? 0.3 : 0.12) * amount * (lifted ? 1 : 0.5)),
+                             radius: 6 + 8 * scale)
+                FrostedBacking(shape: shape, colors: colors, amount: amount, island: true)
+                shape.strokeBorder(colors.ring.opacity(lifted ? amount : amount * 0.5), lineWidth: 0.5)
+            }
+            if active {
+                shape.fill(colors.accent.opacity((colors.isDark ? 0.26 : 0.14) * amount))
+                shape.strokeBorder(colors.accent.opacity(0.4 * amount), lineWidth: 1)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
@@ -258,7 +291,6 @@ private struct RailRowContent: View {
     /// Reports the width the island shows.
     let shows: (CGFloat) -> Void
     @State private var natural: CGFloat = 0
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     static let neighbourWidth: CGFloat = 132
 
@@ -294,16 +326,8 @@ private struct RailRowContent: View {
         }
         .opacity(model.strength)
         .frame(height: height)
-        .background { if active { shape.fill(colors.selected.opacity(model.strength)) } }
-        // No outline: the frost alone says where the island is, and a soft shadow lifts it off the page.
-        // Liquid Glass while glass is on, like the app's other floating surfaces; else frosted with a soft shadow.
         .background {
-            if colors.glass && !reduceTransparency {
-                Color.clear.glassEffect(.regular.tint(colors.islandTint.opacity(colors.islandTint == colors.tint ? 0.35 : 0.6)), in: shape).opacity(min(1, frost * 3))
-            } else {
-                IslandShadow(shape: shape, color: .black.opacity((colors.isDark ? 0.28 : 0.1) * frost), radius: 6 + 8 * scale)
-                FrostedBacking(shape: shape, colors: colors, amount: frost, island: true)
-            }
+            IslandBacking(shape: shape, colors: colors, scale: scale, amount: frost, lifted: main, active: active)
         }
         .contentShape(shape)
         // Hidden until measured: an island of unknown width drew full length for a frame before it was cut.

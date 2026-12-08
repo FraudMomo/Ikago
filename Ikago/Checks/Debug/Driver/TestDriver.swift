@@ -1162,6 +1162,7 @@ enum TestDriver {
             print("IKTEST chip at \(Int(p.x)),\(Int(NSScreen.screens[0].frame.height - p.y)) open=\(work.isOpen)"); fflush(stdout)
             try? await Task.sleep(for: .seconds(Double(arg) ?? 5))
             print("IKTEST chipafter open=\(state.folders.first { $0.id == work.id }?.isOpen ?? false)")
+        case "overlayactive": RailOverlayPanel.looksActiveForChecks = arg != "off"  // Magnify's islands drawn as in an active window
         case "railhover": state.browserPreferences.railHoverEffect = RailHoverEffect(rawValue: arg)  // magnify | expand | off
         case "savepage": c.chrome.showSavePage = arg != "off"  // Save Page's choices
         case "agent":  // on | off: agent access; prints the test token and address

@@ -18,3 +18,4 @@ feature off instead of crashing. Mark new uses `// SPI:` and add them here.
 | `_updateMediaPlaybackControlsManager`, `_canTogglePictureInPicture`, `_togglePictureInPicture` | `MediaPictureInPicture` | Picture in Picture for Media Source video |
 | `WKPreferences` `_setAllowsPictureInPictureMediaPlayback:` | `MediaPictureInPicture.allow` | WebKit turns PiP off for embedding apps |
 | `NSWindow._regionForOpaqueViewsBlockingDraggableFrame:` (read only) | `TitlebarDragRegion` | The checks find where macOS drags the window under the titlebar |
+| `NSWindow._hasActiveAppearance`, `_hasActiveAppearanceIgnoringKeyFocus` (overridden) | `RailOverlay` | Magnify's never-key overlay looks active with its browser window; inactive Liquid Glass is flat grey with a dark rim |
