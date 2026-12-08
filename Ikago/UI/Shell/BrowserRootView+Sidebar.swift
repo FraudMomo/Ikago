@@ -57,9 +57,21 @@ extension BrowserRootView {
                 .overlay(alignment: .bottom) { PageBarEdge(colors: state.palette) }
                 .padding(.top, inset)
                 .padding(.trailing, trailing)
-                .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: -8)))
+                .transition(reduceMotion || state.showsPaneBars ? .identity : .opacity.combined(with: .offset(y: -8)))
             }
-            if !state.showsSidebarTopTabs { contentCard }
+            if !state.showsSidebarTopTabs {
+                contentCard
+                    .transaction(value: state.showsPaneBars) {
+                        $0.animation = nil
+                        $0.disablesAnimations = true
+                    }
+            }
+        }
+        // Entering or leaving split view swaps the single address bar for each pane's own 34 pt bar in place:
+        // animating that swap would slide the page up from the bottom while both bars coexist.
+        .transaction(value: state.showsPaneBars) {
+            $0.animation = nil
+            $0.disablesAnimations = true
         }
     }
 

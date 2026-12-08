@@ -1,5 +1,6 @@
 #if DEBUG
 import AppKit
+import SwiftUI
 
 /// Design standard: motion is continuous. Nothing swaps for something else in one frame at the start or end of a
 /// transition (a pop): the icon sidebar's hover effects are recorded from Ikago's own windows while they open and close,
@@ -59,7 +60,87 @@ enum TransitionChecks {
             try? await Task.sleep(for: .milliseconds(300))
         }
         await pageMovesWithSpace(browser, from: space.id, check)
+        await splitEntryStaysPut(browser, from: space.id, check)
+        var restore = Transaction()
+        restore.disablesAnimations = true
+        withTransaction(restore) {
+            model.pretendPointer = nil
+            LayoutSwitch.set(tabs: preferences.sidebarTopTabs == true, state: state)
+            state.browserPreferences = preferences
+            state.sidebarVisible = visible
+            state.switchSpace(home)
+        }
+        try? await Task.sleep(for: .milliseconds(400))
         print("IKTEST transitionchecks \(failures == 0 ? "PASS" : "FAIL") failures=\(failures)")
+    }
+
+    private static func splitEntryStaysPut(_ browser: BrowserWindowController, from home: UUID, _ check: (Bool, String) -> Void) async {
+        let state = browser.state
+        guard browser.window != nil else { return }
+        for (label, tabs, addressAbove, rail) in [
+            ("sidebar-full-in-sidebar", false, false, false),
+            ("sidebar-rail-in-sidebar", false, false, true),
+            ("sidebar-full-above", false, true, false),
+            ("sidebar-rail-above", false, true, true),
+            ("top-tabs-rail", true, false, true),
+        ] {
+            var setup = Transaction()
+            setup.disablesAnimations = true
+            withTransaction(setup) {
+                LayoutSwitch.set(tabs: tabs, state: state)
+                state.browserPreferences.addressAbovePage = addressAbove ? true : nil
+                state.browserPreferences.sidebarCompact = rail ? true : nil
+                state.sidebarVisible = true
+            }
+            let normal = state.newTab(url: "ikago://history")!
+            let s1 = state.newTab(url: "ikago://bookmarks", select: false)!
+            let s2 = state.newTab(url: "ikago://downloads", select: false)!
+            state.select(s1.id)
+            state.splitActive(with: s2.id)
+            state.select(normal.id)
+            try? await Task.sleep(for: .milliseconds(500))
+            let beforeArea = browser.content.pageArea.convert(browser.content.pageArea.bounds, to: nil)
+            // Select the split pair with the same animation a sidebar/rail click uses.
+            withAnimation(.ikago) { state.select(s1.id) }
+            var areaOrigins: [CGFloat] = []
+            var hostHeights: [CGFloat] = []
+            var pageTops: [CGFloat] = []
+            for _ in 0..<25 {
+                try? await Task.sleep(for: .milliseconds(16))
+                let area = browser.content.pageArea.convert(browser.content.pageArea.bounds, to: nil)
+                areaOrigins.append(area.minY)
+                if let host = browser.content.controller(for: s1.id)?.hostView {
+                    hostHeights.append(host.bounds.height)
+                    let pageInWindow = host.convert(host.pageFrame, to: nil)
+                    pageTops.append(pageInWindow.maxY)
+                }
+            }
+            let minY = areaOrigins.min() ?? beforeArea.minY
+            let maxY = areaOrigins.max() ?? beforeArea.minY
+            let hostMin = hostHeights.min() ?? 0
+            let hostMax = hostHeights.max() ?? 0
+            let pageTopMin = pageTops.min() ?? 0
+            let pageTopMax = pageTops.max() ?? 0
+            let drift = max(maxY - minY, pageTopMax - pageTopMin)
+            check(drift < 1.0 && abs(hostMax - hostMin) < 1.0, "entering split view in \(label) does not slide the page (drift=\(String(format: "%.1f", drift)))")
+            state.unsplitGroup(containing: s1.id)
+            // Also check creating a brand-new split from a normal tab with an active animation.
+            state.select(normal.id)
+            try? await Task.sleep(for: .milliseconds(250))
+            withAnimation(.ikago) { state.splitActive(with: s2.id) }
+            var createOrigins: [CGFloat] = []
+            for _ in 0..<25 {
+                try? await Task.sleep(for: .milliseconds(16))
+                createOrigins.append(browser.content.pageArea.convert(browser.content.pageArea.bounds, to: nil).minY)
+            }
+            let createDrift = (createOrigins.max() ?? 0) - (createOrigins.min() ?? 0)
+            check(createDrift < 1.0, "creating split view in \(label) does not slide the page (drift=\(String(format: "%.1f", createDrift)))")
+            state.unsplitGroup(containing: s1.id)
+            state.unsplitGroup(containing: normal.id)
+            state.closeTab(s1.id, removingPin: true)
+            state.closeTab(s2.id, removingPin: true)
+            state.closeTab(normal.id, removingPin: true)
+        }
     }
 
     /// Moving to the next Space and back, the page slides between the two Spaces' pages (`SpacePageTransition`): two
