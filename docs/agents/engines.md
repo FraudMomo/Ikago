@@ -90,6 +90,10 @@
   The bridge always answers (true), counts refused tries per host and realm, and cancels when the page is gone. The
   engines remember a sign-in for the session. Cancel shows the site's own 401 page (`.rejectProtectionSpace` on
   WebKit). `signinchecks:<base>`.
+- **Printing.** ⌘P on Chromium prints through Ikago: Chromium's paginated PDF of the page (`exportPage(.pdf)`) in a
+  PDFKit print operation, a sheet on the tab's window with macOS's preview. A page's own `window.print()` gets macOS's
+  print panel from Chromium (`PrintingContextMac` runs it modally; it can't be a sheet), which is the system's panel,
+  not a Chromium window. Neither engine stacks a second print sheet. `printchecks:<base>`.
 - **Chromium's own dialogs** that remain are top-level windows placed over Ikago's. `ChromiumWindowGuard` attaches
   them to that window, and the page on screen closes them before it goes (`closeDialogs(on:)`): left open, Chromium
   closed one after its page was freed and crashed.

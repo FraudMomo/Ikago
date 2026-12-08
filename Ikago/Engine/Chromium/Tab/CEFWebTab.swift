@@ -1,4 +1,5 @@
 import AppKit
+import PDFKit
 import WebKit
 import IKCEFBridge
 
@@ -20,6 +21,8 @@ final class CEFWebTab: WebTab {
     var documentGeneration = 0
     /// The person typed into this document (`TypedInput`): it keeps the tab awake.
     var hasTypedInput = false
+    private var title = ""
+    private var printing: Task<Void, Never>?
     var isTornDown = false
     let profileID: String
     var stateTask: Task<Void, Never>?
@@ -222,7 +225,21 @@ final class CEFWebTab: WebTab {
         nativeVideo.setTabMuted(muted)
         updatePlayback(lastMediaReports)
     }
-    func printPage() { page.printPage() }
+    /// Ikago's own print sheet on the tab's window, with macOS's preview, from Chromium's paginated print of the page
+    /// (print styles and backgrounds). A print the page starts itself (`window.print()`) gets macOS's print panel from
+    /// Chromium, which can't attach it to a window.
+    func printPage() {
+        guard printing == nil else { return }
+        printing = Task { @MainActor [weak self] in
+            defer { self?.printing = nil }
+            guard let self, let data = try? await self.exportPage(.pdf), let document = PDFDocument(data: data),
+                  let window = self.page.window, window.attachedSheet == nil,
+                  let operation = document.printOperation(for: NSPrintInfo.shared, scalingMode: .pageScaleDownToFit, autoRotate: true)
+            else { return NSSound.beep() }
+            operation.jobTitle = self.title.isEmpty ? (URL(string: self.currentURL)?.host() ?? "") : self.title
+            operation.runModal(for: window, delegate: nil, didRun: nil, contextInfo: nil)
+        }
+    }
     func setDeveloperTools(_ enabled: Bool) { page.setDeveloperToolsEnabled(enabled) }
     func toggleInspector() { page.toggleDevTools() }
     private func receive(_ name: String, _ payload: [AnyHashable: Any]) {
@@ -245,7 +262,7 @@ final class CEFWebTab: WebTab {
             else if action == "video" { delegate?.webTab(self, perform: .pictureInPicture(text)) }
             else if action == "translate" { delegate?.webTab(self, perform: .translate) }
             else if action == "save" { delegate?.webTab(self, perform: .savePage) }
-        case "title": delegate?.webTab(self, didChangeTitle: text)
+        case "title": title = text; delegate?.webTab(self, didChangeTitle: text)
         case "status": delegate?.webTab(self, didHoverLink: text.isEmpty ? nil : text)
         case "fullscreen":
             let on = payload["value"] as? Bool ?? false

@@ -5,6 +5,7 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 
 ## Unreleased
 
+- **Print with a preview in Chromium.** Print (⌘P) on a Chromium tab now opens the print sheet on the window, with a preview of every page.
 - **Sign in to password-protected sites.** Sites and proxies that ask for a name and password now show Ikago’s own sign-in sheet on both engines, instead of a separate window in Chromium or nothing at all in WebKit.
 - **Import addresses and cards.** Importing from Chrome, Edge, Brave, Arc and other Chromium browsers now brings your saved addresses and payment cards; from Firefox, your saved addresses. Card numbers are sealed as soon as they arrive.
 - **Close a pinned tab for good.** Closing a pinned tab still puts it to sleep and keeps it; closing it again once it is asleep removes it. ⌘⇧T brings it back, pinned where it was.

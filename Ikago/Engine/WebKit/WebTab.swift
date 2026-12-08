@@ -259,7 +259,7 @@ final class WebKitTab: NSObject, WebTab {
     }
 
     func printPage() {
-        guard let window = webView.window else { return }
+        guard let window = webView.window, window.attachedSheet == nil else { return }
         let operation = webView.printOperation(with: NSPrintInfo.shared)
         operation.view?.frame = webView.bounds
         operation.runModal(for: window, delegate: nil, didRun: nil, contextInfo: nil)
