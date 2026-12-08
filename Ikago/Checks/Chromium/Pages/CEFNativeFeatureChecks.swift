@@ -53,7 +53,7 @@ enum CEFNativeFeatureChecks {
         let extensionDirectory = CEFSessions.root.appending(path: "FixtureExtension", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: extensionDirectory, withIntermediateDirectories: true)
         let manifest: [String: Any] = ["manifest_version": 3, "name": "Ikago Fixture", "version": CommandLine.arguments.contains("--cef-smoke-read") ? "1.1" : "1.0",
-            "permissions": ["storage", "tabs", "scripting"], "host_permissions": ["http://127.0.0.1/*"],
+            "permissions": ["storage", "tabs", "scripting", "nativeMessaging"], "host_permissions": ["http://127.0.0.1/*"],
             "background": ["service_worker": "background.js"],
             "action": ["default_title": "Ikago Fixture Action", "default_popup": "popup.html"],
             "content_scripts": [["matches": ["http://127.0.0.1/*"], "js": ["content.js"]]]]
@@ -61,6 +61,7 @@ enum CEFNativeFeatureChecks {
         try Data("document.documentElement.dataset.ikagoExtensionFixture = 'active'; document.documentElement.dataset.ikagoExtensionVersion = chrome.runtime.getManifest().version; chrome.storage.local.get('fixture', data => {document.documentElement.dataset.ikagoExtensionStorage = data.fixture || 'missing'; chrome.storage.local.set({fixture:'persisted'}, () => {document.documentElement.dataset.ikagoExtensionSaved='yes';});});".utf8)
             .write(to: extensionDirectory.appending(path: "content.js"))
         try CEFExtensionAPIChecks.writeFixture(in: extensionDirectory)
+        try CEFExtensionAPIChecks.writeNativeHost(extension: extensionDirectory)
         _ = try IKCEFNativeTools.openExtensions(forProfile: profile)
         var manager: IKCEFPage?
         try await wait {

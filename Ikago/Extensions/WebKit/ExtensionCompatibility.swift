@@ -18,7 +18,7 @@ enum ExtensionCompatibility {
         let permissions = Set(manifest["permissions"] as? [String] ?? [])
         var warnings: [String] = []
         if !safari, permissions.contains("nativeMessaging") {
-            warnings.append("Companion-app connections are unavailable for this Chrome package. Features that need its desktop app may not work; the app’s Safari extension may provide that integration.")
+            warnings.append("With WebKit, this extension can’t reach its desktop app, so features that need the app may not work; the app’s Safari extension may provide them. With Chromium it connects to the app as it does in Chrome.")
         }
         let unavailable: Set<String> = ["debugger", "proxy", "notifications", "gcm", "platformKeys", "enterprise.platformKeys", "webRequestBlocking"]
         let required = permissions.intersection(unavailable).sorted()

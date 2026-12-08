@@ -30,6 +30,8 @@ enum BrowserProfileImporter {
         }
         switch kind {
         case .chromium:
+            // Extensions' desktop-app connections live beside the profiles, in the browser's own folder.
+            result.nativeHosts = ChromiumNativeHosts.collect(from: url.deletingLastPathComponent().appending(path: "NativeMessagingHosts"))
             attempt("Bookmarks") { result.bookmarks = try ImportFileParser.chromiumBookmarks($0) }
             attempt("History") { path in
                 let db = try ImportDatabase(path)

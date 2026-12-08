@@ -71,6 +71,11 @@
 - **Extensions.** Web Store packages are verified by `CRXVerifier` before unpacking. `ExtensionAccess` decides
   per-site access on both engines, and `ExtensionSync` keeps Web Store extensions in step between them. Safari
   extensions are found (`SafariExtensionScanner`), never added by themselves.
+  Desktop-app connections (native messaging) work on Chromium: `ChromiumNativeHosts` copies host files into
+  `Chromium/NativeMessagingHosts` (Chromium's user folder for them) from the system-wide folders at launch and from a
+  Chromium browser's own folder on import, the one moment Ikago may read it (macOS protects it otherwise). Each file
+  is checked: a plain name, `stdio`, an existing program, only extension origins. A host may still refuse a browser
+  it doesn't recognize. Not on WebKit. `CEF_NATIVE_MESSAGING_OK` in the Chromium checks.
 - **Import** reads other browsers' files read-only (`Import/`, `ImportFileParser`). macOS hides their folders until the
   person allows each one, so discovery shows a "needs access" entry and opens the folder picker, after a card that says
   what comes (`ImportAccessPrompt`; Full Disk Access for Safari gets one too, before System Settings opens).

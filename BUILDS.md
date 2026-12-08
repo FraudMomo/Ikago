@@ -5,6 +5,7 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 
 ## Unreleased
 
+- **Extensions reach their desktop apps in Chromium.** Extensions that work with an app on your Mac, such as a password manager, can now connect to it on Chromium tabs. Ikago picks up these connections when you import from a Chromium browser.
 - **Print with a preview in Chromium.** Print (⌘P) on a Chromium tab now opens the print sheet on the window, with a preview of every page.
 - **Sign in to password-protected sites.** Sites and proxies that ask for a name and password now show Ikago’s own sign-in sheet on both engines, instead of a separate window in Chromium or nothing at all in WebKit.
 - **Import addresses and cards.** Importing from Chrome, Edge, Brave, Arc and other Chromium browsers now brings your saved addresses and payment cards; from Firefox, your saved addresses. Card numbers are sealed as soon as they arrive.

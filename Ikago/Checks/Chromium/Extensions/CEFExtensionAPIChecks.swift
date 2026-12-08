@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 import IKCEFBridge
 
 @MainActor
@@ -24,6 +25,10 @@ enum CEFExtensionAPIChecks {
               }
               throw Error('Native action popup did not report its active tab');
             })().then(reply,e=>reply({error:e.message}));
+            return true;
+          }
+          if (message === 'ikago-native-fixture') {
+            chrome.runtime.sendNativeMessage('app.ikago.fixture_echo', {ping:'ikago'}).then(reply, e=>reply({error:e.message}));
             return true;
           }
           if (message !== 'ikago-api-fixture') return;
@@ -58,6 +63,9 @@ enum CEFExtensionAPIChecks {
             document.documentElement.dataset.ikagoExtensionPopup=JSON.stringify(response || {error:chrome.runtime.lastError?.message});
           });
         });
+        chrome.runtime.sendMessage('ikago-native-fixture', response => {
+          document.documentElement.dataset.ikagoExtensionNative = JSON.stringify(response || {error:chrome.runtime.lastError?.message});
+        });
         chrome.runtime.onMessage.addListener(message=>{
           if(message.ikagoPopupStage)document.documentElement.dataset.ikagoPopupStage=message.ikagoPopupStage;
         });
@@ -69,6 +77,7 @@ enum CEFExtensionAPIChecks {
     }
     static func run(_ page: IKCEFPage, profile: String, url: String) async throws {
         try await check(page, url: url, mustBeListed: false)
+        try await checkNativeMessaging(page)
         _ = try IKCEFNativeTools.openPage(URL(string: url)!, profile: profile)
         var native: IKCEFPage?
         try? await CEFWait.until("") {
@@ -79,6 +88,51 @@ enum CEFExtensionAPIChecks {
         }
         guard let native else { throw CEFError.script("Native extension API control window was not created.") }
         try await check(native, url: url, mustBeListed: true)
+    }
+    /// A desktop app for the fixture: Chromium starts it and it answers in native messaging's framing (a 32-bit
+    /// length, then JSON). Its host file goes in through `ChromiumNativeHosts`, as a browser's would on import.
+    static func writeNativeHost(extension directory: URL) throws {
+        let source = CEFSessions.root.appending(path: "FixtureHosts", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+        let program = source.appending(path: "echo-host")
+        try Data("""
+        #!/usr/bin/python3
+        import json, struct, sys
+        size = struct.unpack('<I', sys.stdin.buffer.read(4))[0]
+        message = json.loads(sys.stdin.buffer.read(size))
+        reply = json.dumps({'pong': message.get('ping')}).encode()
+        try:
+            sys.stdout.buffer.write(struct.pack('<I', len(reply)) + reply)
+            sys.stdout.buffer.flush()
+        except BrokenPipeError:
+            pass
+        """.utf8).write(to: program)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: program.path)
+        // An unpacked extension's ID comes from its folder's path; list both spellings of the temporary folder.
+        let paths = Set([directory.path, directory.resolvingSymlinksInPath().path, "/private" + directory.path])
+        let origins = paths.map { path -> String in
+            let digest = SHA256.hash(data: Data(path.utf8)).prefix(16)
+            let id = digest.flatMap { [$0 >> 4, $0 & 0xF] }.map { String(UnicodeScalar(UInt8(ascii: "a") + $0)) }.joined()
+            return "chrome-extension://\(id)/"
+        }
+        let manifest: [String: Any] = ["name": "app.ikago.fixture_echo", "description": "Ikago fixture", "path": program.path,
+                                       "type": "stdio", "allowed_origins": origins]
+        try JSONSerialization.data(withJSONObject: manifest).write(to: source.appending(path: "app.ikago.fixture_echo.json"))
+        guard ChromiumNativeHosts.adopt(from: source, into: CEFSessions.root) == 1 else { throw CEFError.script("The fixture's desktop app wasn't accepted.") }
+    }
+    private static func checkNativeMessaging(_ page: IKCEFPage) async throws {
+        let deadline = ContinuousClock.now + CEFWait.limit
+        while ContinuousClock.now < deadline {
+            let result = try? await CEFSmoke.method(page, "Runtime.evaluate", [
+                "expression": "document.documentElement.dataset.ikagoExtensionNative", "returnByValue": true])
+            if let encoded = (result?["result"] as? [String: Any])?["value"] as? String {
+                guard encoded.contains("\"pong\":\"ikago\"") else { throw CEFError.script("Native messaging failed: \(encoded)") }
+                print("CEF_NATIVE_MESSAGING_OK")
+                return
+            }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        throw CEFError.script("Native messaging fixture timed out.")
     }
     private static func check(_ page: IKCEFPage, url: String, mustBeListed: Bool) async throws {
         let deadline = ContinuousClock.now + CEFWait.limit

@@ -81,6 +81,8 @@ enum ParserFuzzChecks {
         // Firefox's saved addresses (autofill-profiles.json).
         let firefoxAutofill = Data(#"{"version":1,"addresses":[{"given-name":"A","family-name":"B","street-address":"1 Road\nFlat 2","address-level2":"Town","country":"GB"}],"creditCards":[{}]}"#.utf8)
 
+        let nativeHost = Data(#"{"name":"com.example.host","path":"/bin/cat","type":"stdio","allowed_origins":["chrome-extension://abcdefghijklmnopabcdefghijklmnop/"]}"#.utf8)
+
         var alive = 0
         var rng = MediaParserChecks.SeededRandom(seed: 0x1CA61)
         for index in 0..<iterations {
@@ -96,6 +98,7 @@ enum ParserFuzzChecks {
             _ = try? NoteFile.decode(mutate(notesFile, &rng))
             _ = HistoryStore.records(mutate(historyJournal, &rng))
             _ = try? AutofillImport.firefox(mutate(firefoxAutofill, &rng))
+            _ = ChromiumNativeHosts.host(mutate(nativeHost, &rng))
             if index % 10 == 0 { _ = HistoryStore.records(HistoryStore.frame((try? SealedStorage.seal(mutate(historyRecord, &rng))) ?? Data())) }
             _ = LiveFeedParser.parse(mutate(feed, &rng), base: feedBase)
             _ = LiveFeedParser.parse(mutate(atom, &rng), base: feedBase)
@@ -118,6 +121,7 @@ enum ParserFuzzChecks {
           && (try? NoteFile.decode(notesFile))?.first?.sticky?.y == 0.25
           && HistoryStore.records(historyJournal).first?.first?.visits == 3
           && (try? AutofillImport.firefox(firefoxAutofill))?.addresses.first?.line2 == "Flat 2"
+          && ChromiumNativeHosts.host(nativeHost) == "com.example.host"
           && (try? HomePhotoSource.parse(photoAnswer, endpoints: photoEndpoints).get())?.candidates.count == 1
           && LiveFeedParser.parse(feed, base: feedBase)?.count == 2 && LiveFeedParser.parse(atom, base: feedBase)?.count == 1
           && GitHubSearch.parse(search)?.count == 1 && LiveFeedDiscovery.feedURL(inHTML: linkPage, page: feedBase) != nil

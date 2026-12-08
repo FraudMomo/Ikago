@@ -86,6 +86,22 @@ enum AutofillImportChecks {
             let other = AutofillStore(directory: root.appending(path: "Unselected"))
             _ = await state.applyImport(data, selection: none, to: state.activeSpaceID, autofill: other)
             check(other.addresses.isEmpty && other.cards.isEmpty, "unselected addresses and cards stay out")
+
+            // Extensions' desktop-app connections, copied from a browser on import: only well-formed ones.
+            let hosts = root.appending(path: "Hosts"), chromium = root.appending(path: "Chromium")
+            try FileManager.default.createDirectory(at: hosts, withIntermediateDirectories: true)
+            func host(_ name: String, path: String = "/bin/cat", origins: [String] = ["chrome-extension://abcdefghijklmnopabcdefghijklmnop/"]) throws {
+                let manifest: [String: Any] = ["name": name, "path": path, "type": "stdio", "allowed_origins": origins]
+                try JSONSerialization.data(withJSONObject: manifest).write(to: hosts.appending(path: name.replacingOccurrences(of: "/", with: "-") + ".json"))
+            }
+            try host("com.example.good_host")
+            try host("../escape")
+            try host("com.example.missing", path: "/nonexistent/host")
+            try host("com.example.web", origins: ["https://example.com/"])
+            let found = ChromiumNativeHosts.collect(from: hosts)
+            check(found.count == 1 && ChromiumNativeHosts.install(found, into: chromium) == 1
+                  && FileManager.default.fileExists(atPath: chromium.appending(path: "NativeMessagingHosts/com.example.good_host.json").path),
+                  "desktop-app connections copy only well-formed hosts, by their own name")
         } catch { check(false, "autofill import fixture: \(error.localizedDescription)") }
         print("IKTEST autofillimportchecks \(failures == 0 ? "PASS" : "FAIL") failures=\(failures)")
     }

@@ -93,6 +93,7 @@ do {
         if AppIdentity.isTestBuild { IKCEFRuntime.usesMockKeychain = true }
         try CEFGoogleServices.prepare()
         try CEFSessions.clearScheduledData()
+        ChromiumNativeHosts.prepare(root: CEFSessions.root)
         try IKCEFRuntime.start(withArgc: CommandLine.argc, argv: CommandLine.unsafeArgv, root: CEFSessions.root,
                                helper: BrowserRuntime.helperExecutable, ready: {
             delegate.applicationWillFinishLaunching(Notification(name: NSApplication.willFinishLaunchingNotification))

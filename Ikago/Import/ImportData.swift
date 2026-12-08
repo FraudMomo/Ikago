@@ -54,6 +54,8 @@ struct BrowserImportData: Sendable {
     /// Saved addresses and payment cards (`AutofillImport`).
     var addresses: [AutofillAddress] = []
     var cards: [ImportedCard] = []
+    /// The browser's desktop-app connections for extensions (`ChromiumNativeHosts`), copied for Ikago's Chromium.
+    var nativeHosts: [Data] = []
     var notes: [String] = []
     var accessIssues: [String] = []
     /// Some data is in a place only Full Disk Access opens (Safari's container: its cookies and open tabs).
@@ -71,7 +73,7 @@ struct BrowserImportData: Sendable {
     mutating func merge(_ other: BrowserImportData) {
         bookmarks += other.bookmarks; history += other.history; tabs += other.tabs; cookies += other.cookies
         passwords += other.passwords; passwordsSkipped += other.passwordsSkipped
-        addresses += other.addresses; cards += other.cards
+        addresses += other.addresses; cards += other.cards; nativeHosts += other.nativeHosts
         notes += other.notes; accessIssues += other.accessIssues
         needsFullDiskAccess = needsFullDiskAccess || other.needsFullDiskAccess
         fromIkago = fromIkago || other.fromIkago
@@ -134,6 +136,8 @@ extension BrowserState {
         }
         var report = ImportReport()
         func plural(_ count: Int, _ text: String) -> String? { count > 0 ? "\(count) \(text)" : nil }
+        // Not data of the person's: what lets their extensions reach the desktop apps they already have.
+        if !data.nativeHosts.isEmpty { ChromiumNativeHosts.install(data.nativeHosts, into: CEFSessions.root) }
 
         if selection.bookmarks, !data.bookmarks.isEmpty {
             // Like Chrome: everything goes into one "Imported from …" folder with the source's own folders inside it.
