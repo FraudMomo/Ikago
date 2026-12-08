@@ -1,4 +1,6 @@
 import AppKit
+import LocalAuthentication
+import OSLog
 import SwiftUI
 
 /// The saved logins offered under a sign-in field, on either engine.
@@ -21,6 +23,9 @@ struct PasswordSuggestions: Equatable {
     var query = ""
     /// Usernames whose other sites are shown.
     var expanded: Set<String> = []
+    /// Touch ID right in the list (a Mac with Touch ID): the list's indicator shows this context, and touching the
+    /// sensor fills the highlighted row, with no Return or click first. nil: Return or a click asks as before.
+    var touch: LAContext?
 
     enum Row: Equatable, Identifiable {
         case generated(String)
@@ -140,6 +145,16 @@ final class PasswordSuggestionsPresenter {
     /// Reads what the sign-in field's username holds now, after the person types; nil when they type in a password field.
     private var readTyped: (@MainActor () async -> String?)?
     private var refresh: Task<Void, Never>?
+    /// The list's one Touch ID indicator, its header slot and the list that has finished appearing (`attachIndicator`).
+    private var indicator: (context: LAContext, view: NSView)?
+    private weak var slot: NSView?
+    private var shownList: UUID?
+    /// Touch ID's wait in the list: started, and how it ended (LAError codes only, nothing about the logins).
+    private static let log = Logger(subsystem: "app.ikago.browser", category: "password-list")
+    /// The Touch ID context being waited on, so the indicator appearing again doesn't ask twice.
+    private weak var listening: LAContext?
+    /// The touch that picked the last login, until the chooser takes it (`takeUnlocked`).
+    private var unlocked: LAContext?
     /// The list a click outside closed, so the same click on the key or field toggles it shut instead of reopening it.
     private var closedByClick: (window: ObjectIdentifier, anchor: CGRect, at: Date)?
 
@@ -157,16 +172,124 @@ final class PasswordSuggestionsPresenter {
             return .some(nil)
         }
         finish(nil)
+        unlocked?.invalidate()
+        unlocked = nil
         chrome = controller.chrome
         self.window = window
         pageResponder = window.firstResponder
         self.readTyped = readTyped
         var suggestions = PasswordSuggestions(anchor: anchor, logins: logins, site: site, generated: generated, typed: typed)
         if !suggestions.rowList.isEmpty { suggestions.selected = 0 }
-        controller.chrome.passwordSuggestions = suggestions
+        suggestions.touch = Self.touchContext()
+        // Touch ID waits once the list has fully appeared: its indicator cancels a wait while it isn't wholly visible.
+        let list = suggestions.id
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            controller.chrome.passwordSuggestions = suggestions
+            appeared(list)
+        } else {
+            withAnimation(.ikagoQuick, completionCriteria: .removed) {
+                controller.chrome.passwordSuggestions = suggestions
+            } completion: { [weak self] in
+                MainActor.assumeIsolated { self?.appeared(list) }
+            }
+        }
         install()
         return .some(await withCheckedContinuation { continuation = $0 })
     }
+
+    /// A context for the list's Touch ID indicator, when this Mac has Touch ID set up (never with the checks' test key).
+    private static func touchContext() -> LAContext? {
+        #if DEBUG
+        if touchForChecks { return LAContext() }
+        #endif
+        guard !SealedStorage.usesTestKey else { return nil }
+        let context = LAContext()
+        context.touchIDAuthenticationAllowableReuseDuration = 0
+        var error: NSError?
+        guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error) else { return nil }
+        return context
+    }
+
+    /// The list `list` has finished appearing.
+    private func appeared(_ list: UUID) {
+        guard chrome?.passwordSuggestions?.id == list else { return }
+        shownList = list
+        attachIndicator()
+    }
+
+    /// The header of list `list` has its place for the indicator in the window.
+    func slotReady(_ slot: NSView, list: UUID) {
+        guard chrome?.passwordSuggestions?.id == list else { return }
+        self.slot = slot
+        attachIndicator()
+    }
+
+    /// Puts the one indicator in the header of the list on screen, with the list's context, and starts its wait: only
+    /// once the list has appeared and its header is in the window. A new context gets a new indicator, the old one
+    /// leaving first.
+    private func attachIndicator() {
+        guard let suggestions = chrome?.passwordSuggestions, shownList == suggestions.id, let slot, slot.window != nil,
+              let touch = suggestions.touch else { return }
+        if let indicator, indicator.context === touch, indicator.view.superview === slot { return }
+        indicator?.view.removeFromSuperview()
+        let view = TouchIDIndicator.make(touch)
+        slot.addSubview(view)
+        indicator = (touch, view)
+        listen(touch)
+    }
+
+    /// The list's indicator is on screen: wait for a touch on the sensor, shown by the indicator rather than the system's
+    /// dialog (`LAAuthenticationView`). A touch fills the row highlighted at that moment.
+    private func listen(_ context: LAContext) {
+        guard listening !== context else { return }
+        listening = context
+        Task { @MainActor [weak self] in
+            Self.log.info("Touch ID: waiting for a touch")
+            do { try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "fill a saved password") } catch {
+                Self.log.info("Touch ID: wait ended, code \((error as NSError).code, privacy: .public)")
+                #if DEBUG
+                self?.waitEndedForCheck = (error as NSError).code
+                #endif
+                return  // closed, or Touch ID failed: Return and clicks still ask as before
+            }
+            guard let self, self.chrome?.passwordSuggestions?.touch === context else { return context.invalidate() }
+            self.touched(context)
+        }
+    }
+
+    /// The sensor was touched: fill the highlighted row with that touch.
+    private func touched(_ context: LAContext) {
+        guard let suggestions = chrome?.passwordSuggestions, let index = suggestions.selected,
+              suggestions.rowList.indices.contains(index) else { return }
+        switch suggestions.rowList[index] {
+        case .generated: finish(.generated)
+        case .login(let login, _), .member(let login):
+            unlocked = context
+            finish(.login(login))
+        }
+    }
+
+    /// The touch that picked the login just returned, if the sensor picked it: reading its password then asks nothing
+    /// more. Taken once.
+    func takeUnlocked() -> LAContext? {
+        defer { unlocked = nil }
+        return unlocked
+    }
+
+    #if DEBUG
+    /// Lists get a Touch ID context even with the checks' key, as on a Mac with Touch ID.
+    static var touchForChecks = false
+    /// How the last wait for a touch ended (an LAError code), for checks.
+    var waitEndedForCheck: Int?
+    /// The context the list waits on for a touch, for checks.
+    var listeningForCheck: LAContext? { listening }
+
+    /// The sensor touched, for checks (no finger on the test machine): fills the highlighted row as a touch would.
+    func touchForCheck() {
+        if chrome?.passwordSuggestions?.touch == nil { chrome?.passwordSuggestions?.touch = LAContext() }
+        if let context = chrome?.passwordSuggestions?.touch { touched(context) }
+    }
+    #endif
 
     private static func same(_ a: CGRect, _ b: CGRect) -> Bool { abs(a.minX - b.minX) < 1 && abs(a.minY - b.minY) < 1 }
 
@@ -218,6 +341,14 @@ final class PasswordSuggestionsPresenter {
         observers = []
         // The search field had the keyboard: give it back to the page, so a fill lands in the focused field.
         if let window, chrome?.passwordSuggestions != nil, isSearching(in: window), let pageResponder { window.makeFirstResponder(pageResponder) }
+        // A touch not used for this pick ends with the list: its wait is cancelled, and it can unlock nothing later.
+        if let touch = chrome?.passwordSuggestions?.touch, touch !== unlocked { touch.invalidate() }
+        listening = nil
+        // Gone before the list fades out, so the next list's indicator is the only one in the window.
+        indicator?.view.removeFromSuperview()
+        indicator = nil
+        slot = nil
+        shownList = nil
         chrome?.passwordSuggestions = nil
         let pending = continuation
         continuation = nil

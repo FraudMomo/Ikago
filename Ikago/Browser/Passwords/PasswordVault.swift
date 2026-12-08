@@ -195,20 +195,25 @@ final class PasswordVault {
 
     // MARK: Reading a password
 
-    /// Asks for Touch ID (or the Mac's password) for this one use, then decrypts. Never cached.
-    func password(for login: Login, reason: String) async throws -> String {
+    /// Asks for Touch ID (or the Mac's password) for this one use, then decrypts. Never cached. `unlocked`: a context the
+    /// person already confirmed for this fill (a touch in the login list), used once and then invalidated.
+    func password(for login: Login, reason: String, unlocked: LAContext? = nil) async throws -> String {
         loadIfNeeded(force: true)
         guard let key, let current = logins.first(where: { $0.id == login.id }) else {
             throw Failure(errorDescription: "This password is no longer saved.")
         }
         let password: String
         if usesTestKey {
+            unlocked?.invalidate()
             password = try Self.decrypt(current, with: P256.KeyAgreement.PrivateKey(rawRepresentation: key))
         } else {
-            let context = LAContext()
-            context.touchIDAuthenticationAllowableReuseDuration = 0
-            do { try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) } catch {
-                throw Failure(errorDescription: nil)  // cancelled or failed: nothing to report
+            let context: LAContext
+            if let unlocked { context = unlocked } else {
+                context = LAContext()
+                context.touchIDAuthenticationAllowableReuseDuration = 0
+                do { try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) } catch {
+                    throw Failure(errorDescription: nil)  // cancelled or failed: nothing to report
+                }
             }
             defer { context.invalidate() }
             let enclaveKey = try SecureEnclave.P256.KeyAgreement.PrivateKey(dataRepresentation: key, authenticationContext: context)

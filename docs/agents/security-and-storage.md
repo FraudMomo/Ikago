@@ -33,7 +33,14 @@
 - **Engine suggestions** keep two optional preferences (`suggestsWebKit`, `siteSuggestionsOff`): a list of registrable sites,
   never an address or page. Private windows save neither; their "don't ask" (the card's ×) lasts for the window.
 - **Passwords.** Two sources (`PasswordSource`): Apple Passwords on WebKit, or Ikago's own `PasswordVault`, where each
-  password is sealed to a Secure Enclave key that needs Touch ID per fill. On Chromium, Chromium's own password manager and Autofill (`credentials_enable_service`,
+  password is sealed to a Secure Enclave key that needs Touch ID per fill. On a Mac with Touch ID the login list shows
+  the system's indicator (`LAAuthenticationView`, paired with the list's own `LAContext`): a touch fills the highlighted
+  row, no Return first, and that context unlocks that one password (`PasswordSuggestionsPresenter.takeUnlocked`, then
+  invalidated). Closing the list invalidates it, so a touch can't fill later. `LAAuthenticationView` cancels its wait
+  (LAError -4) unless it is wholly visible, and AppKit allows one per window (a second one traps). So the presenter
+  owns the one indicator: it goes into the header's `TouchIDSlot` only once the list has fully appeared (the appear
+  animation's `.removed` completion), a new context replaces it (old one out first), and it leaves before the list
+  fades out. The wait's start and end (LAError code only) go to the `password-list` log. Without Touch ID, Return or a click asks as before. On Chromium, Chromium's own password manager and Autofill (`credentials_enable_service`,
   `autofill.profile_enabled`, which also drives Autocomplete, the list of values once typed into a field, and
   `autofill.credit_card_enabled`) are set off on every launch (`IKCEFSecurity` `Apply`), or Chromium's popup showed
   over Ikago's list; `chromiumFillsOff` in its snapshot reports it. `PasswordKeyScript` and `FormFillScript`

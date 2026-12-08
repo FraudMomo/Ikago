@@ -1,5 +1,6 @@
 #if DEBUG
 import AppKit
+import LocalAuthentication
 import IOBluetooth
 import SwiftUI
 import WebKit
@@ -670,6 +671,11 @@ enum TestDriver {
                 let field = NSRect(x: content.bounds.midX - 160, y: content.bounds.height - 260, width: 320, height: 36)
                 Task { _ = await PasswordSuggestionsPresenter.shared.present(logins, site: "example.com", anchor: field, in: window) }
                 try? await Task.sleep(for: .milliseconds(400))
+                // The real Touch ID indicator, as on a Mac with Touch ID (test runs leave it off): it shows, and is
+                // closed with the list.
+                if LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil) {
+                    c.chrome.passwordSuggestions?.touch = LAContext()
+                }
                 PasswordSuggestionsPresenter.shared.select(1)
                 try? await Task.sleep(for: .milliseconds(600))
                 print("IKTEST passwordlist \(PeekShot.measure(content, window: window, save: arg))")

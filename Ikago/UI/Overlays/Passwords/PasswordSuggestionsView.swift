@@ -1,3 +1,5 @@
+import LocalAuthentication
+import LocalAuthenticationEmbeddedUI
 import SwiftUI
 
 /// The list of saved logins under a sign-in field: the site and a close button above, a search field when there are
@@ -54,8 +56,15 @@ struct PasswordSuggestionsView: View {
     private var header: some View {
         HStack(spacing: 6) {
             Text(suggestions.site).font(.system(size: 12, weight: .semibold)).foregroundStyle(colors.text).lineLimit(1)
-            Image(systemName: "touchid").font(.system(size: 11)).foregroundStyle(colors.tertiary)
-                .help("Each fill asks for Touch ID or your Mac password")
+            if suggestions.touch != nil {
+                TouchIDSlot(list: suggestions.id, context: suggestions.touch.map(ObjectIdentifier.init))
+                    .frame(width: TouchIDIndicator.size, height: TouchIDIndicator.size)
+                    .help("Touch ID fills the highlighted login")
+                    .accessibilityLabel("Touch ID fills the highlighted login")
+            } else {
+                Image(systemName: "touchid").font(.system(size: 11)).foregroundStyle(colors.tertiary)
+                    .help("Each fill asks for Touch ID or your Mac password")
+            }
             Spacer(minLength: 8)
             ChromeButton(symbol: "xmark", help: "Close", colors: colors, size: 20, iconSize: 9, glass: false) { presenter.dismiss() }
         }
@@ -80,9 +89,14 @@ struct PasswordSuggestionsView: View {
         RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(suggestions.selected == index ? colors.hover : .clear)
     }
 
+    /// On the highlighted row: Return fills it, and so does Touch ID when the list has it.
     private func returnMark(_ index: Int) -> some View {
-        Image(systemName: "return").font(.system(size: 10, weight: .semibold)).foregroundStyle(colors.tertiary)
-            .opacity(suggestions.selected == index ? 1 : 0)
+        HStack(spacing: 5) {
+            if suggestions.touch != nil { Image(systemName: "touchid").font(.system(size: 11)) }
+            Image(systemName: "return").font(.system(size: 10, weight: .semibold))
+        }
+        .foregroundStyle(colors.tertiary)
+        .opacity(suggestions.selected == index ? 1 : 0)
     }
 
     private func monogram(_ text: String, color: Color, size: CGFloat = 28) -> some View {
@@ -170,5 +184,53 @@ struct PasswordSuggestionsView: View {
         .buttonStyle(.plain)
         .onHover { inside in if inside { presenter.select(index) } }
         .accessibilityLabel("Fill \(login.username) for \(login.site)")
+    }
+}
+
+/// Where the list's Touch ID indicator goes in the header. The presenter puts it there (`attachIndicator`), since
+/// AppKit allows one indicator per window and a list fading out still holds its header while the next fades in.
+private struct TouchIDSlot: NSViewRepresentable {
+    let list: UUID
+    /// The list's context, so a new one reaches the presenter.
+    let context: ObjectIdentifier?
+
+    final class Slot: NSView {
+        var list: UUID?
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if window != nil, let list { PasswordSuggestionsPresenter.shared.slotReady(self, list: list) }
+        }
+    }
+
+    func makeNSView(context: Context) -> Slot {
+        let slot = Slot(frame: NSRect(x: 0, y: 0, width: TouchIDIndicator.size, height: TouchIDIndicator.size))
+        slot.list = list
+        return slot
+    }
+
+    func updateNSView(_ slot: Slot, context: Context) {
+        slot.list = list
+        if slot.window != nil { PasswordSuggestionsPresenter.shared.slotReady(slot, list: list) }
+    }
+}
+
+/// The system's Touch ID indicator (`LAAuthenticationView`), paired with the list's context: while it shows, a touch on
+/// the sensor is read here rather than in the system's dialog. It watches whether it can be seen, and a wait started
+/// while it can't (the list still fading in) is cancelled at once; AppKit allows one per window. It comes at 32 points,
+/// too big for the header, so its container's layer draws it at `size` (SwiftUI's scaling hid it, and AppKit's bounds
+/// scaling left it at 32).
+@MainActor
+enum TouchIDIndicator {
+    static let size: CGFloat = 20
+    private static let natural: CGFloat = 32
+
+    static func make(_ context: LAContext) -> NSView {
+        let holder = NSView(frame: NSRect(x: 0, y: 0, width: size, height: size))
+        holder.wantsLayer = true
+        let indicator = LAAuthenticationView(context: context, controlSize: .small)
+        indicator.frame = NSRect(x: 0, y: 0, width: natural, height: natural)
+        holder.addSubview(indicator)
+        holder.layer?.sublayerTransform = CATransform3DMakeScale(size / natural, size / natural, 1)
+        return holder
     }
 }

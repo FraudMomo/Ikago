@@ -1,4 +1,5 @@
 import AppKit
+import LocalAuthentication
 
 /// Which store fills passwords. Apple Passwords works only through WebKit's AutoFill panel.
 enum PasswordSource: String {
@@ -70,7 +71,8 @@ enum PasswordChooser {
         switch pick {
         case .generated: return .generated(password)
         case .login(let login):
-            guard let secret = try? await PasswordVault.shared.password(for: login, reason: "fill your password for \(login.site)")
+            guard let secret = try? await PasswordVault.shared.password(for: login, reason: "fill your password for \(login.site)",
+                                                                       unlocked: PasswordSuggestionsPresenter.shared.takeUnlocked())
             else { return nil }
             return .login(username: login.username, password: secret)
         }
@@ -106,10 +108,12 @@ enum PasswordChooser {
                        readTyped: (@MainActor () async -> String?)? = nil) async -> (username: String, password: String)? {
         guard offers(for: url), let host = url.host else { return nil }
         let logins = PasswordVault.shared.matches(for: host)
-        guard let login = await pick(from: logins, site: PasswordVault.site(host), in: view, field: field, typed: typed, readTyped: readTyped)
+        guard let (login, unlocked) = await pick(from: logins, site: PasswordVault.site(host), in: view, field: field, typed: typed,
+                                                 readTyped: readTyped)
         else { return nil }
         do {
-            let password = try await PasswordVault.shared.password(for: login, reason: "fill your password for \(PasswordVault.site(host))")
+            let password = try await PasswordVault.shared.password(for: login, reason: "fill your password for \(PasswordVault.site(host))",
+                                                                   unlocked: unlocked)
             return (login.username, password)
         } catch {
             if let message = (error as? LocalizedError)?.errorDescription { NSLog("Ikago passwords: %@", message) }
@@ -118,9 +122,9 @@ enum PasswordChooser {
     }
 
     private static func pick(from logins: [PasswordVault.Login], site: String, in view: NSView, field: NSRect?, typed: String,
-                             readTyped: (@MainActor () async -> String?)?) async -> PasswordVault.Login? {
+                             readTyped: (@MainActor () async -> String?)?) async -> (PasswordVault.Login, LAContext?)? {
         #if DEBUG || IKAGO_CHECKS
-        if SealedStorage.picksFirstChoice { return logins.first }  // unattended checks can't use a menu
+        if SealedStorage.picksFirstChoice { return logins.first.map { ($0, nil) } }  // unattended checks can't use a menu
         #endif
         guard let window = view.window else { return nil }
         let anchor: NSRect
@@ -130,10 +134,10 @@ enum PasswordChooser {
         }
         if let shown = await PasswordSuggestionsPresenter.shared.present(logins, site: site, anchor: anchor, in: window,
                                                                           typed: typed, readTyped: readTyped) {
-            if case .login(let login)? = shown { return login }
+            if case .login(let login)? = shown { return (login, PasswordSuggestionsPresenter.shared.takeUnlocked()) }
             return nil
         }
-        return menuPick(from: logins, in: view)
+        return menuPick(from: logins, in: view).map { ($0, nil) }
     }
 
     /// A native menu at the pointer, for windows without Ikago's chrome.

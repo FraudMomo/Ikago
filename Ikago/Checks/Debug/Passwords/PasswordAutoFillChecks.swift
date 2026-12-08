@@ -1,5 +1,6 @@
 #if DEBUG
 import AppKit
+import LocalAuthentication
 import WebKit
 
 /// The sign-in key: which fields show it, that only a trusted click reaches native code, and
@@ -105,6 +106,52 @@ enum PasswordAutoFillChecks {
         check(elsewhere as? Bool == false && afterElsewhere as? String == "", "a login unlocked for another origin never fills this page")
         state.browserPreferences.passwordSource = nil
         try? PasswordVault.shared.deleteAll()
+
+        // Touch ID in the list: a touch fills whichever row is highlighted (by hover or the arrows), with no Return or
+        // click first, and hands its touch on so the password asks nothing more. The test machine has no finger, so
+        // the touch is simulated; the list shows the real indicator only on a Mac with Touch ID.
+        if let window = browser.window, let content = window.contentView {
+            let presenter = PasswordSuggestionsPresenter.shared
+            let logins = ["first@example.com", "second@example.com"].map {
+                PasswordVault.Login(id: UUID(), site: "example.com", title: nil, username: $0, secret: Data(), created: 0)
+            }
+            let field = NSRect(x: content.bounds.midX - 160, y: content.bounds.height - 260, width: 320, height: 36)
+            let shown = Task { await presenter.present(logins, site: "example.com", anchor: field, in: window) }
+            try? await Task.sleep(for: .milliseconds(300))
+            check(browser.chrome.passwordSuggestions?.touch == nil, "with the checks' key the list keeps Return and clicks only")
+            presenter.select(1)
+            presenter.touchForCheck()
+            let picked = await shown.value
+            let unlocked = presenter.takeUnlocked()
+            check(picked == .some(.login(logins[1])) && unlocked != nil && browser.chrome.passwordSuggestions == nil,
+                  "a touch fills the highlighted login and hands its touch on")
+            check(presenter.takeUnlocked() == nil, "a touch unlocks one fill only")
+            unlocked?.invalidate()
+
+            // The list waits for a touch as soon as it shows, and again with each new context (a list shown again).
+            let again = Task { await presenter.present(logins, site: "example.com", anchor: field, in: window) }
+            try? await Task.sleep(for: .milliseconds(300))
+            let first = LAContext(), second = LAContext()
+            browser.chrome.passwordSuggestions?.touch = first
+            try? await Task.sleep(for: .milliseconds(300))
+            check(presenter.listeningForCheck === first, "the list waits for a touch as soon as it shows")
+            browser.chrome.passwordSuggestions?.touch = second
+            try? await Task.sleep(for: .milliseconds(300))
+            check(presenter.listeningForCheck === second, "a new Touch ID context gets its own wait")
+            presenter.dismiss()
+            _ = await again.value
+
+            // As on a Mac with Touch ID: the list comes with its context, and the wait lasts while the list shows.
+            PasswordSuggestionsPresenter.touchForChecks = true
+            presenter.waitEndedForCheck = nil
+            let real = Task { await presenter.present(logins, site: "example.com", anchor: field, in: window) }
+            try? await Task.sleep(for: .milliseconds(800))
+            print("IKTEST touchwait listening=\(presenter.listeningForCheck != nil) ended=\(presenter.waitEndedForCheck.map(String.init) ?? "nil")")
+            check(presenter.listeningForCheck != nil && presenter.waitEndedForCheck == nil, "a list shown with Touch ID keeps waiting for a touch")
+            presenter.dismiss()
+            _ = await real.value
+            PasswordSuggestionsPresenter.touchForChecks = false
+        }
 
         state.browserPreferences.passwordAutoFill = false
         BrowserSecurity.shared.apply(state.browserPreferences)
