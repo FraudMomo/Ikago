@@ -33,6 +33,9 @@
 - **Test builds.** `scripts/install_test.sh` installs `/Applications/Ikago Test.app`, signed like the real Ikago but
   with its own app ID (`app.ikago.browser.test`), data folder, protected container and Keychain key (`AppIdentity`):
   it starts empty, never reads or changes the person's Ikago, and both can be open at once. It never updates itself.
+  Chromium names its Keychain key "Chromium Safe Storage" in every app, so Ikago Test's Chromium uses the mock keychain
+  (its data stays in its own protected container); with the real one it read Ikago's key and macOS asked for the
+  password on every launch.
 - **Crash reports** (`App/CrashReports.swift`) never send anything.
   - `Running.json` stays in the data folder while Ikago runs, and an `atexit` handler removes it.
   - If it's still there at the next launch, a card asks whether to report it (`CrashReportCard`).

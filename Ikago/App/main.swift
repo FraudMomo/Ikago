@@ -87,6 +87,10 @@ do {
         // Debug test runs keep Chromium's data in a temporary folder: they never touch the login keychain.
         IKCEFRuntime.usesMockKeychain = ProcessInfo.processInfo.environment["IKAGO_TEST_MODE"] != nil
         #endif
+        // Chromium names its Keychain key "Chromium Safe Storage" whatever app runs it, so Ikago Test would read the
+        // installed Ikago's key, and macOS asked for the password on every launch. Its Chromium data stays in its own
+        // protected container.
+        if AppIdentity.isTestBuild { IKCEFRuntime.usesMockKeychain = true }
         try CEFGoogleServices.prepare()
         try CEFSessions.clearScheduledData()
         try IKCEFRuntime.start(withArgc: CommandLine.argc, argv: CommandLine.unsafeArgv, root: CEFSessions.root,
