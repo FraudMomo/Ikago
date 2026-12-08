@@ -42,6 +42,8 @@ enum MenuSymbol {
     static let hide = "eye.slash"
     static let show = "eye"
     static let delete = "trash"
+    // Chats
+    static let chats = "bubble.left.and.bubble.right"
     // Agents
     static let agent = "sparkles"
     static let stopAgent = "stop.circle"

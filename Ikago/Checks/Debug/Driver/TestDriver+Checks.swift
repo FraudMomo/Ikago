@@ -28,6 +28,8 @@ extension TestDriver {
         case "sidebardrag":  // <seed>: one random drag in the sidebar's list, when it is on screen (crash walks)
             await OutlineDragRig(c)?.randomDrag(seed: UInt64(arg) ?? 1)
         case "reopenchecks": ReopenChecks.run(c)
+        case "chatschecks": await ChatsChecks.run(c)
+        case "chatsdemo": ChatsChecks.demo(c, arg)  // <full|rail|top[,tabrow]>[,top|above|bottom][,folded][,hidden]: eight sleeping chats, for windowshots
         case "attentionchecks": await AttentionChecks.run(c, base: arg)
         case "attentiondemo": AttentionChecks.demo(c, news: arg == "news")  // tabs with each kind of news, for windowshots: open them, then "news"
         case "settingsshot":

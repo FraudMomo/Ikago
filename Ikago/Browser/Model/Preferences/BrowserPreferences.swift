@@ -26,6 +26,13 @@ struct BrowserPreferences: Codable, Equatable {
     var suggestsWebKit: Bool? = nil
 
     var showPinnedGrid: Bool? = nil
+    /// The Chats section (`BrowserState+Chats`): where it sits (`ChatsPosition`; unset: below Essentials), whether it is
+    /// folded to its header, and whether it is hidden. Unset: shown, open.
+    var chatsPosition: ChatsPosition? = nil
+    var chatsCollapsed: Bool? = nil
+    var chatsHidden: Bool? = nil
+    /// The section on a soft card of its own, header and chats alike. Unset: no card.
+    var chatsCard: Bool? = nil
     /// The empty Essentials' "Drag tabs here" box was closed: no box until a tab is pinned there or it's shown again.
     var hidesEmptyEssentialsHint: Bool? = nil
     /// Essentials columns, three or four. Unset: three.

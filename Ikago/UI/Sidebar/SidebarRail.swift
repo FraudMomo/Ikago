@@ -14,7 +14,7 @@ struct SidebarRail: View {
     var magnified = false
     /// Show Names uses the same tiles, with room for their names beside the icons.
     var namedWidth: CGFloat?
-    private var isCopy: Bool { magnified || namedWidth != nil }
+    var isCopy: Bool { magnified || namedWidth != nil }
     /// This rail for the hover effects (`RailHover`): where its tiles measure themselves (the rail, and its list's own
     /// host), kept apart from any other rail on screen.
     @State private var surface = RailSurface()
@@ -148,7 +148,7 @@ struct SidebarRail: View {
 
     /// Magnify's islands and grown buttons are the hover state: a tile's own hover fill (a second source, kept by
     /// SwiftUI's hover, which AppKit doesn't always end) stays out of the way.
-    private var quietHover: Bool { magnified || effect == .magnify }
+    var quietHover: Bool { magnified || effect == .magnify }
 
     /// Magnify's copy leaves the rail's buttons out: the rail's own show through around its tiles. Show Names' copy draws
     /// them, its panel lying over the rail's; the pointer still goes through to the rail's own (`RailHoverModel.buttons`).
@@ -290,6 +290,8 @@ struct SidebarRail: View {
                     tile(symbol: "plus", label: "New Tab", colors: colors) { commands?.newTab() }
                 }
             })
+        case .chats:
+            return AnyView(chatsCell(colors: colors))
         case .essentials:
             return AnyView(EmptyView())
         }
@@ -299,6 +301,7 @@ struct SidebarRail: View {
     private func railCells(_ colors: Palette, model: RailHoverModel) -> OutlineRailCells {
         let state = state
         let rowsAbove = hasItemsAboveNewTab
+        let chatsHeight = ChatsLayout.railHeight(state)
         return OutlineRailCells(
             // Built in a view's body, so a cell follows what it reads (New Tab shown, the handle): built once as the outline
             // asked for the row, it kept the New Tab tile after Top Tabs took it away and the row shrank, cutting it.
@@ -308,6 +311,7 @@ struct SidebarRail: View {
                 case .tabs(let ids): CGFloat(ids.count) * 36 + CGFloat(max(0, ids.count - 1)) * 4
                 case .group: 36
                 case .divider: (SidebarOutlineList.showsNewTab(state) ? 32 : 0) + (rowsAbove ? RailSectionHandle.height + 4 : 0)
+                case .chats: chatsHeight
                 case .essentials: 0
                 }
             },
@@ -317,6 +321,8 @@ struct SidebarRail: View {
                 let groups = state.showsGroupsInSidebar
                 @MainActor func keep(_ rows: [SidebarOutline.Row]) -> [SidebarOutline.Row] {
                     rows.compactMap { row in
+                        // The Chats section stays in the rail whatever the pins do: it has its own handle.
+                        if row.isChats { return row }
                         if row.groupID != nil {
                             guard groups else { return nil }
                             var row = row
@@ -368,7 +374,7 @@ struct SidebarRail: View {
     /// A tab's tile. In the list (`listed`) the list takes its clicks and drags (select, lift and move); Essentials are
     /// buttons with their own drags.
     @ViewBuilder
-    private func tabTile(_ tab: TabItem, colors: Palette, essential: Bool = false, listed: Bool = false) -> some View {
+    func tabTile(_ tab: TabItem, colors: Palette, essential: Bool = false, listed: Bool = false) -> some View {
         let active = tab.id == state.activeTabID
         let accessoryCount = [tab.isUnloaded, tab.cameraActive, tab.microphoneActive, tab.isPlayingAudio || tab.isMuted].filter { $0 }.count
         let face = railIcon(tab.displayTitle, colors: colors, trailing: 28 + CGFloat(accessoryCount) * 22,
@@ -420,7 +426,7 @@ struct SidebarRail: View {
     }
 
     /// A tile's icon in its 36 pt box. Its name shows on hover, or in Magnify's tab row (`RailMagnifyRow`).
-    @ViewBuilder private func railIcon<Icon: View>(_ name: String? = nil, colors: Palette, trailing: CGFloat = 8,
+    @ViewBuilder func railIcon<Icon: View>(_ name: String? = nil, colors: Palette, trailing: CGFloat = 8,
                                                 weight: Font.Weight = .regular, dimmed: Bool = false, detail: String? = nil,
                                                 @ViewBuilder _ icon: () -> Icon) -> some View {
         if let namedWidth, let name {
@@ -618,7 +624,7 @@ private struct RailTileExtras: ViewModifier {
 }
 
 /// A list tile's faint fill under the pointer (the list takes its clicks, so there is no pressed state).
-private struct RailTileHover: ViewModifier {
+struct RailTileHover: ViewModifier {
     let colors: Palette
     var quiet = false
     var named = false

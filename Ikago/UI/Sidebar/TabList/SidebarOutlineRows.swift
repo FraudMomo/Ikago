@@ -140,7 +140,7 @@ final class SidebarOutlineTable: NSOutlineView {
         let movable = rowIndexes.allSatisfy { row in
             guard let node = item(atRow: row) as? OutlineNode else { return false }
             switch node.row.kind {
-            case .tabs, .group: return true
+            case .tabs, .group, .chats: return true
             case .divider, .essentials: return false
             }
         }
@@ -257,6 +257,8 @@ final class OutlineHostingCell: NSTableCellView {
     /// Icon sidebar tiles: the tile's body is the outline's (select, drag); its sound badge at the corner is its own.
     var railInset: CGFloat?
     var namedRail = false
+    /// The Chats row's room above its card, read when it is hit (`ChatsLayout.lead`): it changes with the section's place.
+    var chatsLead: () -> CGFloat = { 0 }
     /// The Agents group's header: its Hide button at the trailing end is its own, as a tab's close button is.
     var hasTrailingControl = false
     var root: AnyView = AnyView(EmptyView()) { didSet { host.rootView = root } }
@@ -314,6 +316,11 @@ final class OutlineHostingCell: NSTableCellView {
                 } else if corner && local.x > railInset + 22 { return hit }
             }
             if namedRail, hasTrailingControl, local.x > bounds.width - railInset - 60 { return hit }
+            // The Chats section: its header is the list's (fold, move), its tiles their own.
+            if case .chats = kind {
+                let header = isFlipped ? local.y < ChatsLayout.railTile : local.y > bounds.height - ChatsLayout.railTile
+                return header ? nil : hit
+            }
             if case .divider = kind { return hit }
             return nil
         }
@@ -323,6 +330,13 @@ final class OutlineHostingCell: NSTableCellView {
             let local = convert(point, from: superview)
             let band = isFlipped ? local.y < SidebarEssentials.band : local.y > bounds.height - SidebarEssentials.band
             return band ? nil : hit
+        }
+        if case .chats = kind {
+            let local = convert(point, from: superview)
+            let top = chatsLead() + ChatsLayout.header
+            let header = isFlipped ? local.y < top : local.y > bounds.height - top
+            // The header's New Chat button, at its trailing end, is the row's own.
+            return header && local.x <= bounds.width - insets.trailing - ChatsLayout.header ? nil : hit
         }
         // The row's own controls live at its trailing end (close, mute, camera, the group's count).
         let local = convert(point, from: superview)

@@ -32,7 +32,10 @@ struct SidebarTopTabs: View {
         let items = entries.compactMap(\.item)
         // Without the rail, pinned tabs lead the row as icon-only tabs, so the tabs never depend on the sidebar.
         let pins = state.pinsInTabRow ? state.pinnedTabs : []
-        let pinsWidth = CGFloat(pins.count) * Self.pinnedWidth
+        // The Chats section leads the row after the pins when they do (`chatsInTabRow`): its chip, then its chats.
+        let chats = state.chatsInTabRow && !state.chatTabs.isEmpty ? state.chatTabs : []
+        let chatTiles = state.chatsHidden || state.chatsCollapsed ? [] : chats
+        let pinsWidth = CGFloat(pins.count + chatTiles.count + (chats.isEmpty ? 0 : 1)) * Self.pinnedWidth
         let chipsWidth = entries.reduce(CGFloat(0)) { total, entry in
             if case .chip(let folder, _) = entry { return total + Self.chipSlot(folder, state: state) }
             return total
@@ -68,6 +71,10 @@ struct SidebarTopTabs: View {
                 ScrollView(.horizontal) {
                     HStack(spacing: 0) {
                         ForEach(pins) { tab in pinnedTab(tab, colors: colors).recordLayout("top-tab-\(tab.id)").tabSlot() }
+                        if !chats.isEmpty {
+                            chatsChip(colors: colors).tabSlot()
+                            ForEach(chatTiles) { tab in chatTab(tab, colors: colors).recordLayout("top-tab-\(tab.id)").tabSlot() }
+                        }
                         ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
                             switch entry {
                             case .chip(let folder, let count):
@@ -132,7 +139,7 @@ struct SidebarTopTabs: View {
         // The strip is the window's surface, the Space's color: light or dark by that color, as the sidebar is.
         .environment(\.colorScheme, colors.surfaceIsDark ? .dark : .light)
         .stripDrop(state: state, chrome: chrome)
-        .tabStripMotion(TabMotionKey(ids: pins.map(\.id) + entries.map(\.id), held: heldWidth != nil), space: state.activeSpaceID, reduceMotion: reduceMotion)
+        .tabStripMotion(TabMotionKey(ids: pins.map(\.id) + (chats.isEmpty ? [] : ["chats"] + chatTiles.map(\.id)) + entries.map(\.id), held: heldWidth != nil), space: state.activeSpaceID, reduceMotion: reduceMotion)
     }
 
     static let pinnedWidth: CGFloat = 44
@@ -192,6 +199,35 @@ struct SidebarTopTabs: View {
         .help(tab.displayTitle)
         .tabPeek(tab, commands: commands)
         .tabInteractions(tab, state: state, chrome: chrome, commands: commands)
+    }
+
+    /// A chat in the tab row: a pinned tab's icon tab, on a quiet wash of its site's color.
+    private func chatTab(_ tab: TabItem, colors: Palette) -> some View {
+        let wash = ChatSites.tint(of: tab.url).map { Color(hex: $0) } ?? colors.text
+        return pinnedTab(tab, colors: colors)
+            .background { TabRowStyle.pill.fill(wash.opacity(colors.isDark ? 0.18 : 0.12)).padding(TabRowStyle.pillInset) }
+    }
+
+    /// The Chats section's tab in the row: its glyph (dimmed while the section is hidden) with the chats' news while it is
+    /// folded. A click folds the section, or shows it when hidden; its menu hides and moves it.
+    private func chatsChip(colors: Palette) -> some View {
+        let hidden = state.chatsHidden, open = !state.chatsCollapsed
+        let news = state.chatsAttention
+        let label = hidden ? "Show Chats" : open ? "Collapse Chats" : "Expand Chats"
+        return AttachedTab(width: Self.pinnedWidth, active: false, colors: colors, style: TabRowStyle(state)) { _ in
+            ChatsGlyph(size: 20).opacity(hidden ? 0.4 : 1)
+                .overlay(alignment: .topTrailing) {
+                    if !hidden && !open && news != .none { AttentionBadge(attention: news).recordLayout("attention-chats-header").offset(x: 6, y: -5) }
+                }
+        }
+        .onTapGesture { withAnimation(.ikago) { if hidden { state.setChatsHidden(false) } else { state.setChatsCollapsed(open) } } }
+        .contextMenu { ChatsSectionMenu(state: state) }
+        .help(label)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(hidden ? "Chats hidden" : "Chats")
+        .accessibilityValue(hidden ? "" : open ? "expanded" : "collapsed" + (news.spokenLabel.map { ", \($0)" } ?? ""))
+        .accessibilityAddTraits(.isButton)
+        .recordLayout("top-chats-chip")
     }
 
     private static func slots(of item: TabListItem) -> CGFloat {

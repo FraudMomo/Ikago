@@ -99,6 +99,12 @@ struct TabRowView: View {
     let colors: Palette
     weak var commands: BrowserCommands?
     var namedRail = false
+    /// A chat's last use (`ChatRow`): shown at the row's end at rest, where the close button comes on hover.
+    var time: Date? = nil
+    /// A sleeping tab is dimmed with a moon; a chat (`ChatRow`) looks the same asleep or awake, like an app's list.
+    var marksSleep = true
+    /// A row of a list that packs its rows close (the Chats section): a little shorter.
+    var height: CGFloat = 34
     @State private var hovering = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -119,11 +125,15 @@ struct TabRowView: View {
                 .fadeTruncated()
 
             Spacer(minLength: 4)
-            if tab.isUnloaded { SleepingTabIcon(colors: colors) }
+            if tab.isUnloaded && marksSleep { SleepingTabIcon(colors: colors) }
             TabMediaIndicators(tab: tab, colors: colors, commands: commands)
             if news != .none {
                 AttentionBadge(attention: news).recordLayout("attention-list-\(tab.id)")
                     .transition(reduceMotion ? .opacity : .scale(scale: 0.4).combined(with: .opacity))
+            }
+            if let time, !hovering, news == .none {
+                Text(ChatTime.label(time)).font(.system(size: 11).monospacedDigit()).foregroundStyle(colors.tertiary)
+                    .lineLimit(1).fixedSize().transition(.opacity)
             }
             if hovering {
                 Button { withAnimation(.ikago) { commands?.closeTab(tab.id) } } label: {
@@ -143,7 +153,7 @@ struct TabRowView: View {
         .font(.system(size: 13, weight: isActive ? .medium : .regular))
         .padding(.leading, namedRail ? 0 : 10)
         .padding(.trailing, 10)
-        .frame(height: namedRail ? 36 : 34)
+        .frame(height: namedRail ? 36 : height)
         .background {
             TabSelectionHighlight(shape: RoundedRectangle(cornerRadius: Radius.row, style: .continuous), active: isActive,
                                   colors: colors)
@@ -157,7 +167,7 @@ struct TabRowView: View {
         .tabPeek(tab, commands: commands)
         .sidebarHover($hovering)
         .animation(.ikagoQuick, value: hovering)
-        .opacity(tab.isUnloaded ? 0.48 : 1)
+        .opacity(tab.isUnloaded && marksSleep ? 0.48 : 1)
     }
 }
 

@@ -23,6 +23,9 @@ struct SidebarOutline: Equatable {
             /// The essentials' grid: pinned rows before it sit above it. Never moved: always the first row after the pins
             /// above it.
             case essentials
+            /// The Chats section: its chats, or none while it is hidden (a hidden section keeps a slim line to show it
+            /// again). One row at the place `ChatsPosition` gives; dragged as a whole, it never takes a tab's place.
+            case chats([String])
         }
         let kind: Kind
         var children: [Row] = []
@@ -35,16 +38,19 @@ struct SidebarOutline: Equatable {
             case .group(let id): "group:" + id
             case .divider: "divider"
             case .essentials: "essentials"
+            case .chats: Self.chatsID
             }
         }
+        static let chatsID = "chats"
         var tabIDs: [String] {
             switch kind {
-            case .tabs(let ids): ids
+            case .tabs(let ids), .chats(let ids): ids
             case .group: children.flatMap(\.tabIDs)
             case .divider, .essentials: []
             }
         }
         var groupID: String? { if case .group(let id) = kind { id } else { nil } }
+        var isChats: Bool { if case .chats = kind { true } else { false } }
     }
 
     var rows: [Row]
@@ -91,6 +97,8 @@ struct SidebarOutline: Equatable {
         case end
         /// Into the essentials grid, before this tile (nil: last). Tabs only: not a row of the list.
         case essential(before: String?)
+        /// Into the Chats section, before this chat (nil: last). Tabs only.
+        case chat(before: String?)
     }
 
     /// Where moving rows land: under `parent` (nil: the top level), at `index` among the rows that stay there.
@@ -104,6 +112,7 @@ struct SidebarOutline: Equatable {
     /// grid) are welcome. Inside a group its groups come first, then its tabs, so a row lands at the nearest place its
     /// kind can be.
     func place(for moving: [Row], at target: Target) -> Place? {
+        if moving.contains(where: \.isChats) { return chatsPosition(for: moving, at: target).flatMap(chatsPlace) }
         let ids = Set(moving.map(\.id))
         let movingGroups = Set(moving.compactMap(\.groupID))
         // The target as a place among the rows as they are now (the moving ones still in).
@@ -117,7 +126,7 @@ struct SidebarOutline: Equatable {
         case .into(let id):
             guard let group = row("group:" + id) else { return nil }
             (parent, index) = (id, group.isOpen ? 0 : group.children.count)
-        case .essential:
+        case .essential, .chat:
             return nil
         }
         // Never into a moving group or a group inside one.
@@ -137,6 +146,46 @@ struct SidebarOutline: Equatable {
             return nil
         }
         return Place(parent: parent, index: index)
+    }
+
+    // MARK: The Chats section
+
+    /// Where a dragged Chats section lands for a drop at `target`: the nearest of the four places it can sit
+    /// (`ChatsPosition`), never among the pinned rows or tabs, so the gap shows where it will really go.
+    func chatsPosition(for moving: [Row], at target: Target) -> ChatsPosition? {
+        guard moving.count == 1, moving[0].isChats else { return nil }
+        let staying = rows.filter { !$0.isChats }
+        guard let grid = staying.firstIndex(where: { $0.kind == .essentials }), let line = staying.firstIndex(where: { $0.kind == .divider }) else { return nil }
+        // The target as a place among the rows that stay: the top-level row it is on or in.
+        func top(of id: String) -> Int? {
+            staying.firstIndex { Self.find(in: [$0]) { $0.id == id } != nil }
+        }
+        let index: Int?
+        switch target {
+        case .end: index = staying.count
+        // The section's own row: where it is now.
+        case .before(Row.chatsID): index = rows.firstIndex(where: \.isChats)
+        case .before(let id): index = top(of: id)
+        case .into(let group): index = top(of: "group:" + group)
+        case .essential, .chat: index = nil
+        }
+        guard let index else { return nil }
+        if index <= grid { return .top }
+        if index > line { return .bottom }
+        return index - (grid + 1) <= line - index ? .belowEssentials : .aboveTabs
+    }
+
+    /// The place among the other rows the Chats section has at `position`.
+    func chatsPlace(_ position: ChatsPosition) -> Place? {
+        let staying = rows.filter { !$0.isChats }
+        guard let grid = staying.firstIndex(where: { $0.kind == .essentials }), let line = staying.firstIndex(where: { $0.kind == .divider }) else { return nil }
+        let index = switch position {
+        case .top: 0
+        case .belowEssentials: grid + 1
+        case .aboveTabs: line
+        case .bottom: staying.count
+        }
+        return Place(parent: nil, index: index)
     }
 
     /// The outline with `moving` taken from wherever they are and put at `place`, in their order.
@@ -205,6 +254,7 @@ extension BrowserState {
             // Pins placed after this group follow it.
             rows += tabRows(anchors[folder.id] ?? [])
         }
+        let divider = rows.count
         rows.append(SidebarOutline.Row(kind: .divider))
         for entry in looseEntries {
             switch entry {
@@ -212,12 +262,22 @@ extension BrowserState {
             case .folder(let folder): if groups, let row = groupRow(folder) { rows.append(row) }
             }
         }
+        if listsChats {
+            let chats = SidebarOutline.Row(kind: .chats(chatsHidden ? [] : chatTabs.map(\.id)), isOpen: !chatsCollapsed)
+            switch chatsPosition {
+            case .top: rows.insert(chats, at: 0)
+            case .belowEssentials: rows.insert(chats, at: rows.firstIndex { $0.kind == .essentials }.map { $0 + 1 } ?? 0)
+            case .aboveTabs: rows.insert(chats, at: divider)
+            case .bottom: rows.append(chats)
+            }
+        }
         return SidebarOutline(rows: rows)
     }
 
     /// The rows a drag carries: the group, or the tab's row (its split row when it has one) with the selected tabs
     /// travelling with it, from this list or from anywhere else.
-    func sidebarRows(dragging tabIDs: [String] = [], group: String? = nil) -> [SidebarOutline.Row] {
+    func sidebarRows(dragging tabIDs: [String] = [], group: String? = nil, chats: Bool = false) -> [SidebarOutline.Row] {
+        if chats { return [SidebarOutline.Row(kind: .chats([]))] }
         let outline = sidebarOutline
         if let group { return [outline.row("group:" + group) ?? SidebarOutline.Row(kind: .group(group))] }
         var rows: [SidebarOutline.Row] = []
@@ -235,6 +295,10 @@ extension BrowserState {
         switch target {
         case .essential:
             return moving.allSatisfy { row in if case .tabs(let ids) = row.kind { ids.count == 1 } else { false } }
+        case .chat:
+            return moving.allSatisfy { row in
+                if case .tabs(let ids) = row.kind, ids.count == 1, let tab = tab(ids[0]) { tab.inChats || canAddToChats(tab) } else { false }
+            }
         case .before, .into, .end:
             return sidebarOutline.place(for: moving, at: target) != nil
         }
@@ -254,10 +318,20 @@ extension BrowserState {
             }
             scheduleSave()
             return true
+        case .chat(let before):
+            for id in moving.flatMap(\.tabIDs) {
+                addToChats(id)
+                moveChat(id, before: before)
+            }
+            return true
         case .before, .into, .end:
             break
         }
         let outline = sidebarOutline
+        if let position = outline.chatsPosition(for: moving, at: target) {
+            setChatsPosition(position)
+            return true
+        }
         guard let place = outline.place(for: moving, at: target) else { return false }
         apply(outline.moving(moving, to: place))
         openFolderAncestors(from: place.parent)
@@ -271,7 +345,8 @@ extension BrowserState {
     /// sit after the loose tab before them; inside a group tabs join it and groups nest. Tabs and groups the outline
     /// doesn't hold (other Spaces, the pin grid, hidden groups) keep their places.
     func apply(_ outline: SidebarOutline) {
-        let tabOrder = outline.tabOrder
+        // The Chats section isn't a place for tabs: its chats and its position are its own.
+        let tabOrder = outline.rows.filter { !$0.isChats }.flatMap(\.tabIDs)
         // Hidden groups placed after a loose tab that stops being loose stay where they are.
         var loose = Set<String>()
         var inBlock = true
@@ -309,6 +384,8 @@ extension BrowserState {
             switch row.kind {
             case .essentials:
                 aboveGrid = false
+            case .chats:
+                break
             case .divider:
                 inBlock = false
             case .group(let id):

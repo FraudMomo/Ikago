@@ -431,6 +431,33 @@
 - **⌘1–⌘9** choose `numberedTabs`: the tabs in sight, Essentials then the list's rows, with no number for a folded
   group's tabs and one per split row. The badges (`TabNumbers`) and the shortcut use the same list; ⌃Tab still goes
   through every tab (`navigationOrder`).
+- **Chats section** (`Browser/Chats/`, `BrowserState+Chats`, `UI/Sidebar/Chats/`): pinned tabs on an AI chat site
+  (`ChatSites`: the known hosts and Ikago's `ikago://assistant`, each with a tint) the person put in the section. A chat
+  is a pinned tab with `TabItem.inChats` (saved as the optional `SavedTab.chat`; cleared when it is unpinned, so a damaged
+  session can't leave an unpinned chat). It is in no other pin list (`pinnedTabs`, the grid), and `movePin`,
+  `removeFromChats` and unpinning put it back. Closing one sleeps it, as a pinned tab does. There is no offer on the first
+  pin and no auto-moving: Add to Chats is in the tab's menu (and the Tab menu and command bar) for tabs `ChatSites`
+  matches. The section's place is `BrowserPreferences.chatsPosition` (`ChatsPosition`: top, below Essentials (unset), above
+  the tabs, bottom; an unknown value reads as the default), `chatsCollapsed` and `chatsHidden`, all optional. In the full
+  sidebar it is one row of the list (`Row.Kind.chats`, `Target.chat(before:)`), built only when `listsChats`, and the one
+  drop rule covers it: the header drags the section (the row's drop sets the position, `chatsPosition(for:at:)`), a tab
+  dropped on the chats joins, a chat dropped outside leaves (`.essential`/`.before` as for any pin). Its height and what is
+  under a point come from the state (`ChatsLayout.height`, `spot`: a chat's upper half is before it), never from
+  measuring. In the full sidebar the section is a quiet header (`message.fill`, "Chats", a chevron, New Chat at its end: a
+  menu of `ChatSites.starts`, `newChat(at:)`) and compact rows (`ChatRow`: a 30 pt `TabRowView` with no sleeping dim and
+  the time it was last used, `TabItem.lastUsed`, saved as the optional `SavedTab.used`, set as a tab comes to or leaves
+  the front). Show Background in its menu (`chatsCard`, optional, unset: none) puts the header and chats on one soft card.
+  At `.top` the section has `ChatsLayout.lead` above it, the gap the Essentials' band leaves under the address field.
+  The header takes the click (fold) in the list, except New Chat; the rows are the row's own controls (`hitTest`). Hidden,
+  a 22 pt line with the glyph (`show-hidden-chats`) stays and shows the section on a click; Move Up/Down and Hide Chats
+  Section are in the header's menu (`ChatsSectionMenu`); Hide Chats Section is in the Tab menu and command bar too. Folded, the header carries the
+  chats' news added up (`chatsAttention`); ⌘1–⌘9 skip folded chats. **Icon sidebar:** the same row as a column (a header
+  tile with the glyph, then a tile per chat; `SidebarRail+Chats`, `ChatsLayout.railHeight`), scrolling with
+  the rest. **Top Tabs** (`chatsInTabRow`, or with Essentials the icon sidebar's column): after the pinned tabs, a Chats
+  chip (`top-chats-chip`: click folds, hidden it shows again) then the chats as pinned tabs in the strip, which already
+  scrolls with faded edges. `chatschecks` (the driver's
+  `chatsdemo:<full|rail|top[,tabrow]>[,top|above|bottom][,folded][,hidden][,card][,real]` seeds sleeping chats for
+  windowshots; test chats use a favicon address that refuses locally, never the network, unless `real`).
 - **Closing** the active tab goes to its opener, then its split partner, then right, then left. ⌘⇧T reopens the last
   closed tab or window in its place.
 

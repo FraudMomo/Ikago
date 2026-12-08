@@ -262,6 +262,13 @@ extension BrowserWindowController: BrowserCommands, NSMenuItemValidation {
     @objc func unsplitView(_ sender: Any?) { state.unsplit() }
     @objc func toggleSplitOrientation(_ sender: Any?) { state.toggleSplitOrientation() }
     @objc func togglePinTab(_ sender: Any?) { if let id = state.activeTabID { state.togglePin(id) } }
+    /// Adds the shown tab to the Chats section, or takes it out.
+    @objc func toggleChatTab(_ sender: Any?) {
+        guard let tab = state.activeTab else { return }
+        withAnimation(.ikago) { if tab.inChats { state.removeFromChats(tab.id) } else { state.addToChats(tab.id) } }
+    }
+    /// Shows or hides the Chats section (where the Space has chats).
+    @objc func toggleChatsSection(_ sender: Any?) { withAnimation(.ikago) { state.setChatsHidden(!state.chatsHidden) } }
     @objc func toggleMuteTab(_ sender: Any?) { if let id = state.activeTabID { toggleMute(id) } }
     @objc func copyPageAddress(_ sender: Any?) {
         guard let url = state.activeTab?.url else { return }
@@ -332,6 +339,12 @@ extension BrowserWindowController: BrowserCommands, NSMenuItemValidation {
         case #selector(togglePinTab(_:)):
             item.title = tab?.pinned == true ? "Unpin Tab" : "Pin Tab"
             return tab != nil
+        case #selector(toggleChatTab(_:)):
+            item.title = tab?.inChats == true ? "Remove from Chats" : "Add to Chats"
+            return tab.map { $0.inChats || state.canAddToChats($0) } == true
+        case #selector(toggleChatsSection(_:)):
+            item.title = state.chatsHidden ? "Show Chats Section" : "Hide Chats Section"
+            return !state.chatTabs.isEmpty
         case #selector(toggleMuteTab(_:)):
             item.title = tab?.isMuted == true ? "Unmute Tab" : "Mute Tab"
             return tab != nil

@@ -13,7 +13,14 @@ final class TabItem: Identifiable {
         didSet { if faviconURL != nil, FaviconCache.siteKey(url) != FaviconCache.siteKey(oldValue) { faviconURL = nil } }
     }
     var title: String
-    var pinned: Bool
+    var pinned: Bool {
+        // Only a pinned tab is in Chats.
+        didSet { if !pinned { inChats = false } }
+    }
+    /// Shown in the Chats section (`BrowserState+Chats`) instead of in Essentials or the list: a pinned tab on an AI chat site.
+    var inChats = false
+    /// When the person last had this tab in front: the time a chat shows in the Chats section.
+    var lastUsed: Date?
     /// Keep this pin in the sidebar list instead of its favorites grid.
     var pinAsRow = false
     /// Standalone row follows this group; nil places it above the groups.
@@ -128,7 +135,8 @@ final class TabItem: Identifiable {
     }
 
     var saved: SavedTab {
-        SavedTab(id: id, url: url, title: title, pinned: pinned, space: spaceID.uuidString, folder: folderID, favicon: faviconURL?.absoluteString, unloaded: isHibernating, pinAsRow: pinAsRow, pinAfterFolderID: pinAfterFolderID, pinAboveGrid: pinAboveGrid ? true : nil, history: history?.isEmpty == false ? history : nil)
+        SavedTab(id: id, url: url, title: title, pinned: pinned, space: spaceID.uuidString, folder: folderID, favicon: faviconURL?.absoluteString, unloaded: isHibernating, pinAsRow: pinAsRow, pinAfterFolderID: pinAfterFolderID, pinAboveGrid: pinAboveGrid ? true : nil, history: history?.isEmpty == false ? history : nil, watch: watch?.rawValue, live: liveItem, chat: inChats ? true : nil,
+                 used: lastUsed.map { $0.timeIntervalSince1970.rounded() })
     }
 }
 
@@ -151,6 +159,10 @@ struct SavedTab: Codable, Equatable {
     var history: TabHistory? = nil
     /// Closed tabs only: when it closed (seconds since 1970), so ⌘⇧T can tell it from a window closed since.
     var closedAt: Double? = nil
+    /// A pinned tab shown in the Chats section.
+    var chat: Bool? = nil
+    /// When the tab was last in front (seconds since 1970).
+    var used: Double? = nil
 }
 
 struct Visit: Codable, Equatable {

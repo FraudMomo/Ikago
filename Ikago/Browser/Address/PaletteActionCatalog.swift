@@ -14,6 +14,8 @@ extension PaletteAction {
         .init("nextTab", "Next Tab", "arrow.right.square", "⌃⇥", "switch next tab", "nextTab:"),
         .init("previousTab", "Previous Tab", "arrow.left.square", "⌃⇧⇥", "switch previous tab", "previousTab:"),
         .init("pin", "Pin or Unpin Tab", "pin", "", "pin unpin", "togglePinTab:"),
+        .init("chatTab", "Add to Chats or Remove from Chats", "bubble.left.and.bubble.right", "", "chats ai chat assistant chatgpt claude gemini perplexity copilot pin", "toggleChatTab:"),
+        .init("chatsSection", "Show or Hide Chats Section", "bubble.left.and.bubble.right", "", "chats ai chat section sidebar show hide", "toggleChatsSection:"),
         .init("mute", "Mute or Unmute Tab", "speaker.slash", "", "sound audio mute", "toggleMuteTab:"),
         .init("group", "New Group with This Tab", "folder.badge.plus", "", "group folder organize", "newGroupWithActiveTab:"),
     ]

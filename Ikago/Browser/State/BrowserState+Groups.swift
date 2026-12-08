@@ -409,7 +409,7 @@ extension BrowserState {
     func setRailPinsHidden(_ hidden: Bool) {
         guard !isFrozen, let index = spaces.firstIndex(where: { $0.id == activeSpaceID }) else { return }
         spaces[index].railHidesPins = hidden ? true : nil
-        if hidden, activeTab?.pinned == true, let next = sidebarOrder.first(where: { !$0.pinned }) {
+        if hidden, let active = activeTab, active.pinned, !active.inChats, let next = sidebarOrder.first(where: { !$0.pinned }) {
             select(next.id)
         }
         scheduleSave()
@@ -421,7 +421,8 @@ extension BrowserState {
         if hidesSpaceGroups, let tab = tab(tabID), tab.folderID != nil, !tab.pinned, tab.spaceID == activeSpaceID {
             setSpaceGroupsHidden(false)
         }
-        if hidesRailPins, let tab = tab(tabID), tab.pinned, tab.spaceID == activeSpaceID { setRailPinsHidden(false) }
+        if hidesRailPins, let tab = tab(tabID), tab.pinned, !tab.inChats, tab.spaceID == activeSpaceID { setRailPinsHidden(false) }
+        if chatsHidden, tab(tabID)?.inChats == true { setChatsHidden(false) }
         for index in folderAncestorIndices(from: tab(tabID)?.folderID) where folders[index].isClosed == true {
             reopenFolder(folders[index].id, selecting: false, expanding: true)
         }

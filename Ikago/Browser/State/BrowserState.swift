@@ -146,7 +146,8 @@ final class BrowserState {
 
     // The active Space only: what the sidebar shows and what keyboard selection walks.
     var spaceTabs: [TabItem] { tabs.filter { $0.spaceID == activeSpaceID } }
-    var pinnedTabs: [TabItem] { spaceTabs.filter(\.pinned) }
+    /// The pinned tabs Essentials and the pinned rows show: the Chats section's have their own place.
+    var pinnedTabs: [TabItem] { spaceTabs.filter { $0.pinned && !$0.inChats } }
     var regularTabs: [TabItem] { spaceTabs.filter { !$0.pinned } }
     var looseTabs: [TabItem] { regularTabs.filter { $0.folderID == nil } }
     var spaceFolders: [TabFolder] { folders.filter { $0.spaceID == activeSpaceID } }
@@ -239,6 +240,7 @@ final class BrowserState {
         tab.pinAsRow = last.pinAsRow ?? false
         tab.pinAfterFolderID = last.pinAfterFolderID
         tab.pinAboveGrid = last.pinned && last.pinAboveGrid == true
+        tab.inChats = last.pinned && last.chat == true
         // Its neighbour may have closed too: follow the closed tabs' own neighbours back to one that is open, like
         // Chrome restoring a run of closed tabs in their order.
         var anchor = last.after

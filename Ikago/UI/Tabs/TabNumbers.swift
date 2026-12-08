@@ -62,6 +62,7 @@ extension BrowserState {
                 switch row.kind {
                 case .tabs(let ids): Array(ids.prefix(1))
                 case .group: row.isOpen ? shown(row.children) : []
+                case .chats(let ids): row.isOpen ? ids : []
                 case .divider, .essentials: []
                 }
             }

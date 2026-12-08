@@ -214,6 +214,7 @@ struct OutlineDragRig {
                 switch row.kind {
                 case .divider: "NEW"
                 case .essentials: "GRID"
+                case .chats: "CHATS"
                 case .group(let id): "G\(id.prefix(4))[\(describe(row.children))]"
                 case .tabs(let ids): ids.map { "T" + $0.prefix(4) }.joined(separator: "+")
                 }
@@ -292,7 +293,7 @@ final class PretendDrag: NSObject, NSDraggingInfo {
     let pasteboard: NSPasteboard
     weak var window: NSWindow?
 
-    init(tab: String? = nil, group: String? = nil, window: NSWindow) {
+    init(tab: String? = nil, group: String? = nil, chats: Bool = false, window: NSWindow) {
         // One pasteboard for every pretend drag: each named one lives in the system's pasteboard server until released.
         pasteboard = NSPasteboard(name: NSPasteboard.Name("app.ikago.check.drag"))
         pasteboard.clearContents()
@@ -302,6 +303,7 @@ final class PretendDrag: NSObject, NSDraggingInfo {
         if let group, let data = try? JSONEncoder().encode(GroupDrag(id: group)) {
             pasteboard.setData(data, forType: NSPasteboard.PasteboardType(UTType.ikagoGroup.identifier))
         }
+        if chats { pasteboard.setData(ChatsDrag.marker, forType: ChatsDrag.type) }
         self.window = window
         super.init()
         Self.made.append(self)

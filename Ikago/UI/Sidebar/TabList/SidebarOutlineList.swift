@@ -30,6 +30,7 @@ struct SidebarOutlineList: View {
         // essentials row's height too: the list must be told when it changes.
         let outline = Self.shown(state, rail: rail)
         let essentials = rail == nil ? SidebarEssentials.height(state) : 0
+        let chats = rail == nil ? ChatsLayout.height(state) : 0
         let namedRail = rail?.namedWidth != nil
         let style = OutlineStyle(cards: state.groupsAsPills || (rail != nil && !namedRail),
                                  pills: state.groupsAsPills && (rail == nil || namedRail),
@@ -38,7 +39,7 @@ struct SidebarOutlineList: View {
                                  scheme: environment.colorScheme, glass: colors.glass)
         OutlineRepresentable(outline: outline, style: style, state: state, chrome: chrome, colors: colors,
                              commands: commands, onSelection: onSelection, railHover: railHover, rail: rail,
-                             essentialsHeight: essentials)
+                             essentialsHeight: essentials, chatsHeight: chats)
             .recordLayout(rail == nil ? "sidebar-tab-list" : "rail-tab-list")
     }
 
@@ -70,7 +71,7 @@ struct SidebarOutlineList: View {
             if row.kind == .divider {
                 loose = true
                 if divider { rows.append(row) }
-            } else if !(loose && topTabs && row.groupID == nil) {
+            } else if !(loose && topTabs && row.groupID == nil && !row.isChats) {
                 rows.append(row)
             }
         }
@@ -122,6 +123,7 @@ private struct OutlineRepresentable: FillingViewRepresentable {
     let railHover: RailHoverModel?
     let rail: OutlineRailCells?
     let essentialsHeight: CGFloat
+    let chatsHeight: CGFloat
 
     func makeCoordinator() -> SidebarOutlineController {
         SidebarOutlineController(state: state, chrome: chrome, rail: rail)
@@ -166,6 +168,7 @@ private struct OutlineRepresentable: FillingViewRepresentable {
         controller.railHover = railHover
         controller.environment = context.environment
         controller.essentialsHeight = essentialsHeight
+        controller.chatsHeight = chatsHeight
         // The scroller runs along the tabs, from under the essentials' grid, not beside the grid that stays put.
         let top = rail == nil ? essentialsHeight : 0
         if scrollView.scrollerInsets.top != top {
@@ -226,6 +229,8 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
 
     /// The essentials row's height (`SidebarEssentials.height`), given with each update.
     var essentialsHeight: CGFloat = 0
+    /// The Chats row's height (`ChatsLayout.height`), given with each update. (The icon sidebar's tiles give their own.)
+    var chatsHeight: CGFloat = 0
 
     init(state: BrowserState, chrome: ChromeModel, rail: OutlineRailCells? = nil) {
         self.state = state
@@ -260,7 +265,7 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
         outlineView.setDraggingSourceOperationMask([.move, .generic], forLocal: true)
         outlineView.setDraggingSourceOperationMask([.move, .generic, .copy], forLocal: false)
         outlineView.registerForDraggedTypes([NSPasteboard.PasteboardType(UTType.ikagoTab.identifier),
-                                             NSPasteboard.PasteboardType(UTType.ikagoGroup.identifier)])
+                                             NSPasteboard.PasteboardType(UTType.ikagoGroup.identifier), ChatsDrag.type])
         outlineView.dataSource = self
         outlineView.delegate = self
         outlineView.onClick = { [weak self] row, y in self?.clicked(row, y: y) }
@@ -510,6 +515,7 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
         case .tabs: return 34
         case .divider: return SidebarOutlineList.showsNewTab(state) ? OutlineNewTabRow.height : OutlineNewTabRow.lineBand
         case .essentials: return essentialsHeight
+        case .chats: return chatsHeight
         case .group: return node.depth > 0 ? 30 : style.pills ? 32 : 34
         }
     }
@@ -527,6 +533,7 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
         cell.kind = node.row.kind
         cell.hasTrailingControl = node.row.groupID.map { id in state.folders.contains { $0.id == id && $0.role == .agents } } ?? false
         cell.railInset = rail?.inset
+        cell.chatsLead = { [weak self] in self.map { $0.rail == nil ? ChatsLayout.lead($0.state) : 0 } ?? 0 }
         cell.namedRail = rail?.namedWidth != nil
         cell.root = content(for: node)
         cell.insets = insets(for: node)
@@ -609,6 +616,8 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
             })
         case .essentials:
             view = AnyView(SidebarEssentials(state: state, chrome: chrome, commands: commands, onSelection: onSelection))
+        case .chats:
+            view = AnyView(SidebarChats(state: state, chrome: chrome, commands: commands, onSelection: onSelection))
         }
         return AnyView(view.environment(\.self, environment))
     }
@@ -633,6 +642,11 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
             } else if SidebarOutlineList.showsNewTab(state) {
                 commands?.newTab()
             }
+        case .chats:
+            // The header takes the click (the tiles are the row's own); a hidden section is all line, which shows it again.
+            let lead = rail == nil ? ChatsLayout.lead(state) : 0
+            guard state.chatsHidden || (y >= lead && y < lead + (rail == nil ? ChatsLayout.header : ChatsLayout.railTile)) else { return }
+            withAnimation(.ikago) { if state.chatsHidden { state.setChatsHidden(false) } else { state.setChatsCollapsed(!state.chatsCollapsed) } }
         case .essentials: break
         }
     }
@@ -649,6 +663,8 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
         case .group(let id):
             guard let data = try? JSONEncoder().encode(GroupDrag(id: id)) else { return nil }
             pasteboardItem.setData(data, forType: NSPasteboard.PasteboardType(UTType.ikagoGroup.identifier))
+        case .chats:
+            pasteboardItem.setData(ChatsDrag.marker, forType: ChatsDrag.type)
         case .divider, .essentials:
             return nil
         }
@@ -663,7 +679,7 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
         switch first.row.kind {
         case .tabs(let ids): chrome.beginTabDrag(ids[0])
         case .group(let id): chrome.beginFolderDrag(id)
-        case .divider, .essentials: break
+        case .divider, .essentials, .chats: break
         }
         // The icon sidebar's Magnify closes for the drag before the row's picture is taken (its rows covered the tiles).
         if rail != nil { chrome.rail.tick() }
@@ -736,6 +752,9 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
                 let below = (0..<count).first { outlineView.rect(ofRow: $0).minY >= floating.rect.maxY }
                 return below.flatMap { outlineView.item(atRow: $0) as? OutlineNode }.map { .before($0.id) } ?? .end
             }
+            if node.row.isChats, case .chats(let before) = chatsSpot(CGPoint(x: pointer.x - rect.minX, y: pointer.y - rect.minY)) {
+                return .chat(before: before)
+            }
             if node.row.kind == .essentials {
                 switch SidebarEssentials.spot(inRow: CGPoint(x: pointer.x - rect.minX, y: pointer.y - rect.minY), width: rect.width, state) {
                 case .band: return .before(node.id)
@@ -750,6 +769,10 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
         }
         let below = (0..<count).first { outlineView.rect(ofRow: $0).minY >= pointer.y }
         return below.flatMap { outlineView.item(atRow: $0) as? OutlineNode }.map { .before($0.id) } ?? .end
+    }
+
+    private func chatsSpot(_ point: CGPoint) -> ChatsLayout.Spot {
+        rail == nil ? ChatsLayout.spot(inRow: point, state: state) : ChatsLayout.railSpot(inRow: point, state: state)
     }
 
     /// The row under a point by where it sits in the list. AppKit's `row(at:)` answers the floating essentials for a
@@ -769,6 +792,9 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
             return
         case .essential:
             outlineView.setDropItem(nodes["essentials"], dropChildIndex: NSOutlineViewDropOnItemIndex)
+            return
+        case .chat:
+            outlineView.setDropItem(nodes[SidebarOutline.Row.chatsID], dropChildIndex: NSOutlineViewDropOnItemIndex)
             return
         case .before, .end:
             break
@@ -858,6 +884,7 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
     /// window first when they come from another).
     private func draggedRows(_ info: any NSDraggingInfo, includingCompanions: Bool) -> [SidebarOutline.Row] {
         let pasteboard = info.draggingPasteboard
+        if pasteboard.data(forType: ChatsDrag.type) != nil { return state.sidebarRows(chats: true) }
         if let data = pasteboard.data(forType: NSPasteboard.PasteboardType(UTType.ikagoGroup.identifier)),
            let drag = try? JSONDecoder().decode(GroupDrag.self, from: data) {
             return state.sidebarRows(group: drag.id)

@@ -110,6 +110,8 @@ enum MainMenu {
             groups.delegate = ClosedGroupsMenu.shared
             $0.separator()
             $0.item("Pin Tab", #selector(BrowserWindowController.togglePinTab(_:)))
+            $0.item("Add to Chats", #selector(BrowserWindowController.toggleChatTab(_:)))
+            $0.item("Hide Chats Section", #selector(BrowserWindowController.toggleChatsSection(_:)))
             $0.item("Mute Tab", #selector(BrowserWindowController.toggleMuteTab(_:)), "m", [.command, .control])
             $0.item("Move to New Window", #selector(BrowserWindowController.moveTabToNewWindow(_:)))
             $0.separator()

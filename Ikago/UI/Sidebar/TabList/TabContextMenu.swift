@@ -41,20 +41,34 @@ struct TabContextMenu: View {
     // MARK: Parts
 
     /// With essentials in the sidebar a tab can be pinned two ways, a row in the list or a tile in the grid, so the menu
-    /// offers both and moves between them; otherwise there is one kind of pin. Split tabs pin as rows only.
+    /// offers both and moves between them; otherwise there is one kind of pin. Split tabs pin as rows only. A chat site's
+    /// tab can join the Chats section too, and a chat leaves it.
     @ViewBuilder var pinItems: some View {
         let offersEssentials = state.presentsSidebarPinGrid && !state.usesTabsLayout && state.splitGroup(of: tab.id) == nil
-        if !offersEssentials {
+        if tab.inChats {
+            MenuButton("Remove from Chats", MenuSymbol.chats) { withAnimation(.ikagoQuick) { state.removeFromChats(tab.id) } }
             pinToggle
+        } else if !offersEssentials {
+            pinToggle
+            addToChats
         } else if !tab.pinned {
             pinToggle
             addToEssentials
+            addToChats
         } else if tab.pinAsRow {
             addToEssentials
+            addToChats
             pinToggle
         } else {
             MenuButton("Move to Pinned Tabs", MenuSymbol.pin) { withAnimation(.ikagoQuick) { state.movePin(tab.id, intoGrid: false) } }
+            addToChats
             MenuButton("Remove from Essentials", MenuSymbol.unpin) { withAnimation(.ikagoQuick) { state.togglePin(tab.id) } }
+        }
+    }
+
+    @ViewBuilder private var addToChats: some View {
+        if state.canAddToChats(tab) {
+            MenuButton("Add to Chats", MenuSymbol.chats) { withAnimation(.ikagoQuick) { state.addToChats(tab.id) } }
         }
     }
 

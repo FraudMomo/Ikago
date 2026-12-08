@@ -234,6 +234,7 @@ extension BrowserState {
         guard tab(id)?.spaceID == activeSpaceID else { return }
         let members = splitGroup(of: id) ?? [id]
         for member in members {
+            self.tab(member)?.inChats = false
             self.tab(member)?.pinAsRow = !intoGrid || members.count > 1
             self.tab(member)?.pinAfterFolderID = intoGrid ? nil : afterFolderID
             self.tab(member)?.pinAboveGrid = false
