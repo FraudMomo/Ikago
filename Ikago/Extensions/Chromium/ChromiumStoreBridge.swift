@@ -83,7 +83,8 @@ final class ChromiumStoreBridge {
 
     private func clicked(at point: NSPoint, in tab: CEFWebTab) {
         let zoom = pow(1.2, tab.zoomLevel)
-        let x = point.x / zoom, y = (tab.page.bounds.height - tab.page.topInset - point.y) / zoom
+        let content = tab.page.contentFrame
+        let x = (point.x - content.minX) / zoom, y = (content.maxY - point.y) / zoom
         guard x >= 0, y >= 0 else { return }
         Task { @MainActor in
             guard let id = await call("function (x, y) { return window.__ikagoStore ? window.__ikagoStore.hit(x, y) : null }", [x, y]) as? String,

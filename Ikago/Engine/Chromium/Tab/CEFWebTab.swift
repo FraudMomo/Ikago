@@ -61,6 +61,9 @@ final class CEFWebTab: WebTab {
         set { page.zoomLevel = min(9, max(-7, newValue)) }
     }
     var isInspectorVisible: Bool { page.devToolsVisible }
+    #if DEBUG
+    var dockForChecks: DevToolsDock { dock }
+    #endif
     var isElementFullscreen: Bool { fullscreen.isActive }
     func exitElementFullscreen() { page.exitFullscreen() }
     init(profileID: String, adopting: IKCEFPage? = nil) throws {
@@ -71,6 +74,7 @@ final class CEFWebTab: WebTab {
         page.devToolsWindowHandler = { [weak self] window in self?.dock.attach(window) }
         if !page.ready { page.documentStartScript = MediaTranslation.documentStartScript }
         dock.close = { [weak page] in page?.toggleDevTools() }
+        dock.isAway = { [weak self] in self.map { $0.fullscreen.isActive || $0.floatingVideo.isActive } ?? false }
         page.eventHandler = { [weak self] name, payload in
             MainActor.assumeIsolated { self?.receive(name, payload) }
         }

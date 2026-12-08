@@ -68,7 +68,8 @@ enum CEFPasswordChecks {
         guard let center = try await page("(() => { const r = document.querySelector('ikago-password-key').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] })()") as? [Double],
               center.count == 2 else { throw CEFError.script("The password key is missing.") }
         let zoom = pow(1.2, tab.zoomLevel)
-        tab.passwordKeyClicked(at: NSPoint(x: center[0] * zoom, y: tab.page.bounds.height - tab.page.topInset - center[1] * zoom))
+        let content = tab.page.contentFrame
+        tab.passwordKeyClicked(at: NSPoint(x: content.minX + center[0] * zoom, y: content.maxY - center[1] * zoom))
         try await wait {
             (try? await page("document.getElementById('pass').value")) as? String == "cef pass 'quoted' \"too\""
         }

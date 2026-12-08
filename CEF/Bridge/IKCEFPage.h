@@ -48,6 +48,14 @@ NS_SWIFT_UI_ACTOR
 @property(nonatomic) BOOL audioMuted;
 @property(nonatomic) double zoomLevel;
 @property(nonatomic) CGFloat topInset;
+/// Room kept free along the page's edges inside this view, for docked DevTools: Chromium's view fills the rest.
+@property(nonatomic) NSEdgeInsets contentInsets;
+/// Where Chromium's view is, in this view's coordinates: the bounds less `topInset` and `contentInsets`.
+@property(nonatomic, readonly) NSRect contentFrame;
+/// Runs in every layout of this view, before Chromium's view is placed (it may set `contentInsets` then), and when the
+/// view moves to another window or superview or is hidden or shown, so what is placed beside the page (docked DevTools)
+/// moves in the same pass, live resizes included.
+@property(nonatomic, copy, nullable) void (^geometryHandler)(void);
 /// Runs in the main world of every new document before the page's own scripts. Set before the page attaches.
 @property(nonatomic, copy, nullable) NSString *documentStartScript;
 - (instancetype)initWithFrame:(NSRect)frame NS_UNAVAILABLE;

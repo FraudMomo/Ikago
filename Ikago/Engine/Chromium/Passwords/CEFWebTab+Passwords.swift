@@ -118,15 +118,18 @@ extension CEFWebTab {
         guard let rect = value as? [String: Any], let left = rect["x"] as? Double, let top = rect["y"] as? Double,
               let width = rect["width"] as? Double, let height = rect["height"] as? Double else { return nil }
         let zoom = cssZoom, x = left + offset.x, y = top + offset.y
-        return NSRect(x: x * zoom, y: page.bounds.height - page.topInset - (y + height) * zoom, width: width * zoom, height: height * zoom)
+        let content = page.contentFrame
+        return NSRect(x: content.minX + x * zoom, y: content.maxY - (y + height) * zoom, width: width * zoom, height: height * zoom)
     }
 
     /// A real click at `point` in the page view: on the key, list the logins; elsewhere, list them if it focused a
     /// sign-in field and Ikago suggests on focus.
     func passwordKeyClicked(at point: NSPoint) {
         guard hasPasswordKey, let context = passwordKeyState.context else { return }
-        // The web contents sit below the top inset; CSS pixels are points divided by the zoom factor.
-        let x = point.x / cssZoom, y = (page.bounds.height - page.topInset - point.y) / cssZoom
+        // The web contents fill `contentFrame` (below the top inset, beside docked DevTools); CSS pixels are points
+        // divided by the zoom factor.
+        let content = page.contentFrame
+        let x = (point.x - content.minX) / cssZoom, y = (content.maxY - point.y) / cssZoom
         guard x >= 0, y >= 0 else { return }
         let generation = documentGeneration
         Task { @MainActor in

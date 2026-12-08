@@ -112,7 +112,7 @@ final class ChromiumPictureInPicture: NSObject, NSWindowDelegate {
         if let page, let saved, page.superview === panel?.contentView {
             page.removeFromSuperview()
             saved.superview.addSubview(page, positioned: .below, relativeTo: nil)
-            page.autoresizingMask = saved.mask.isEmpty ? [.width, .height] : saved.mask
+            page.autoresizingMask = saved.mask
             page.frame = saved.superview.bounds
             page.topInset = saved.inset
             page.refit()

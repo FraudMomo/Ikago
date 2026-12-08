@@ -89,7 +89,7 @@ final class NativeVideoPlayer {
     /// Places the player over the page's video (CSS pixels × zoom, viewport at the page's bottom) and
     /// plays or pauses it the way X does.
     func place(_ report: NativeVideoReport, zoom: CGFloat, viewport: NSRect, in page: NSView) {
-        let frame = NSRect(x: report.frame.minX * zoom, y: viewport.maxY - report.frame.maxY * zoom,
+        let frame = NSRect(x: viewport.minX + report.frame.minX * zoom, y: viewport.maxY - report.frame.maxY * zoom,
                            width: report.frame.width * zoom, height: report.frame.height * zoom)
         var visible = frame.intersection(viewport)
         let topEdge = viewport.maxY - (report.frame.minY + report.hiddenTop) * zoom

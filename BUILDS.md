@@ -26,6 +26,7 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 - **Sleeping tabs remember where you were.** A tab that went to sleep to save memory now wakes with its Back and Forward history. More background tabs can sleep, including pages with embedded videos or editors, so Ikago uses less memory. A tab you've typed into stays awake until it moves to another page, so nothing you wrote is lost.
 - **Less disk space.** Ikago now clears out files that content blockers left behind while updating their filter lists, which could grow past a gigabyte, and removes a deleted Space's website storage from disk.
 - **Space name on switch.** Whenever you move to another Space, by clicking, a shortcut, a swipe or the menu, its icon and name appear for a moment in a small capsule at the top of the page, in the Space's colors. After a swipe it appears as soon as you let go.
+- **Developer tools resize smoothly.** On Chromium pages, docked developer tools and the page now follow the divider and the window as you drag, instead of snapping back until you let go.
 
 ## 0.12.2 — 2026-12-06
 

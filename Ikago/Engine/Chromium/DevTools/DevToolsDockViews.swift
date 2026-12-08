@@ -90,9 +90,11 @@ final class DevToolsDivider: NSView {
     static let thickness: CGFloat = 5
     var vertical = true { didSet { if vertical != oldValue { needsDisplay = true; window?.invalidateCursorRects(for: self) } } }
     private let onDrag: (NSPoint) -> Void
+    private let onEnd: () -> Void
 
-    init(onDrag: @escaping (NSPoint) -> Void) {
+    init(onDrag: @escaping (NSPoint) -> Void, ended: @escaping () -> Void) {
         self.onDrag = onDrag
+        onEnd = ended
         super.init(frame: .zero)
     }
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -108,7 +110,7 @@ final class DevToolsDivider: NSView {
         while let next = window.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
             guard let superview else { return }
             onDrag(superview.convert(next.locationInWindow, from: nil))
-            if next.type == .leftMouseUp { return }
+            if next.type == .leftMouseUp { return onEnd() }
         }
     }
     override func draw(_ dirtyRect: NSRect) {

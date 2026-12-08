@@ -51,7 +51,15 @@
   focused-page rule for element fullscreen in test mode); `CEFPictureInPictureChecks` covers the bridge's Esc.
 - **Picture in Picture.** On WebKit it's macOS's own, turned on by SPI. On Chromium, `ChromiumPictureInPicture` moves
   the page into Ikago's floating panel.
-- **DevTools** dock inside the window (`DevToolsDock`).
+- **DevTools** dock inside the window (`DevToolsDock`): Chromium's DevTools window, frameless, a child of Ikago's
+  window over room the page gives it. The page view keeps filling its pane; the dock asks it for room along one edge
+  (`IKCEFPage.contentInsets`, Chromium's view fills `contentFrame`), from the page's `geometryHandler`, which runs in
+  the page's own layout before Chromium's view is placed. The divider and bar are the page view's subviews. So the page
+  and DevTools move in the same layout pass, live resizes and dragging the divider included; an earlier version moved
+  the page view and caught up on `NSWindow.didUpdateNotification`, which doesn't come during a live resize, and both
+  sprang back to their old sizes until the mouse went up. Code that maps page points to CSS pixels uses
+  `contentFrame`, never the view's bounds. Fullscreen and picture in picture give the page all its room (`isAway`).
+  The size is saved when a drag ends; test runs never read or save it. `devtoolsdockchecks` (a Chromium page in front).
 - **Removing Chromium** (`ChromiumRemoval`) deletes its data folders, and leaves the framework in the bundle (deleting
   it breaks the signature).
 - **Updates.** CEF is pinned in `CEF/cef-lock.json`; `scripts/check_cef_update.py` and `chromium_lock.py` move it.

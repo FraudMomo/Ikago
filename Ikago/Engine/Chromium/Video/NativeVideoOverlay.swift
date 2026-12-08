@@ -155,7 +155,7 @@ final class NativeVideoOverlay {
         let seen = Set(reports.map(\.key))
         for (key, player) in players where !seen.contains(key) { player.hide() }
         let zoom = pow(1.2, tab.zoomLevel)
-        let viewport = NSRect(x: 0, y: 0, width: tab.page.bounds.width, height: max(0, tab.page.bounds.height - tab.page.topInset))
+        let viewport = tab.page.contentFrame
         for report in reports {
             if let player = players[report.key] {
                 player.place(report, zoom: zoom, viewport: viewport, in: tab.page)

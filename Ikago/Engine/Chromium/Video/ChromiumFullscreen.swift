@@ -77,7 +77,7 @@ final class ChromiumFullscreen {
             }
             // The window changed size meanwhile: fill the tab's area as it is now, or the page keeps the old size
             // and leaves a gap.
-            page.autoresizingMask = saved.mask.isEmpty ? [.width, .height] : saved.mask
+            page.autoresizingMask = saved.mask
             page.frame = saved.superview.bounds
             page.topInset = saved.inset
         }

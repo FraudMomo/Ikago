@@ -124,6 +124,14 @@ IKAGO_TEST_ACTIONS="spacecapsulechecks;open:http://127.0.0.1:$port/;wait:2;addre
 IKAGO_TEST_MODE=1 IKAGO_TEST_PROFILE="$work/close-profile" \
 IKAGO_TEST_ACTIONS="wait:2;layout:sidebar;rail;wait:1;railhit:close;wait:2;quit" \
     run_checks
+# Docked DevTools on a Chromium page. Chromium starts only when the saved default engine needs it: one launch
+# chooses it, the next one docks DevTools and drags, resizes and moves it.
+IKAGO_TEST_MODE=1 IKAGO_TEST_PROFILE="$work/devtools-profile" \
+IKAGO_TEST_ACTIONS="engine:chromium;wait:1;quit" \
+    run_checks
+IKAGO_TEST_MODE=1 IKAGO_TEST_PROFILE="$work/devtools-profile" \
+IKAGO_TEST_ACTIONS="new:http://127.0.0.1:$port/;wait:5;devtoolsdockchecks;quit" \
+    run_checks
 # Feature batch: encrypted notes, manual unloading, layout placement and fullscreen restores.
 IKAGO_TEST_MODE=1 IKAGO_TEST_PROFILE="$work/feature-batch-profile" \
 IKAGO_TEST_ACTIONS="featurebatchchecks;pinassistantchecks;glasslevelchecks;quit" \
@@ -144,6 +152,7 @@ cat "$work/checks.log"
 if ! grep -q 'pinassistantchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'featurebatchchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'glasslevelchecks PASS failures=0' "$work/checks.log" \
+    || ! grep -q 'devtoolsdockchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'featurechecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'chromechecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'importchecks PASS failures=0' "$work/checks.log" \

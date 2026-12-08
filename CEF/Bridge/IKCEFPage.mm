@@ -47,18 +47,52 @@ NSMutableSet<IKCEFPage *> *IKCEFUnsettledPages() {
 
 @implementation IKCEFPage {
   IKCEFTitlebarGuard *_titlebarGuard;
+  BOOL _layingOut;
 }
 @synthesize topInset = _topInset;
+@synthesize contentInsets = _contentInsets;
 - (void)setTopInset:(CGFloat)inset {
   _topInset = MAX(0, inset);
   self.needsLayout = YES;
 }
+- (void)setContentInsets:(NSEdgeInsets)insets {
+  if (NSEdgeInsetsEqual(insets, _contentInsets)) return;
+  _contentInsets = insets;
+  if (!_layingOut) self.needsLayout = YES;
+}
+- (NSRect)contentFrame {
+  NSRect bounds = self.bounds;
+  NSEdgeInsets room = _contentInsets;
+  return NSMakeRect(room.left, room.bottom, MAX(0, bounds.size.width - room.left - room.right),
+                    MAX(0, bounds.size.height - _topInset - room.top - room.bottom));
+}
 - (void)layout {
   [super layout];
+  // First, so what sits beside the page takes its room for this size before Chromium's view is placed in the rest.
+  _layingOut = YES;
+  if (self.geometryHandler) self.geometryHandler();
+  _layingOut = NO;
   if (!self.ready) return;
   NSView *child = (__bridge NSView *)_browser->GetHost()->GetWindowHandle();
-  child.frame = NSMakeRect(0, 0, self.bounds.size.width, MAX(0, self.bounds.size.height - _topInset));
-  _titlebarGuard.frame = child.frame;
+  NSRect frame = self.contentFrame;
+  if (!NSEqualRects(child.frame, frame)) child.frame = frame;
+  _titlebarGuard.frame = frame;
+}
+- (void)viewDidMoveToWindow {
+  [super viewDidMoveToWindow];
+  if (self.geometryHandler) self.geometryHandler();
+}
+- (void)viewDidMoveToSuperview {
+  [super viewDidMoveToSuperview];
+  if (self.geometryHandler) self.geometryHandler();
+}
+- (void)viewDidHide {
+  [super viewDidHide];
+  if (self.geometryHandler) self.geometryHandler();
+}
+- (void)viewDidUnhide {
+  [super viewDidUnhide];
+  if (self.geometryHandler) self.geometryHandler();
 }
 - (instancetype)initContainer {
   if ((self = [super initWithFrame:NSMakeRect(0, 0, 800, 600)])) {
@@ -104,7 +138,7 @@ NSMutableSet<IKCEFPage *> *IKCEFUnsettledPages() {
   if (_closing) { browser->GetHost()->CloseBrowser(true); return; }  // kept until browserClosed
   [IKCEFUnsettledPages() removeObject:self];
   NSView *child = (__bridge NSView *)browser->GetHost()->GetWindowHandle();
-  child.frame = self.bounds;
+  child.frame = self.contentFrame;
   child.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
   self.needsLayout = YES;
   [self emit:@"ready" payload:@{}];
@@ -208,9 +242,9 @@ NSMutableSet<IKCEFPage *> *IKCEFUnsettledPages() {
 - (void)refitPage {
   if (!self.ready) return;
   NSView *child = (__bridge NSView *)_browser->GetHost()->GetWindowHandle();
-  NSRect frame = NSMakeRect(0, 0, self.bounds.size.width, MAX(0, self.bounds.size.height - _topInset));
+  NSRect frame = self.contentFrame;
   // One point shorter, then the real size: Chromium sees a fresh resize and lays out and paints for it.
-  child.frame = NSMakeRect(0, 0, frame.size.width, MAX(0, frame.size.height - 1));
+  child.frame = NSMakeRect(frame.origin.x, frame.origin.y, frame.size.width, MAX(0, frame.size.height - 1));
   child.frame = frame;
   _browser->GetHost()->NotifyScreenInfoChanged();
 }

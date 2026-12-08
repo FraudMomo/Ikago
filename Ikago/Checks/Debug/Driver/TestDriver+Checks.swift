@@ -68,6 +68,7 @@ extension TestDriver {
         case "islandprobe": await GroupDisclosureProbe.shared.runIsland(c)
         case "mediafullscreenchecks": await MediaFullscreenChecks.run(c)
         case "fullscreenescapechecks": await FullscreenEscapeChecks.run(c)
+        case "devtoolsdockchecks": await DevToolsDockChecks.run(c)  // a Chromium page in front
         case "mediadetectionchecks": await MediaDetectionChecks.run(c)
         case "performancechecks": await PerformanceChecks.run(c)
         case "resourcechecks": await TabMemoryChecks.run(c, base: arg)
