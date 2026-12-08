@@ -18,6 +18,7 @@ enum TestDriver {
         // Only a normal quit runs exit handlers: no line here after an early end means the process was killed.
         atexit { fputs("IKTEST exit\n", stdout); fflush(stdout) }
         print("IKTEST pid \(getpid())")  // so the crash explorer only takes reports from its own launch
+        TestPromptWatchdog.start()
         // Why a walk ended: every window that closes, and what is left open afterwards.
         NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { note in
             let window = note.object as? NSWindow
@@ -477,6 +478,11 @@ enum TestDriver {
         case "closeagents": if let id = state.agentsFolder?.id { c.hideGroup(id) }
         case "windowshot":  // <png>: the window as it appears on screen, glass and pages included
             if let window = c.window, let content = window.contentView { _ = PeekShot.measure(content, window: window, save: arg) }
+        case "viewshot":  // <png>: the window's views drawn into an image by AppKit itself, so it works on a locked screen (no glass, no web content)
+            if let content = c.window?.contentView, let rep = content.bitmapImageRepForCachingDisplay(in: content.bounds) {
+                content.cacheDisplay(in: content.bounds, to: rep)
+                try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: arg))
+            }
         case "menushot":  // <png>: the open menu (a menu that a click on a control opened), as it appears on screen
             let pid = Int(ProcessInfo.processInfo.processIdentifier)
             let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
