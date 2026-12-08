@@ -114,6 +114,9 @@ final class BrowserState {
     @ObservationIgnored var isFrozen = false
     /// A private window: nothing is saved (session, history), pages use in-memory storage.
     @ObservationIgnored private(set) var isPrivate = false
+    /// A read-only copy that only draws a Space's list beside the real one during a swipe (`init(previewing:of:)`): it
+    /// never saves, and looking at a tab in it answers nothing.
+    @ObservationIgnored var isPreview = false
     /// This window is a web app's (`WebApps`): one page, no sidebar or tabs, and never part of the saved session.
     var webApp: WebApp?
     /// "Video here may not play in Chromium": the suggestion to open the site in WebKit (`EngineSuggestions`).

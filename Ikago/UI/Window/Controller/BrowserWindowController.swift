@@ -105,6 +105,17 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
         restorePerformanceStats()
         configureOverlays()
         content.start()
+        chrome.spaceSwipe.attach(window: window, state: state, stage: background, content: content)
+        // Magnify's icons are placed where the tiles rest: while a swipe moves the tiles, they step aside.
+        chrome.rail.isSwiping = { [weak swipe = chrome.spaceSwipe] in swipe?.isBusy == true }
+        chrome.rail.itemExists = { [weak state] kind in
+            guard let state else { return false }
+            switch kind {
+            case .tab(let id): return state.tab(id) != nil
+            case .folder(let id): return state.folders.contains { $0.id == id }
+            case .newTab: return true
+            }
+        }
         pageWindowGrab = PageWindowGrab(content: content.view, state: state)
         let overlay = RailOverlay(parent: window, content: RailMagnifyLayers(state: state, chrome: chrome, commands: self)
             .environment(\.privateBrowsing, state.isPrivate))
@@ -422,6 +433,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
         permissionQueue.removeAll()
         state.freezeForShutdown()
         content.shutdown()
+        chrome.spaceSwipe.gesture.detach()
         pageWindowGrab?.stop()
         if state.isPrivate {
             NotesStore.closePrivate(state.privateProfileID)

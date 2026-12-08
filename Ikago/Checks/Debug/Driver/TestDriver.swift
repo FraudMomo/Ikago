@@ -1093,6 +1093,9 @@ enum TestDriver {
             state.chromeLayout.sidebarBottom = arg.split(separator: ",").compactMap { ChromeItem(rawValue: String($0)) }
         case "railbuttons":  // <item>,<item>…: the icons-only sidebar's foot buttons (Customize), by ChromeItem name
             state.chromeLayout.rail = arg.split(separator: ",").compactMap { ChromeItem(rawValue: String($0)) }
+        case "swipehold":  // <share>|off: a Space swipe held part of the way (-0.4: 40% toward the next Space), for a windowshot
+            let swipe = c.chrome.spaceSwipe
+            if arg == "off" { swipe.cancel() } else if swipe.begin(width: CGFloat(state.sidebarWidth)) { swipe.track(share: CGFloat(Double(arg) ?? -0.4)) }
         case "switchspace": if let i = Int(arg), state.spaces.indices.contains(i - 1) { state.switchSpace(state.spaces[i - 1].id) }
         case "addspaces":  // <count>: that many more Spaces, for a row of Space dots too long for the sidebar
             let symbols = ["star", "leaf", "flame", "book", "music.note", "cart", "briefcase", "house", "airplane", "gamecontroller"]

@@ -93,7 +93,7 @@ final class ChromeModel {
         showSiteInfo || showDevices || showDownloads || showClearData || showSavePage || showWhatsNew || showsUpdateNotes || showNewSpace || editSpaceID != nil || showManageSpaces || (showPalette && !paletteInHome)
             || textPrompt != nil || editFolderID != nil || liveFolderSheet != nil || passwordSuggestions != nil || autofillSuggestions != nil || previewTabID != nil || nativePopovers > 0
     }
-    /// A live two-finger swipe between Spaces in the sidebar (`SidebarSpaceSwipe`).
+    /// The two-finger swipe between Spaces: the gesture starts over the sidebar (`SidebarSpaceSwipe`), the Space's list moves.
     let spaceSwipe = SpaceSwipe()
 
     /// The sidebar's address field is being edited in place (Integrated style).

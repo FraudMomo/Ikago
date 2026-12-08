@@ -26,7 +26,8 @@ final class WindowBackgroundView: NSView {
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
-    func apply(_ palette: Palette, translucentSidebar: Bool = false) {
+    /// `animated: false` puts the colors on at once (a swipe between Spaces has already blended them in).
+    func apply(_ palette: Palette, translucentSidebar: Bool = false, animated: Bool = true) {
         appearance = NSAppearance(named: palette.isDark ? .darkAqua : .aqua)
         let translucent = translucentSidebar && !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
         // Vibrant appearances are the see-through versions of the material; the plain ones are nearly opaque. Only the
@@ -35,10 +36,30 @@ final class WindowBackgroundView: NSView {
         frost.appearance = NSAppearance(named: palette.surfaceIsDark ? .vibrantDark : .vibrantLight)
         CATransaction.begin()
         CATransaction.setAnimationDuration(0.35)
+        CATransaction.setDisableActions(!animated)
         // Hidden, the blur costs nothing: WindowServer would otherwise redo it for the whole window whenever anything
         // behind or inside it changes, for a backdrop no one sees.
         frost.isHidden = !translucent
         tint.layer?.backgroundColor = palette.nsTint.withAlphaComponent(translucent ? Self.frostTint : 1).cgColor
+        CATransaction.commit()
+    }
+
+    /// The color between two Spaces' while a swipe moves from one to the other (`SpaceSwipe`): with
+    /// `animation` (its keyPath and timing; the colors are filled in), else at once.
+    func blendTint(_ color: NSColor, translucentSidebar: Bool, animation: CABasicAnimation? = nil) {
+        let translucent = translucentSidebar && !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        guard let layer = tint.layer else { return }
+        let to = color.withAlphaComponent(translucent ? Self.frostTint : 1).cgColor
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if let animation {
+            animation.fromValue = layer.presentation()?.backgroundColor ?? layer.backgroundColor
+            animation.toValue = to
+            layer.add(animation, forKey: "blendTint")
+        } else {
+            layer.removeAnimation(forKey: "blendTint")
+        }
+        layer.backgroundColor = to
         CATransaction.commit()
     }
 

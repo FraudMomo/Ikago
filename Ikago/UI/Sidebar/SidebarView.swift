@@ -34,11 +34,11 @@ struct SidebarView: View {
                 // The address moving to or from the bar above the page.
                 .transition(.opacity.combined(with: .offset(y: -8)))
             }
-            SpaceSwipeContent(swipe: chrome.spaceSwipe, width: CGFloat(state.sidebarWidth)) {
-                // One list: pins above the essentials, the essentials' row (the grid), groups, tabs. With nothing
-                // above them, the essentials' band reaches up into the space over them, where a tab is dropped to go
-                // above them; with pins above, it is the space between those and the grid.
-                SidebarOutlineList(state: state, chrome: chrome, colors: colors, commands: commands)
+            // One list: pins above the essentials, the essentials' row (the grid), groups, tabs. With nothing
+            // above them, the essentials' band reaches up into the space over them, where a tab is dropped to go
+            // above them; with pins above, it is the space between those and the grid.
+            SpaceSwipeContent(swipe: chrome.spaceSwipe, state: state, chrome: chrome) { state, chrome in
+                SidebarOutlineList(state: state, chrome: chrome, colors: state.palette, commands: state.isPreview ? nil : commands)
                     .padding(.top, state.pinnedTabs.contains(where: \.pinAboveGrid) ? 0 : -SidebarEssentials.band)
                     .padding(.horizontal, -SidebarOutlineList.margin)
                     .id(state.activeSpaceID).transition(.opacity.combined(with: .offset(x: 18)))
@@ -62,7 +62,7 @@ struct SidebarView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background {
             WindowDragArea()  // empty sidebar space moves the window
-            SidebarSpaceSwipe(state: state, swipe: chrome.spaceSwipe)
+            SidebarSpaceSwipe(swipe: chrome.spaceSwipe)
         }
         .ignoresSafeArea(.container, edges: .top)  // the top row shares the traffic-light row
         // Its glass and controls follow the Space's color, as its ink does: a white Space in dark mode is a light sidebar.

@@ -112,6 +112,11 @@ final class RailHoverModel {
     @ObservationIgnored var holdsChrome: () -> Bool = { false }
     /// A tab or group is being dragged. The wide sidebar stays open while a drag goes between it and the page.
     @ObservationIgnored var isDragging: () -> Bool = { false }
+    /// A two-finger swipe between Spaces is moving the tiles (`SpaceSwipe`).
+    @ObservationIgnored var isSwiping: () -> Bool = { false }
+    /// The tab or group is still there: a closed tab's tile stays on screen while it animates out, and Magnify passes over
+    /// it to the tile coming into its place.
+    @ObservationIgnored var itemExists: (RailItemKind) -> Bool = { _ in true }
     /// Traffic light bounds in window coordinates, where Magnify's window lets clicks through.
     @ObservationIgnored var lightsRect: () -> CGRect? = { nil }
     /// Expand's width when out: the full sidebar's.
@@ -247,7 +252,7 @@ final class RailHoverModel {
     private func visibleItems(rail: CGRect) -> [RailHoveredItem] {
         guard let surface else { return [] }
         var found: [RailHoveredItem] = []
-        for (key, owners) in items where key.surface == surface.id {
+        for (key, owners) in items where key.surface == surface.id && itemExists(key.kind) {
             guard let entry = owners.values.first(where: { $0.space?.view?.window != nil }), let space = entry.space, let icon = space.windowRect(entry.frame) else { continue }
             if let scroll = space.view?.enclosingScrollView {
                 let clip = scroll.convert(scroll.bounds, to: nil)
@@ -329,12 +334,17 @@ final class RailHoverModel {
         // The smallest button there: a grown button is the one the pointer is on, never the column around it.
         let button = Self.smallestGrower(in: under)
         if hoveredButton != button { hoveredButton = button }
-        let onTiles = !overButtons && (effect == .magnify || onRail)
-        let inZone = !overButtons && (onRail || (point.map { zone(rail)?.contains($0) ?? false } ?? false))
+        // Magnify holds only near the tiles: over the rail's empty places (by the lights, below the last tab) it lets go
+        // as it does off the rail, rather than staying grown until the pointer leaves the rail.
+        let nearTiles = effect != .magnify || point.map { point in
+            visibleItems(rail: rail).contains { abs($0.tile.midY - point.y) <= Self.tileReach }
+        } == true
+        let onTiles = !overButtons && nearTiles && (effect == .magnify || onRail)
+        let inZone = !overButtons && ((onRail && nearTiles) || (point.map { zone(rail)?.contains($0) ?? false } ?? false))
         let dragging = isDragging()
         // Magnify steps aside for a drag: its rows and grown icons stayed over the tiles the row moves among, and the
-        // rail's own icons stayed hidden under them.
-        if effect == .magnify && dragging {
+        // rail's own icons stayed hidden under them. So for a swipe between Spaces, which moves every tile.
+        if effect == .magnify && (dragging || isSwiping()) {
             if passingThrough != true { passingThrough = true; onPassThrough?(true) }
             if phase != .idle { phase = .idle }
             if hoveredButton != nil { hoveredButton = nil }
@@ -379,6 +389,10 @@ final class RailHoverModel {
         }
     }
 
+    /// How far from a tile's middle the pointer still counts as on the tiles: past the gaps between sections (the line
+    /// above New Tab), short of the rail's empty places.
+    private static let tileReach: CGFloat = 32
+
     private static func isLeaving(_ phase: Phase) -> Bool {
         if case .leaving = phase { true } else { false }
     }
@@ -389,8 +403,9 @@ final class RailHoverModel {
         switch new {
         case .idle:
             // Closed onto one of the rail's buttons (the tiles' effect closes over them): the pointer is still read,
-            // or the button's hover and name went with the timer and came back only when the pointer moved.
-            if hoveredButton == nil { stop() }
+            // or the button's hover and name went with the timer and came back only when the pointer moved. So for a
+            // swipe between Spaces: Magnify comes back under the still pointer once it is over.
+            if hoveredButton == nil && !isSwiping() { stop() }
             // Nothing stays mounted in the hidden overlay (a whole sidebar, registered for drops); `arming` mounts it
             // again where it will open. Except during a drag: a drag can start on the carousel's tiles, and its list
             // must outlive the drag it is the source of (AppKit still calls it, and the drop moves the rows only when it

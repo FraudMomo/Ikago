@@ -92,7 +92,7 @@ enum TransitionChecks {
 
     /// Each frame's mean change from the one before (0–255 grey). With `IKAGO_TRANSITION_FRAMES` set to a folder, the
     /// frames are saved there as <name>-<n>.png, to see what a failing transition does.
-    private static func record(_ window: NSWindow, rect: CGRect, seconds: Double, name: String) async -> [Double] {
+    static func record(_ window: NSWindow, rect: CGRect, seconds: Double, name: String) async -> [Double] {
         var frames: [[UInt8]] = [], times: [Double] = []
         let folder = ProcessInfo.processInfo.environment["IKAGO_TRANSITION_FRAMES"]
         let start = CACurrentMediaTime()
@@ -114,7 +114,7 @@ enum TransitionChecks {
         }
     }
 
-    private static func grey(_ image: CGImage) -> [UInt8]? {
+    static func grey(_ image: CGImage) -> [UInt8]? {
         // A quarter of the size: enough to see a tile change, quick enough to keep up with the animation.
         let width = max(1, image.width / 4), height = max(1, image.height / 4)
         var pixels = [UInt8](repeating: 0, count: width * height)
@@ -128,7 +128,7 @@ enum TransitionChecks {
     }
 
     /// A transition's change must be spread over frames: a change that lands in one frame is the pop itself.
-    private static func report(_ steps: [Double], _ title: String, _ check: (Bool, String) -> Void) {
+    static func report(_ steps: [Double], _ title: String, _ check: (Bool, String) -> Void) {
         let total = steps.reduce(0, +), largest = steps.max() ?? 0
         let moving = steps.filter { $0 > total * 0.02 }.count
         // Every effect changes the column: one that doesn't never showed, or showed before the first frame (a pop too).

@@ -142,6 +142,38 @@ final class WebContentViewController: NSViewController {
         for controller in controllers.values { controller.close() }
         controllers.removeAll()
     }
+    /// Shows the active Space's pages now, without the push between Spaces: a swipe has already brought them in
+    /// (`SpaceSwipe`).
+    func showSpaceNow() {
+        shownSpaceID = state.activeSpaceID
+        reconcile()
+    }
+
+    /// Shows `tabID`'s page live in `holder`, beside the window's own while a swipe brings its Space in (`SpacePageSwipe`),
+    /// waking it if it sleeps. Moved within the window, never out of it (a Chromium page out of the window goes 0×0).
+    /// The window's next `reconcile` takes it into the panes if its Space is shown; else `parkLent` puts it back.
+    func lendPage(_ tabID: String, to holder: NSView) -> NSView? {
+        guard !stopped, let tab = state.tab(tabID), let controller = ensureController(for: tab) else { return nil }
+        let view = controller.hostView
+        holder.addSubview(view)
+        view.translatesAutoresizingMaskIntoConstraints = true
+        view.autoresizingMask = [.width, .height]
+        view.frame = holder.bounds
+        view.isHidden = false
+        view.touchesTop = true
+        WebTabContainerView.round(view)
+        view.layer?.backgroundColor = (state.isDark ? NSColor(hex: 0x1C1C1E) : .white).cgColor
+        controller.startIfNeeded()
+        controller.page?.visibilityChanged()
+        return view
+    }
+
+    /// A page `lendPage` showed goes back out of sight: the swipe went back.
+    func parkLent(_ view: NSView) {
+        surface.park(view)
+        controllers.values.first { $0.hostView === view }?.page?.visibilityChanged()
+    }
+
     private func reconcile() {
         guard !stopped else { return }
         let live = Set(state.tabs.map(\.id))

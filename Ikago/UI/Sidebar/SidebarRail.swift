@@ -51,41 +51,10 @@ struct SidebarRail: View {
                     .frame(width: width, alignment: namedWidth == nil ? .center : .leading)
                     .modifier(RailButtonArea(key: "top-\(item.rawValue)", model: model, reports: !isCopy))
             }
-            // Essentials: pinned tabs as tiles at the top (Settings ▸ Show essentials). Off, they are ordinary tiles in the
-            // list, or in Top Tabs icon tabs at the start of the tab row.
-            if !state.pinnedTabs.isEmpty && state.pinsInRail {
-                let hidden = state.hidesRailPins
-                let height = CGFloat(state.pinnedTabs.count) * 42 - 6
-                // At most their share of the rail between the lights and the foot (the list below takes the rest): more
-                // essentials than fit scroll, with faded edges, and the lights and the foot's controls keep their places.
-                SpaceSwipeContent(swipe: chrome.spaceSwipe, width: swipeWidth) {
-                    OverflowScroll(axis: .vertical, focus: activePinnedID) {
-                        VStack(spacing: 6) {
-                            ForEach(state.pinnedTabs) { tab in tabTile(tab, colors: colors, essential: true) }
-                        }
-                        .padding(.horizontal, Self.tileInset)
-                        .padding(.vertical, 4)
-                    }
-                }
-                .frame(maxHeight: hidden ? 0 : height + 8, alignment: .top)
-                .clipped()
-                // The adjacent stacks already provide the vertical padding.
-                .padding(.vertical, -4)
-                .environment(\.railItemsHidden, hidden)
-                .allowsHitTesting(!hidden)
-                .accessibilityHidden(hidden)
-            }
-            // Top Tabs: loose tabs and the + live in the tab row; the rail keeps pins and groups, under a line.
-            if state.showsSidebarTopTabs && !state.pinnedTabs.isEmpty && state.pinsInRail && !state.hidesRailPins {
-                Capsule().fill(colors.separator).frame(width: namedWidth == nil ? 20 : width - 2 * Self.tileInset, height: 1).frame(width: width)
-                    .opacity(hidesButtons ? 0 : 1)
-            }
-            // The full sidebar's order and list (`SidebarOutlineList`): pinned tabs, groups, a line, New Tab, then the
-            // tabs, as tiles. Rows lift and move like the full sidebar's, with the same slot where they will land.
-            // A two-finger swipe moves the Space's tiles with the fingers, as in the full sidebar, inside the rail's column.
-            SpaceSwipeContent(swipe: chrome.spaceSwipe, width: swipeWidth) {
-                SidebarOutlineList(state: state, chrome: chrome, colors: colors, commands: commands,
-                                   rail: railCells(colors, model: model))
+            // The Space's own part: its essentials, then its list. A two-finger swipe moves it as one, as the full sidebar
+            // moves its list, and the next Space's comes in beside it, inside the rail's column.
+            SpaceSwipeContent(swipe: chrome.spaceSwipe, state: state, chrome: chrome) { state, chrome in
+                self.copy(for: state, chrome: chrome).spaceColumn
             }
             .frame(maxHeight: .infinity)
             .clipped()
@@ -113,7 +82,7 @@ struct SidebarRail: View {
         .onChange(of: effect) { if !isCopy { model.reset() } }
         .onDisappear { if !isCopy { model.disappeared(surface) } }
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(SidebarSpaceSwipe(state: state, swipe: chrome.spaceSwipe))
+        .background(SidebarSpaceSwipe(swipe: chrome.spaceSwipe))
         .background { if !isCopy { WindowDragArea() } }
         // The wider rail is sized to the rail's own frame, which already reaches under the title bar.
         .ignoresSafeArea(.container, edges: isCopy ? [] : .top)
@@ -122,13 +91,55 @@ struct SidebarRail: View {
         .animation(.ikagoQuick, value: state.activeTabID)
     }
 
+    /// The Space's essentials, a line under them in Top Tabs, and its list.
+    @ViewBuilder private var spaceColumn: some View {
+        let colors = state.palette
+        VStack(alignment: .leading, spacing: 8) {
+            // Essentials: pinned tabs as tiles at the top (Settings ▸ Show essentials). Off, they are ordinary tiles in the
+            // list, or in Top Tabs icon tabs at the start of the tab row.
+            if !state.pinnedTabs.isEmpty && state.pinsInRail {
+                let hidden = state.hidesRailPins
+                let height = CGFloat(state.pinnedTabs.count) * 42 - 6
+                // At most their share of the rail between the lights and the foot (the list below takes the rest): more
+                // essentials than fit scroll, with faded edges, and the lights and the foot's controls keep their places.
+                OverflowScroll(axis: .vertical, focus: activePinnedID) {
+                    VStack(spacing: 6) {
+                        ForEach(state.pinnedTabs) { tab in tabTile(tab, colors: colors, essential: true) }
+                    }
+                    .padding(.horizontal, Self.tileInset)
+                    .padding(.vertical, 4)
+                }
+                .frame(maxHeight: hidden ? 0 : height + 8, alignment: .top)
+                .clipped()
+                // The adjacent stacks already provide the vertical padding.
+                .padding(.vertical, -4)
+                .environment(\.railItemsHidden, hidden)
+                .allowsHitTesting(!hidden)
+                .accessibilityHidden(hidden)
+            }
+            // Top Tabs: loose tabs and the + live in the tab row; the rail keeps pins and groups, under a line.
+            if state.showsSidebarTopTabs && !state.pinnedTabs.isEmpty && state.pinsInRail && !state.hidesRailPins {
+                Capsule().fill(colors.separator).frame(width: namedWidth == nil ? 20 : width - 2 * Self.tileInset, height: 1).frame(width: width)
+                    .opacity(hidesButtons ? 0 : 1)
+            }
+            // The full sidebar's order and list (`SidebarOutlineList`): pinned tabs, groups, a line, New Tab, then the
+            // tabs, as tiles. Rows lift and move like the full sidebar's, with the same slot where they will land.
+            SidebarOutlineList(state: state, chrome: chrome, colors: colors, commands: commands, rail: railCells(colors, model: chrome.rail))
+                .frame(maxHeight: .infinity)
+        }
+    }
+
+    /// This rail drawn for `state`: itself, or for the next Space's copy that a swipe shows beside it (`SpaceSwipeContent`),
+    /// which takes no commands.
+    private func copy(for state: BrowserState, chrome: ChromeModel) -> SidebarRail {
+        guard state !== self.state else { return self }
+        return SidebarRail(state: state, chrome: chrome, commands: nil, magnified: magnified, namedWidth: namedWidth)
+    }
+
     /// The active tab when it is one of the essentials, kept in view when they scroll.
     private var activePinnedID: AnyHashable? {
         state.pinnedTabs.contains { $0.id == state.activeTabID } ? state.activeTabID.map(AnyHashable.init) : nil
     }
-
-    /// How far a swipe's tiles travel to fade out: as far as the gesture measures it (`SidebarSpaceSwipeView.width`).
-    private var swipeWidth: CGFloat { max(120, width) }
 
     /// Anything above the New Tab tile (essentials, pinned tiles, groups), shown or hidden, so the line before it
     /// separates something, or anything its handle hides or brings back (`RailSectionHandle.sections`). Only the
@@ -467,6 +478,8 @@ struct SidebarRail: View {
                 }
             }
         }
+        // The current Space's mark moves over quickly, also when a swipe switches the Space with animations off.
+        .transaction(value: state.activeSpaceID) { if !reduceMotion { $0.disablesAnimations = false; $0.animation = .ikagoQuick } }
     }
 
     private func spaceIcon(_ space: SpaceProfile, collapsed: Bool, colors: Palette) -> some View {

@@ -206,7 +206,10 @@
   measured rows against a detached view and skipped their tiles until the sidebar was expanded and folded again.
 - **Magnify's look.** A small peak (`RailHover.largest` 1.15, one neighbour either side at 1.05, `Animation.ikago`), stepping
   from tile to tile. In a gap on the rail (the line above New Tab, between sections) it stays on its tile: letting go
-  there made the islands vanish in one frame and the effect close and open again as the pointer crossed it. A continuous Dock-like lens (every item grown by its distance from the pointer, islands scaled with
+  there made the islands vanish in one frame and the effect close and open again as the pointer crossed it. Farther
+  than `tileReach` (32 pt) from every tile, on the rail's empty places (by the lights, below the last tile), it lets go
+  as off the rail: it stayed open until the pointer left the rail. A closed tab's tile, still animating out, is passed
+  over (`RailHoverModel.itemExists`), so the carousel goes to the tile taking its place. A continuous Dock-like lens (every item grown by its distance from the pointer, islands scaled with
   it) was tried and dropped: at a Dock's sizes the islands overlap on a 40 pt pitch.
   Icons are laid out at their grown size (`RailMagnifyIcon` hands its content the size), never `scaleEffect`ed: a
   scaled bitmap is blurry. Each item sits on an island (`RailRowContent`): Liquid Glass while glass is on (faded with
@@ -554,11 +557,55 @@
 - **Rail hover state changes only through `RailHoverModel`'s graph.** AppKit doesn't send exit events when a window
   covers the rail or the rail slides away, so a second path left the wide rail stuck open.
 - **Never swap Spaces while a list is on screen** during the Space swipe; that was the visible pop.
-- **The Space swipe** (`SidebarSpaceSwipe`, one `SpaceSwipe` per window) moves the Space's list with the fingers in
-  the full sidebar and the icon rail alike (`SpaceSwipeContent` around the rail's essentials and list, clipped to its
-  column); the rail only switched on lift before, which felt unresponsive. When the Space changes, by swipe, click or
-  shortcut, the page pushes in from the side the Space lies on (`SpacePageTransition`, a Core Animation push on the
-  pages' surface, clipped to it): it moves what is drawn, so pages never resize. `transitionchecks` records it.
+- **The Space swipe pages the Space's content, never the window** (`SpaceSwipe`, one per window in `ChromeModel`,
+  `@Observable` and read only by `SpaceSwipeContent`; the gesture is the window's own `SpaceSwipeGesture`, one local
+  scroll monitor for the window and its child windows (Magnify's overlay), which starts only over a
+  `SidebarSpaceSwipe` marker (the full sidebar, the rail, their hover copies) and calls `begin`, `track`, `end`;
+  checks call the same). The gesture was once each marker's own: Magnify's window takes the pointer, so a swipe
+  started over its copy of the rail, and that copy closed as the swipe began, taking the gesture with it (the swipe
+  sprang back). Magnify steps aside while `SpaceSwipe.isBusy` (`RailHoverModel.isSwiping`) and its timer keeps
+  running, so it comes back under the still pointer. The window, the sidebar's frame,
+  its top row and foot stay put: an earlier version slid the whole window beside a picture of the next Space's, and
+  the window went blank while that picture was built. While the fingers move: the list follows them and the next
+  Space's list comes in beside it, live (`SpaceSwipeContent` draws the same view for `BrowserState(previewing:of:)`, a
+  read-only copy that shares the real tabs, sets its Space and tab directly rather than through `switchSpace`, never
+  saves and doesn't count as a visit; the copy gets its own `ChromeModel` and no commands); the pages' surface moves
+  the same share of its own width (`SpacePageSwipe`, by `sublayerTransform`, clipped to the card) with the next Space's
+  page beside it, live: its own view, lent into a holder one page over (`WebContentViewController.lendPage`, moved
+  within the window, never out of it; a page asleep wakes), so it has drawn before it is in sight and on landing is
+  the very view the panes take (pictures were tried: engines don't draw a parked page, so they came after the swipe);
+  and the backdrop's tint
+  blends toward the next Space's (`WindowBackgroundView.blendTint`). Past a third (or a flick) everything carries on
+  together on one curve (SwiftUI `timingCurve` for the lists, the same `CAMediaTimingFunction` for the pages and the
+  tint). While the fingers are down the list follows them live but never faster than 2,000 points a second
+  (`SpaceSwipeGesture.fastestFollow`, paced by the events' times): the system speeds a fast flick's scroll amounts up,
+  and followed as they came they carried the list the whole way before the fingers lifted, so the Space changed at
+  once with nothing left to land (`spaceswipechecks` flicks hard and checks the list fell short and the landing runs).
+  Checks stamp their made-up events with the time, or the pacing reads them as instant. On lift the landing leaves at
+  the fingers' speed toward where it goes, within 600 to 2,000 points a second (`slowestLanding`, `fastestLanding`),
+  and eases in, never dipping as the fingers let go; it takes 0.12 to 0.2 s however much is left (`shortest`,
+  `longest`), quicker than the system's own Space swipe, whose 0.3 s is felt as a wait. The gesture picks its direction once, after 14 points of travel: sideways only
+  when it leans well across (2.2 to 1); otherwise it stays the list's scroll until the fingers lift, so scrolling a
+  long list that drifts sideways never turns into a swipe (`spaceswipechecks`). The swipe keeps its own time (a `Task` of the same length) rather than waiting
+  for SwiftUI's `withAnimation` completion: a sidebar rebuilt meanwhile (a layout or hover mode changed) may never call
+  it, and the swipe stayed half done, the next page lent and every later swipe refused. A gesture view leaving the
+  window mid-gesture cancels its swipe. `spaceswipechecks` changes the sidebar mid-swipe both ways. Not a spring: a
+  spring's tail is still moving when SwiftUI calls it done, and the hand-over then snaps by a few points. Only
+  `SpaceSwipeShift`/`SpaceSwipeClip` read the offset, so the lists move each frame without being built again. The
+  fingers' travel is the full sidebar's width in every layout, and each column (the full list, the rail's, Show Names'
+  panel) moves that share of its own width (`visualEffect`), so the 64 pt rail asks the same swipe as the full sidebar.
+  The rail's essentials and list are one column (`spaceColumn`), each Space's with its own heights, as the full
+  sidebar's list is. Magnify's icons step aside while a swipe moves (they are placed where the tiles rest). Only
+  then does the window become that Space (`land`): `switchSpace` without animation, the pages shown at once without
+  the push (`WebContentViewController.showSpaceNow`), the colors put on without easing, and the page's picture kept
+  over it and faded once the page has drawn (a page asleep there: once it has loaded, three seconds at most). Otherwise it
+  springs back. At the first and last Space the list gives `edgeGive` points and nothing wraps (the shortcuts still
+  wrap). The capsule appears when the Space changes, never while tracking. Reduce Motion: nothing follows the fingers;
+  the Space changes on lift. Moving by click or shortcut still pushes only the page (`SpacePageTransition`;
+  `transitionchecks` records it). `spaceswipechecks` drives `begin/track/end` in all three layouts (the window itself
+  unmoved, the neighbour's list beside, the page the same share, nothing switched while tracking, snap back, commit,
+  flick, the ends, Reduce Motion, no jump while the fingers move or as the switch carries on, the hand-over unchanged);
+  `IKAGO_SHOTS=<folder>` saves mid-swipe windowshots. Frame checks need an unlocked screen.
 - **Split panes:** never `removeArrangedSubview`, and a parked view goes back to autoresizing (Auto Layout sized it
   0×0). Corner flipping follows the view's own `isFlipped`, not the layer's.
 - **Tab drags never use plain text** on the pasteboard: web views would take it.

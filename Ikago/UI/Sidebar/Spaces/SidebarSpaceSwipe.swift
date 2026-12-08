@@ -3,102 +3,128 @@ import IKCEFBridge
 import SwiftUI
 import WebKit
 
-/// How far the Space's list follows a two-finger swipe, in points. Its own observable, so a swipe redraws only the view
-/// that moves (`SpaceSwipeContent`), never the sidebar around it.
-@MainActor
-@Observable
-final class SpaceSwipe {
-    var offset: CGFloat = 0
-
-    /// How far the list travels before it has faded out completely, as a share of the sidebar's width. The outgoing
-    /// Space leaves to this point and the incoming one starts from the mirrored point, both invisible there, so the
-    /// moment the Spaces swap never shows.
-    static let fadeSpan: CGFloat = 0.5
-
-    /// The list's opacity at `offset`: fully drawn at rest, gone at `fadeSpan`. Eased, so small drags barely dim it and
-    /// the fade picks up as the swipe commits.
-    static func opacity(offset: CGFloat, width: CGFloat) -> Double {
-        let t = min(1, abs(offset) / max(1, width * fadeSpan))
-        return Double(1 - t * t * (3 - 2 * t))
-    }
-}
-
-/// The part of the sidebar that belongs to the Space (pins and tabs): it follows the fingers while swiping, fading as it
-/// goes, and the next Space's list comes in from the other side.
-struct SpaceSwipeContent<Content: View>: View {
-    let swipe: SpaceSwipe
-    let width: CGFloat
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        content
-            .offset(x: swipe.offset)
-            .opacity(SpaceSwipe.opacity(offset: swipe.offset, width: width))
-    }
-}
-
-/// Watches horizontal scroll gestures over the sidebar without becoming an event target. With a `swipe`, the list
-/// follows the fingers and the Space changes when they lift past a third of the way or after a flick, like paging
-/// through a horizontal list; otherwise it springs back. Without one (the rail) the Space changes on lift the same way.
+/// Marks where a two-finger swipe between Spaces may start: the full sidebar, the rail, and their copies the hover effects
+/// show. It only marks: the gesture itself is the window's (`SpaceSwipeGesture`), so a swipe carries on when the view it
+/// started over goes away (Magnify's copy of the rail closes as the swipe starts; a layout or hover mode changes).
 struct SidebarSpaceSwipe: NSViewRepresentable {
-    let state: BrowserState
-    var swipe: SpaceSwipe? = nil
+    let swipe: SpaceSwipe
 
     func makeNSView(context: Context) -> SidebarSpaceSwipeView {
         let view = SidebarSpaceSwipeView()
-        view.state = state
-        view.swipe = swipe
+        view.gesture = swipe.gesture
         return view
     }
 
     func updateNSView(_ view: SidebarSpaceSwipeView, context: Context) {
-        view.state = state
-        view.swipe = swipe
+        view.gesture = swipe.gesture
     }
 }
 
 @MainActor
 final class SidebarSpaceSwipeView: NSView {
-    weak var state: BrowserState?
-    var swipe: SpaceSwipe?
+    weak var gesture: SpaceSwipeGesture? {
+        didSet { if gesture !== oldValue { oldValue?.areas.remove(self); if window != nil { gesture?.areas.add(self) } } }
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window != nil { gesture?.areas.add(self) } else { gesture?.areas.remove(self) }
+    }
+
+    /// `location` (in `target`) is over this sidebar while it is on screen, and not over a page drawn above it (a hidden
+    /// sidebar's page, a peek).
+    func startsHere(at location: NSPoint, in target: NSWindow) -> Bool {
+        guard let window, target === window, !isHiddenOrHasHiddenAncestor, alphaValue > 0,
+              bounds.contains(convert(location, from: nil)) else { return false }
+        var view = window.contentView?.superview?.hitTest(location) ?? window.contentView?.hitTest(location)
+        while let current = view {
+            if current is WKWebView || current is IKCEFPage { return false }
+            view = current.superview
+        }
+        return true
+    }
+}
+
+/// The window's two-finger swipe between Spaces: watches horizontal scroll gestures that start over a sidebar
+/// (`SidebarSpaceSwipeView`) in the window or its child windows (Magnify's overlay), without becoming an event target,
+/// and hands them to `SpaceSwipe`, which moves the Space's list with the fingers. A page's own sideways swipe is left
+/// alone. One per window, so nothing a sidebar view does (going, being rebuilt) can lose a swipe under way.
+@MainActor
+final class SpaceSwipeGesture {
+    /// Where a swipe may start.
+    let areas = NSHashTable<SidebarSpaceSwipeView>.weakObjects()
+    private weak var swipe: SpaceSwipe?
+    private weak var window: NSWindow?
+    /// The fingers move this far before the swipe starts following them, then the list moves from rest (no jump).
+    private static let slop: CGFloat = 10
     private var monitor: Any?
     /// The gesture was recognised as horizontal: it belongs to the swipe until its momentum ends.
     private var horizontal = false
     /// The fingers lifted and the swipe was decided; momentum events that follow are swallowed.
     private var settled = false
     private var distance: CGFloat = 0
+    /// How far the fingers have gone sideways and up or down before the gesture is decided.
+    private var across: CGFloat = 0
+    private var along: CGFloat = 0
+    /// Movement it takes to decide, and how much more sideways than up or down a swipe must be: a scroll down the tab
+    /// list that drifts sideways stays a scroll.
+    private static let decide: CGFloat = 14
+    private static let sideways: CGFloat = 2.2
+    /// Where the list is, in the fingers' terms: it follows them point for point up to `fastestFollow` points per second,
+    /// never faster. A fast flick's scroll amounts are sped up by the system, so following them as they came carried
+    /// the list the whole way before the fingers lifted, and the Space changed at once with nothing left to move.
+    private var shown: CGFloat = 0
+    private var lastTime: TimeInterval = 0
+    static let fastestFollow: CGFloat = 2000
     /// Recent finger positions (time, distance) for the release speed.
     private var samples: [(time: TimeInterval, distance: CGFloat)] = []
-    /// A release animation is running; gestures that start meanwhile are left to the list.
-    private var animating = false
-    /// The current gesture began over this sidebar; every other gesture (a page's own sideways swipe) is left alone.
+    /// The current gesture began over a sidebar; every other gesture (a page's own sideways swipe) is left alone.
     private var tracking = false
 
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        if let monitor { NSEvent.removeMonitor(monitor); self.monitor = nil }
-        guard window != nil else { return }
+    /// Starts watching `window`'s scroll gestures for `swipe`.
+    func attach(to window: NSWindow, swipe: SpaceSwipe) {
+        self.window = window
+        self.swipe = swipe
+        guard monitor == nil else { return }
         monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
             guard let self else { return event }
-            return self.handle(event)
+            guard let target = event.window else { return event }
+            return self.handle(event, in: target, at: event.locationInWindow)
         }
     }
 
-    // No `isolated deinit`: a view freed from AppKit's autorelease pool crashed in the Swift runtime checking the
-    // deinit's actor. Leaving the window (always before the view goes) already removes the monitor, which holds the view
-    // weakly.
+    #if DEBUG
+    /// How far the list was taken by the last gesture's fingers.
+    var followedForCheck: CGFloat { followed }
 
-    private func handle(_ event: NSEvent) -> NSEvent? {
-        guard let window, event.window === window else { return event }
+    /// An event made for a check, which AppKit gives no window (its location is on the screen): `target` is the window
+    /// the window server would have sent it to.
+    func handleForCheck(_ event: NSEvent, in target: NSWindow) {
+        _ = handle(event, in: target, at: target.convertPoint(fromScreen: event.locationInWindow))
+    }
+    #endif
+
+    /// The window is closing.
+    func detach() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+    }
+
+    private func handle(_ event: NSEvent, in target: NSWindow, at location: NSPoint) -> NSEvent? {
+        guard let window, target === window || target.parent === window else { return event }
         if event.phase.contains(.began) {
-            // A new gesture starts only over the sidebar; one already claimed keeps going wherever the pointer drifts.
+            // A new gesture starts only over a sidebar; one already claimed keeps going wherever the pointer drifts.
             horizontal = false
             settled = false
             distance = 0
+            shown = 0
+            lastTime = event.timestamp
+            across = 0
+            along = 0
             samples = []
-            tracking = !animating && startsHere(event)
+            tracking = swipe?.isBusy == false && areas.allObjects.contains { $0.startsHere(at: location, in: target) }
         }
         // Mice and plain wheels have no phases: leave them to the list.
         guard tracking, event.hasPreciseScrollingDeltas else { return event }
@@ -106,19 +132,36 @@ final class SidebarSpaceSwipeView: NSView {
         if !horizontal {
             guard event.phase != [], !settled else { return event }
             let dx = event.scrollingDeltaX, dy = event.scrollingDeltaY
-            guard abs(dx) > abs(dy) * 1.35, abs(dx) > 0 else { distance = 0; samples = []; return event }
+            across += abs(dx)
+            along += abs(dy)
             distance += dx
             record(event)
-            if abs(distance) >= 10 { horizontal = true; follow(distance) }
-            return nil
+            // Decided once per gesture, on its first few points: sideways enough is a swipe for the rest of it; anything
+            // else is the list's scroll until the fingers lift, however it drifts.
+            if across + along >= Self.decide {
+                guard across > along * Self.sideways, abs(distance) >= Self.slop, swipe?.begin() == true else {
+                    tracking = false
+                    return event
+                }
+                horizontal = true
+                shown = 0
+                lastTime = event.timestamp
+                follow()
+                return nil
+            }
+            return abs(dy) >= abs(dx) ? event : nil
         }
 
         if !settled, event.momentumPhase == [] {
-            distance += event.scrollingDeltaX
+            let dx = event.scrollingDeltaX
+            distance += dx
+            let elapsed = min(0.05, max(1 / 240, event.timestamp - lastTime))
+            lastTime = event.timestamp
+            shown += max(-Self.fastestFollow * elapsed, min(Self.fastestFollow * elapsed, dx))
             record(event)
-            follow(distance)
-            if event.phase.contains(.ended) { settle(); settled = true }
-            if event.phase.contains(.cancelled) { springBack(velocity: 0); settled = true }
+            follow()
+            if event.phase.contains(.ended) { swipe?.end(distance: followed, velocity: velocity); settled = true }
+            if event.phase.contains(.cancelled) { swipe?.cancel(); settled = true }
         }
         if event.momentumPhase.contains(.ended) || (settled && event.momentumPhase == [] && event.phase.contains(.ended)) {
             horizontal = false
@@ -137,82 +180,11 @@ final class SidebarSpaceSwipeView: NSView {
         return (last.distance - first.distance) / CGFloat(last.time - first.time)
     }
 
-    /// Over this sidebar while it is on screen, and not over a page drawn above it (a hidden sidebar's page, a peek).
-    private func startsHere(_ event: NSEvent) -> Bool {
-        guard !isHiddenOrHasHiddenAncestor, alphaValue > 0, let window,
-              bounds.contains(convert(event.locationInWindow, from: nil)) else { return false }
-        var view = window.contentView?.superview?.hitTest(event.locationInWindow) ?? window.contentView?.hitTest(event.locationInWindow)
-        while let current = view {
-            if current is WKWebView || current is IKCEFPage { return false }
-            view = current.superview
-        }
-        return true
-    }
+    /// How far the list has been taken since the swipe started following the fingers (from rest: no jump).
+    private var followed: CGFloat { shown }
 
-    private var width: CGFloat { max(120, bounds.width) }
-    private var canSwitch: Bool { (state?.spaces.count ?? 0) > 1 }
-
-    /// The list under the fingers, point for point; with one Space it only gives a little, like a list at its end.
-    private func follow(_ distance: CGFloat) {
-        guard let swipe else { return }
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-        withTransaction(transaction) { swipe.offset = canSwitch ? distance : distance * 0.2 }
-    }
-
-    /// Decides on lift: past a third of the sidebar, or a flick that way, pages to the next Space; a flick back, or a
-    /// short drag, springs back. The animation carries on at the fingers' speed, so the list never jumps or stalls.
-    private func settle() {
-        let speed = velocity
-        let flickForward = abs(speed) > 300 && speed.sign == distance.sign
-        let flickBack = abs(speed) > 300 && speed.sign != distance.sign
-        guard canSwitch, (abs(distance) > width / 3 && !flickBack) || flickForward else {
-            springBack(velocity: speed); return
-        }
-        let direction = distance < 0 ? 1 : -1
-        guard let swipe, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
-            swipe?.offset = 0
-            state?.selectAdjacentSpace(direction)
-            return
-        }
-        // Out: from where the fingers left it to where it has faded away, no slower than they were moving.
-        let edge = width * SpaceSwipe.fadeSpan
-        let exit = -CGFloat(direction) * max(edge, abs(swipe.offset))
-        let remaining = abs(exit - swipe.offset)
-        let outSpeed = max(abs(speed), 900)
-        let outDuration = remaining < 1 ? 0 : min(0.18, max(0.06, Double(remaining / outSpeed)))
-        animating = true
-        withAnimation(.linear(duration: outDuration)) {
-            swipe.offset = exit
-        } completion: { [weak self] in
-            guard let self else { return }
-            // Swap while both lists are invisible, then bring the new one in from the mirrored point, starting at the
-            // speed the old one left with.
-            var transaction = Transaction()
-            transaction.disablesAnimations = true
-            withTransaction(transaction) {
-                self.state?.selectAdjacentSpace(direction)
-                swipe.offset = CGFloat(direction) * edge
-            }
-            let initial = Double(min(4, outSpeed / max(1, edge)))
-            withAnimation(.interpolatingSpring(.init(duration: 0.34, bounce: 0), initialVelocity: initial)) {
-                swipe.offset = 0
-            } completion: { [weak self] in
-                self?.animating = false
-            }
-        }
-    }
-
-    /// Back to rest, starting at the fingers' speed when they were already heading home.
-    private func springBack(velocity: CGFloat) {
-        guard let swipe, swipe.offset != 0 else { return }
-        let toward = -velocity * (swipe.offset < 0 ? -1 : 1)  // positive: moving home
-        let initial = Double(max(0, min(6, toward / max(1, abs(swipe.offset)))))
-        animating = true
-        withAnimation(.interpolatingSpring(.init(duration: 0.3, bounce: 0), initialVelocity: initial)) {
-            swipe.offset = 0
-        } completion: { [weak self] in
-            self?.animating = false
-        }
+    /// The list under the fingers, point for point.
+    private func follow() {
+        swipe?.track(distance: followed)
     }
 }
