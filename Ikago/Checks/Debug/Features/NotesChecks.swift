@@ -26,6 +26,7 @@ enum NotesChecks {
         await stickyNotes(browser, base: base, check)
         await quickNote(browser, base: base, check)
         for (label, passed) in storage(state) { check(passed, label) }
+        spaceDeletion(state, check)
         print("IKTEST noteschecks \(failures == 0 ? "PASS" : "FAIL") failures=\(failures)")
     }
 
@@ -240,6 +241,19 @@ enum NotesChecks {
         await settle(400)
         check(onPage(CGPoint(x: there.midX, y: there.midY)), "a deleted note leaves the page free")
         state.closeTab(tab.id)
+    }
+
+    // MARK: Deleting a Space
+
+    private static func spaceDeletion(_ state: BrowserState, _ check: (Bool, String) -> Void) {
+        let store = NotesStore.store(for: state), home = state.activeSpaceID
+        let space = state.createSpace(name: "Notes Space", symbol: "star", isolated: false)
+        let note = store.add(Note(text: "Kept when its Space goes", space: space.id.uuidString))
+        defer { store.remove(note.id) }
+        state.switchSpace(space.id)
+        state.deleteSpace(space.id)
+        check(store.note(note.id)?.space == state.activeSpaceID.uuidString && state.activeSpaceID == home,
+              "deleting a Space moves its notes to the Space you land on")
     }
 
     // MARK: Quick note

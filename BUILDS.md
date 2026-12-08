@@ -29,6 +29,7 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 - **Developer tools resize smoothly.** On Chromium pages, docked developer tools and the page now follow the divider and the window as you drag, instead of snapping back until you let go.
 - **Longer history.** Ikago now keeps up to 100,000 pages of history instead of the most recent 1,000, and imports up to 20,000 from another browser. History is saved in its own encrypted file, so a long history doesn't slow down saving your tabs, and the address bar and History page stay quick. Your existing history carries over.
 - **Site icons take less room.** Icons of sites you haven't been back to in months are removed from disk; each comes back the next time you visit.
+- **Deleting a Space keeps its notes.** Notes written in a Space you delete move to the Space you land on, instead of showing only under All Spaces.
 
 ## 0.12.2 — 2026-12-06
 

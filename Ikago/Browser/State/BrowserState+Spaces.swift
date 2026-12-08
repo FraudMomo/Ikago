@@ -64,10 +64,13 @@ extension BrowserState {
         scheduleSave()
     }
 
-    /// Removes the Space with its tabs and folders. The last Space can't be deleted.
+    /// Removes the Space with its tabs and folders. Its notes are kept: they move to the Space you land on. The last
+    /// Space can't be deleted.
     func deleteSpace(_ id: UUID) {
         guard spaces.count > 1, spaces.contains(where: { $0.id == id }) else { return }
         if activeSpaceID == id, let other = spaces.first(where: { $0.id != id }) { switchSpace(other.id) }
+        let notes = NotesStore.store(for: self), heir = (activeSpaceID != id ? activeSpaceID : spaces.first { $0.id != id }!.id).uuidString
+        for note in notes.notes where note.space == id.uuidString { notes.update(note.id, edit: false) { $0.space = heir } }
         let removed = Set(tabs.filter { $0.spaceID == id }.map(\.id))
         tabs.removeAll { removed.contains($0.id) }
         removeFromSplits(removed)
