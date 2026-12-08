@@ -58,12 +58,19 @@ final class TabItem: Identifiable {
     var microphoneActive = false
     var cameraMuted = false
     var microphoneMuted = false
-    /// What the page's title says is new (`TabAttention(title:)`) and whether a notification came while another tab
-    /// was shown. Runtime only. `attention` is what the tab's views draw.
+    /// What the page's title says is new (`TabAttention(title:)`), whether a notification came while another tab was
+    /// shown, and whether a watched page's text changed since it was last seen. Runtime only. `attention` is what the
+    /// tab's views draw.
     private(set) var titleAttention = TabAttention.none
     private(set) var hasNotification = false
+    private(set) var hasChanged = false
+    /// Reloaded in the background now and then, with a dot when its text changed (`TabWatcher`). Saved.
+    var watch: WatchInterval? { didSet { if watch == nil { hasChanged = false; watchedDigest = nil } } }
+    /// The fingerprint of the page's text when it was last seen (`PageWatch.digest`). Not saved: the first read after a
+    /// launch is the new baseline.
+    @ObservationIgnored private var watchedDigest: String?
     var attention: TabAttention {
-        titleAttention != .none ? titleAttention : hasNotification ? .dot : .none
+        titleAttention != .none ? titleAttention : hasNotification || hasChanged ? .dot : .none
     }
 
     var loadError: String?
@@ -93,9 +100,17 @@ final class TabItem: Identifiable {
         if !active && !hasNotification { hasNotification = true }
     }
 
+    /// A watched page was read: a change since the last read is a dot, unless this tab is the one being looked at.
+    /// The first read only sets what later ones are compared with.
+    func noteWatchedText(_ digest: String, whileActive active: Bool) {
+        if let last = watchedDigest, last != digest, !active { hasChanged = true }
+        watchedDigest = digest
+    }
+
     /// The tab was selected: what its dot said has been seen.
     func markSeen() {
         if hasNotification { hasNotification = false }
+        if hasChanged { hasChanged = false }
     }
 
     /// Hibernating: a stale title or notification would lie. A watched page's change doesn't go stale, so it stays.
@@ -157,6 +172,8 @@ struct SavedTab: Codable, Equatable {
     /// Closed tabs only: the tab it followed in its Space, so ⌘⇧T puts it back in its place.
     var after: String? = nil
     var history: TabHistory? = nil
+    /// `WatchInterval`'s seconds, for a watched tab.
+    var watch: Int? = nil
     /// Closed tabs only: when it closed (seconds since 1970), so ⌘⇧T can tell it from a window closed since.
     var closedAt: Double? = nil
     /// A pinned tab shown in the Chats section.

@@ -22,6 +22,18 @@
   their trailing edge (`TabRowView`, Top Tabs' `AttachedTabLabel`), icon tiles at the favicon's corner
   (`attentionCorner`: pinned grid, rail, pinned Top Tabs). Later features should read
   `attention`, not the title (live folders' unread items are a third source). `attentionchecks` covers parsing and each layout.
+- **Watched pages.** `TabItem.watch` (`WatchInterval`, saved as optional seconds in `SavedTab.watch`; an unknown value is
+  ignored) makes a tab reload in the background. `TabWatcher` (owned by `WebContentViewController`, synced in `reconcile`)
+  runs one sleeping loop per watched tab; each tick calls `TabController.checkWatchedPage`, which mutes and
+  `reloadIgnoringCache`s the page, unless the tab is on screen, loading, playing sound or holding the camera or
+  microphone. Every finished load of a watched tab calls `readWatchedPage`: after a one-second settle it reads
+  `document.body.innerText` through `WebTab.callAsync` (isolated world, both engines, capped), collapses whitespace and
+  hashes it (`PageWatch.digest`). `TabItem.noteWatchedText` compares with the last digest (runtime only, so the first
+  read after launch is the baseline): a difference on a tab that isn't shown sets `hasChanged`, a dot in `attention`.
+  `markSeen` (selecting the tab) clears it; it survives hibernation. A failed load keeps the last good digest. Sleep:
+  a watched tab is exempt from memory-pressure and idle sleep (`TabMemoryManagement.eligible`); one with no page (just
+  restored, or put to sleep by hand) is started by its next check and then stays awake. No watching in private windows
+  (`BrowserState.watch`, `TabWatcher.sync`). `watchchecks` (debug-only 3 s interval) covers it.
 - **Sidebar rows.** `SidebarOutline` (`state.sidebarOutline`) is every row the sidebar can list, as a tree: the pinned
   rows above the essentials (`TabItem.pinAboveGrid`), the essentials' own row (`.essentials`: the grid, never moved), the block (pinned rows, and groups with the pins placed after them), the divider (the New Tab
   line), then loose tabs with groups among them. A group's rows are its groups, then its tabs; split tabs are one row.

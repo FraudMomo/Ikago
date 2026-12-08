@@ -105,6 +105,7 @@ extension BrowserState {
             tab.pinAfterFolderID = saved.pinAfterFolderID.flatMap { folderIDs.contains($0) ? $0 : nil }
             tab.pinAboveGrid = saved.pinned && saved.pinAboveGrid == true
             tab.history = saved.history
+            tab.watch = isPrivate ? nil : WatchInterval(saved: saved.watch)
             tab.inChats = saved.pinned && saved.chat == true
             tab.lastUsed = saved.used.flatMap { $0.isFinite && $0 > 0 && $0 < 1e11 ? Date(timeIntervalSince1970: $0) : nil }
             return tab

@@ -11,6 +11,8 @@ extension PaletteAction {
         .init("duplicate", "Duplicate Tab", "plus.square.on.square.fill", "", "duplicate copy clone tab", "duplicateTab:"),
         .init("closeOthers", "Close Other Tabs", "xmark.square.fill", "", "close other tabs clean", "closeOtherTabs:"),
         .init("unload", "Unload Tab", "moon.zzz", "", "sleep hibernate unload memory free", "unloadActiveTab:"),
+        .init("watch", "Watch Tab for Changes", "eye", "", "watch monitor changes price status update notify", "watchActiveTab:"),
+        .init("unwatch", "Stop Watching Tab", "eye.slash", "", "watch stop unwatch changes", "stopWatchingActiveTab:"),
         .init("nextTab", "Next Tab", "arrow.right.square", "⌃⇥", "switch next tab", "nextTab:"),
         .init("previousTab", "Previous Tab", "arrow.left.square", "⌃⇧⇥", "switch previous tab", "previousTab:"),
         .init("pin", "Pin or Unpin Tab", "pin", "", "pin unpin", "togglePinTab:"),

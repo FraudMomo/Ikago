@@ -20,6 +20,7 @@ final class WebContentViewController: NSViewController {
     private var mouseMonitor: Any?
     private var historySwipe: HistorySwipe?
     private(set) lazy var memoryManagement = TabMemoryManagement(content: self)
+    private lazy var watcher = TabWatcher(content: self)
     /// False while the user types in the address/command bar: don't hand the keyboard to the page.
     var shouldFocusPage: () -> Bool = { true }
 
@@ -116,7 +117,7 @@ final class WebContentViewController: NSViewController {
 
     /// Everything `reconcile()` depends on, read inside observation tracking.
     private func trackedState() {
-        _ = state.tabs.map { ($0.id, $0.isHibernating) }
+        _ = state.tabs.map { ($0.id, $0.isHibernating, $0.watch) }
         // Layout, tab style and address style live in the preferences; security re-applies only when its own fields change.
         _ = state.browserPreferences
         _ = state.visibleTabIDs
@@ -134,6 +135,7 @@ final class WebContentViewController: NSViewController {
         guard !stopped else { return }
         stopped = true
         memoryManagement.stop()
+        watcher.stop()
         if let mouseMonitor { NSEvent.removeMonitor(mouseMonitor) }
         mouseMonitor = nil
         historySwipe?.stop(); historySwipe = nil
@@ -169,6 +171,7 @@ final class WebContentViewController: NSViewController {
         for controller in controllers.values { controller.page?.visibilityChanged() }
         memoryManagement.markVisible()
         for id in state.visibleTabIDs { controllers[id]?.startIfNeeded() }
+        watcher.sync()
         for id in state.visibleTabIDs { controllers[id]?.refreshSplitHeader() }
         // Top Tabs in split view: a bar on each visible pane; every other tab's page fills its pane again.
         let paneBars = state.showsPaneBars, visibleIDs = Set(state.visibleTabIDs)

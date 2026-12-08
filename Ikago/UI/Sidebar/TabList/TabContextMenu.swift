@@ -132,8 +132,24 @@ struct TabContextMenu: View {
         }
     }
 
+    /// Reloads the page now and then and shows a dot when its text changed. Web pages, never in a private window.
+    @ViewBuilder private var watchMenu: some View {
+        if !state.isPrivate && AddressResolver.isWebURL(tab.url) {
+            SymbolMenu(title: "Watch for Changes", symbol: MenuSymbol.watch) {
+                ForEach(WatchInterval.offered, id: \.self) { interval in
+                    Toggle(interval.title, isOn: Binding(get: { tab.watch == interval }, set: { _ in state.watch(tab.id, every: interval) }))
+                }
+                if tab.watch != nil {
+                    Divider()
+                    MenuButton("Stop Watching", MenuSymbol.stopWatching) { state.watch(tab.id, every: nil) }
+                }
+            }
+        }
+    }
+
     @ViewBuilder private var stateItems: some View {
         MenuButton(tab.isMuted ? "Unmute Tab" : "Mute Tab", tab.isMuted ? MenuSymbol.unmute : MenuSymbol.mute) { commands?.toggleMute(tab.id) }
+        watchMenu
         if !tab.isUnloaded {
             MenuButton("Put Tab to Sleep", MenuSymbol.sleep) { commands?.unloadTab(tab.id) }
         }

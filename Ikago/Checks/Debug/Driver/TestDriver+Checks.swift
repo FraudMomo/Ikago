@@ -31,6 +31,8 @@ extension TestDriver {
         case "chatschecks": await ChatsChecks.run(c)
         case "chatsdemo": ChatsChecks.demo(c, arg)  // <full|rail|top[,tabrow]>[,top|above|bottom][,folded][,hidden]: eight sleeping chats, for windowshots
         case "attentionchecks": await AttentionChecks.run(c, base: arg)
+        case "watchchecks": await WatchChecks.run(c, base: arg)
+        case "watchdemo": await WatchChecks.demo(c, base: arg)  // a watched tab with a change dot, for windowshots
         case "attentiondemo": AttentionChecks.demo(c, news: arg == "news")  // tabs with each kind of news, for windowshots: open them, then "news"
         case "settingsshot":
             // settingsshot:<category>|<dark or light>|<file.png>[|<width>]: renders Settings to an image.

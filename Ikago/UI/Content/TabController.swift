@@ -51,6 +51,8 @@ final class TabController: NSObject, WebTabDelegate {
     var failedURL: String?
     /// The HTTP address HTTPS-only mode just upgraded, so a failure can offer to open it anyway.
     var upgradedURL: URL?
+    /// A watched page's read, waiting for the page to settle (`TabController+Watching`).
+    var watchRead: Task<Void, Never>?
     /// `page` is set for popups, whose web view WebKit needs immediately, and for tabs moved in from another window.
     init(tab: TabItem, state: BrowserState, host: TabHost, page: WebTab? = nil, popup: Bool? = nil) {
         self.tab = tab
@@ -296,6 +298,7 @@ final class TabController: NSObject, WebTabDelegate {
         } else {
             captureHistory()
             if tab.progress != 1 { tab.progress = 1 }
+            if tab.watch != nil { readWatchedPage() }
         }
         ExtensionManager.shared.tabChanged(self, .loading)
     }

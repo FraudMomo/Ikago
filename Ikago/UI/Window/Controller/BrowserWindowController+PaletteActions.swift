@@ -88,6 +88,11 @@ extension BrowserWindowController {
 
     @objc func unloadActiveTab(_ sender: Any?) { if let id = state.activeTabID { unloadTab(id) } }
 
+    /// Watches the tab every 15 minutes; the tab's menu has the other intervals.
+    @objc func watchActiveTab(_ sender: Any?) { if let id = state.activeTabID { state.watch(id, every: .fifteenMinutes) } }
+
+    @objc func stopWatchingActiveTab(_ sender: Any?) { if let id = state.activeTabID { state.watch(id, every: nil) } }
+
     @objc func newGroupWithActiveTab(_ sender: Any?) { newFolder(with: state.activeTabID) }
 
     @objc func setSplitLayoutNamed(_ sender: Any?) {

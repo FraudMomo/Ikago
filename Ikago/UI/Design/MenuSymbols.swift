@@ -13,6 +13,8 @@ enum MenuSymbol {
     static let mute = "speaker.slash"
     static let unmute = "speaker.wave.2"
     static let sleep = "moon.zzz"
+    static let watch = "eye"
+    static let stopWatching = "eye.slash"
     static let close = "xmark"
     static let copyLink = "link"
     static let more = "ellipsis.circle"

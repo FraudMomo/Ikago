@@ -32,6 +32,9 @@ struct TabPeek: View {
                 }
                 HStack(spacing: 4) {
                     Text(tab.addressLabel).lineLimit(1)
+                    if tab.watch != nil {
+                        Image(systemName: MenuSymbol.watch).help("Watching for changes").accessibilityLabel("Watching for changes")
+                    }
                     if let detail { Text("·"); Text(detail).lineLimit(1) }
                 }
                 .font(.system(size: 10.5)).foregroundStyle(.secondary)

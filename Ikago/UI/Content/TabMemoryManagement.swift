@@ -77,7 +77,7 @@ final class TabMemoryManagement {
         let preferences = content.state.browserPreferences
         guard idle || level == .critical || (level == .warning && preferences.resourcePolicy.reclaimsOnWarning) else { return false }
         let tab = controller.tab
-        return !tab.isLoading && !tab.isPlayingAudio && !tab.playback.playing && !tab.cameraActive && !tab.microphoneActive
+        return !tab.isLoading && tab.watch == nil && !tab.isPlayingAudio && !tab.playback.playing && !tab.cameraActive && !tab.microphoneActive
             && !(preferences.protectPinnedTabs && tab.pinned) && !preferences.protects(tab.url)
             && controller.page?.isInspectorVisible != true && !AgentActivity.shared.drives(tab.id)
     }
