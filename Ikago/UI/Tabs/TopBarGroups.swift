@@ -79,7 +79,8 @@ extension TabFolder {
             return 20 + AgentsGroupGlyph.width(of: members) + 4 + text + (accessory > 0 ? 4 + accessory : 0) + 8 + (isOpen ? AgentsHideButton.chipRoom : 0)
         }
         let icon: CGFloat = icon == nil && !name.isEmpty ? 0 : 16
-        return 20 + text + icon + (text > 0 && icon > 0 ? 4 : 0) + 8
+        let plus = isOpen && GroupNewTabButton.applies(to: self) ? GroupNewTabButton.chipRoom : 0
+        return 20 + text + icon + (text > 0 && icon > 0 ? 4 : 0) + 8 + plus
     }
 }
 
@@ -111,6 +112,11 @@ struct TopBarGroupChip: View {
     }
 
     private var members: [TabItem] { folder.role == .agents ? state.tabs(inSubtree: folder) : [] }
+    /// New Tab in Group shows at the open chip's end while the pointer is over the chip.
+    private var showsPlus: Bool {
+        GroupNewTabButton.applies(to: folder) && folder.isOpen && GroupNewTabButton.shows(hovering: hovering)
+            && chrome.draggingFolderID == nil
+    }
 
     var body: some View {
         Button { withAnimation(reduceMotion ? nil : .ikagoQuick) { state.toggleFolder(folder.id) } } label: {
@@ -133,8 +139,8 @@ struct TopBarGroupChip: View {
             .foregroundStyle(ink)
             .padding(.leading, 9)
             // An open Agents chip keeps room at its end for Hide Agents Group (a shut one's icons and count give way to it).
-            // An open group's chip keeps the same room for New Tab in Group.
-            .padding(.trailing, 9 + ((agents || GroupNewTabButton.applies(to: folder)) && folder.isOpen ? AgentsHideButton.chipRoom : 0))
+            // An open group's chip widens into its slot's spare room for New Tab in Group while the pointer is over it.
+            .padding(.trailing, 9 + (agents && folder.isOpen ? AgentsHideButton.chipRoom : 0) + (showsPlus ? GroupNewTabButton.chipRoom : 0))
             .frame(height: 22)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { drawnWidth = $0 }
             .background {
@@ -165,7 +171,7 @@ struct TopBarGroupChip: View {
                     .transition(.opacity.combined(with: .scale(scale: 0.7)))
             }
             // New Tab in Group, at the open chip's end.
-            if GroupNewTabButton.applies(to: folder) && folder.isOpen && GroupNewTabButton.shows(hovering: hovering) && chrome.draggingFolderID == nil {
+            if showsPlus {
                 GroupNewTabButton(folder: folder, ink: ink, size: 16, commands: commands)
                     .padding(.trailing, max(0, (width.value - drawnWidth) / 2) + 3)
                     .transition(.opacity.combined(with: .scale(scale: 0.7)))

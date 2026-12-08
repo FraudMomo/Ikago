@@ -441,7 +441,7 @@ struct OutlineGroupHeader: View {
                     }
                     .frame(minWidth: AgentsHideButton.sidebarSize, alignment: .trailing)
                 }
-                if GroupNewTabButton.applies(to: folder) && GroupNewTabButton.shows(hovering: hovering) && !namedRail {
+                if GroupNewTabButton.applies(to: folder) && folder.isOpen && GroupNewTabButton.shows(hovering: hovering) && !namedRail {
                     GroupNewTabButton(folder: folder, ink: colors.text, commands: commands)
                         .transition(.opacity.combined(with: .scale(scale: 0.7)))
                 }
@@ -488,7 +488,8 @@ struct OutlineGroupHeader: View {
     /// Where the plus sits, measured from the header's trailing edge: after the trailing padding, and in the color-pill
     /// style after the chevron too. Presses there go to the plus, not the outline (`OutlineHostingCell.groupPlus`).
     static func plusSpan(of id: String, state: BrowserState) -> ClosedRange<CGFloat>? {
-        guard let folder = state.folders.first(where: { $0.id == id }), GroupNewTabButton.applies(to: folder) else { return nil }
+        guard let folder = state.folders.first(where: { $0.id == id }), GroupNewTabButton.applies(to: folder), folder.isOpen
+        else { return nil }
         let nested = folder.parentID.map { parent in state.folders.contains { $0.id == parent } } ?? false
         let start: CGFloat = 10 + (state.groupLabelStyle == .colorPill && !nested ? 12 + 9 : 0)
         return start...(start + AgentsHideButton.sidebarSize)

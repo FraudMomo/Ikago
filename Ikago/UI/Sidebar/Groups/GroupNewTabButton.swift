@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// New Tab in Group (`BrowserCommands.newTab(inGroup:)`, as the group's menu): a small round plus at the end of a
-/// group's sidebar header or Top Tabs chip while the pointer is over it. Live folders and the Agents group fill
+/// open group's sidebar header or Top Tabs chip while the pointer is over it, muted until the pointer reaches it. Live folders and the Agents group fill
 /// themselves, so they have none.
 struct GroupNewTabButton: View {
     let folder: TabFolder
@@ -9,6 +9,9 @@ struct GroupNewTabButton: View {
     var size: CGFloat = AgentsHideButton.sidebarSize
     weak var commands: BrowserCommands?
     @State private var hovering = false
+
+    /// How much an open group's Top Tabs chip widens for the plus: its slot keeps this room spare, so nothing moves.
+    static let chipRoom: CGFloat = 12
 
     /// Whether `folder` takes new tabs from here.
     static func applies(to folder: TabFolder) -> Bool { folder.live == nil && folder.role != .agents }
@@ -25,10 +28,10 @@ struct GroupNewTabButton: View {
     var body: some View {
         Button { commands?.newTab(inGroup: folder.id) } label: {
             Image(systemName: MenuSymbol.newTab)
-                .font(.system(size: max(9, size * 0.5), weight: .semibold))
-                .foregroundStyle(ink.opacity(hovering ? 1 : 0.6))
+                .font(.system(size: max(9, size * 0.48), weight: .medium))
+                .foregroundStyle(ink.opacity(hovering ? 0.9 : 0.45))
                 .frame(width: size, height: size)
-                .background(Circle().fill(ink.opacity(hovering ? 0.14 : 0)))
+                .background(Circle().fill(ink.opacity(hovering ? 0.1 : 0)))
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
