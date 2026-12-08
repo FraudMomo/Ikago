@@ -117,6 +117,28 @@ enum SidebarInteractionChecks {
         check(browser.chrome.showPalette && !browser.chrome.coversTabs, "a new Home tab's search field leaves the tabs' hover and ×")
         browser.dismissCommandPalette()
         state.newTabMode = mode
+
+        // Sweeping the pointer over full sidebar rows isolates hover to the row chrome without rebuilding TabRowView.
+        state.browserPreferences.sidebarTopTabs = nil
+        state.browserPreferences.sidebarCompact = nil
+        state.sidebarVisible = true
+        var hoverTabs: [TabItem] = []
+        for i in 0..<8 { if let t = state.newTab(url: "about:blank#hover\(i)", select: false) { hoverTabs.append(t) } }
+        try? await Task.sleep(for: .milliseconds(500))
+        RenderProbe.counts = [:]
+        if let list = SidebarOutlineController.shown(in: window)?.outlineView {
+            for row in 0..<list.numberOfRows {
+                let rect = list.rect(ofRow: row)
+                let pt = list.convert(NSPoint(x: rect.midX, y: rect.midY), to: nil)
+                if let event = NSEvent.mouseEvent(with: .mouseMoved, location: pt, modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                    context: nil, eventNumber: 1, clickCount: 0, pressure: 0) { window.sendEvent(event) }
+            }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        check((RenderProbe.counts["TabRowView"] ?? 0) == 0, "hovering full sidebar rows does not re-evaluate TabRowView or favicons")
+        for t in hoverTabs { state.closeTab(t.id, removingPin: true) }
+
         print("IKTEST sidebarinteractionchecks \(failures == 0 ? "PASS" : "FAIL") failures=\(failures)")
     }
 }

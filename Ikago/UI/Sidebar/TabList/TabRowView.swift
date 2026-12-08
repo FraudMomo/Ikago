@@ -107,12 +107,24 @@ struct TabRowView: View {
     var marksSleep = true
     /// A row of a list that packs its rows close (the Chats section): a little shorter.
     var height: CGFloat = 34
-    @State private var hovering = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let _ = RenderProbe.hit("TabRowView")
-        let news = tab.attention.visible(whileActive: isActive)
+        TabRowHoverContainer(tab: tab, isActive: isActive, isInSplit: isInSplit, colors: colors,
+                             commands: commands, namedRail: namedRail, time: time, marksSleep: marksSleep, height: height,
+                             lead: TabRowLead(tab: tab, isActive: isActive, colors: colors, namedRail: namedRail))
+    }
+}
+
+/// The row's favicon and title: isolated from hover state so sweeping the pointer across rows never re-evaluates
+/// `FaviconView` or `fadeTruncated`.
+private struct TabRowLead: View {
+    let tab: TabItem
+    let isActive: Bool
+    let colors: Palette
+    let namedRail: Bool
+
+    var body: some View {
         HStack(spacing: 9) {
             ZStack {
                 FaviconView(tab: tab)
@@ -125,7 +137,29 @@ struct TabRowView: View {
             Text(tab.displayTitle)
                 .foregroundStyle(isActive ? colors.text : colors.text.opacity(0.85))
                 .fadeTruncated()
+        }
+    }
+}
 
+private struct TabRowHoverContainer<Lead: View>: View {
+    let tab: TabItem
+    let isActive: Bool
+    let isInSplit: Bool
+    let colors: Palette
+    weak var commands: BrowserCommands?
+    let namedRail: Bool
+    let time: Date?
+    let marksSleep: Bool
+    let height: CGFloat
+    let lead: Lead
+    @State private var hovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let _ = RenderProbe.hit("TabRowHover")
+        let news = tab.attention.visible(whileActive: isActive)
+        HStack(spacing: 9) {
+            lead
             Spacer(minLength: 4)
             if tab.showsSleeping && marksSleep { SleepingTabIcon(colors: colors) }
             TabMediaIndicators(tab: tab, colors: colors, commands: commands)

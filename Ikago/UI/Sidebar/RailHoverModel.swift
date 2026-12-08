@@ -46,7 +46,7 @@ final class RailHoverModel {
     /// The rail's frame (window coordinates) when the effect opened; while shown the rail must stay there.
     private(set) var anchor: CGRect?
     /// Magnify: the pointer on the rail (window coordinates), for the icons' growth.
-    private(set) var pointer: NSPoint?
+    @ObservationIgnored private(set) var pointer: NSPoint?
     /// Magnify: 0 at rest, 1 grown, animated.
     private(set) var strength: CGFloat = 0
     /// Magnify: the item under the pointer, grown most with its row over the page.
@@ -128,7 +128,10 @@ final class RailHoverModel {
     var rowWidth: CGFloat = 0
     #if DEBUG
     /// Checks drive the machine with a pretend pointer (window coordinates; nil is off the window).
-    @ObservationIgnored var pretendPointer: NSPoint??
+    @ObservationIgnored var pretendPointer: NSPoint?? {
+        didSet { if timer != nil { tick() } }
+    }
+    var isFastPollingForCheck: Bool { timer != nil && timerInterval < 0.05 }
     #endif
 
     /// The rail's own buttons (the sidebar button, the foot's controls), in the window's SwiftUI coordinates (from the
@@ -151,6 +154,12 @@ final class RailHoverModel {
     static let growPrefix = "grow-"
 
     @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var timerInterval: TimeInterval = 0
+    @ObservationIgnored private var moveMonitor: Any?
+    @ObservationIgnored private var pendingMoveTick = false
+    @ObservationIgnored private var lastTickInstant: ContinuousClock.Instant?
+    @ObservationIgnored private var lastPoint: NSPoint?
+    @ObservationIgnored private var scrolledSinceTick = false
     @ObservationIgnored private var lastRail: CGRect?
     /// Each item's frame, by the views that drew it (one at a time, but a rebuilt one registers before the last goes).
     @ObservationIgnored private var items: [RailItemKey: [UUID: RailItemEntry]] = [:]
@@ -194,6 +203,12 @@ final class RailHoverModel {
         surface = nil
     }
 
+    /// Called immediately when Space swipe busy state flips so Magnify steps aside or returns without waiting for the heartbeat.
+    func swipeStateChanged() {
+        guard effect != nil, timer != nil || phase != .idle else { return }
+        tick()
+    }
+
     /// The copy of the rail in the overlay mounted: its list starts where the rail's is.
     func adoptOverlayList(_ list: RailSpace) {
         overlayList = list
@@ -210,6 +225,7 @@ final class RailHoverModel {
         // The islands move in the same pass as the list, not at the timer's next tick a frame behind it.
         guard effect == .magnify, let pointer, let rail = surface?.windowRect else { return }
         lastScroll = .now
+        scrolledSinceTick = true
         follow(pointer, rail: rail)
     }
     /// While the list scrolls, a new item under the pointer takes its island quickly: the hover's glide trailed the list.
@@ -259,10 +275,16 @@ final class RailHoverModel {
     private func visibleItems(rail: CGRect) -> [RailHoveredItem] {
         guard let surface else { return [] }
         var found: [RailHoveredItem] = []
+        var clips: [ObjectIdentifier: CGRect] = [:]
         for (key, owners) in items where key.surface == surface.id && itemExists(key.kind) {
             guard let entry = owners.values.first(where: { $0.space?.view?.window != nil }), let space = entry.space, let icon = space.windowRect(entry.frame) else { continue }
             if let scroll = space.view?.enclosingScrollView {
-                let clip = scroll.convert(scroll.bounds, to: nil)
+                let id = ObjectIdentifier(scroll)
+                let clip = clips[id] ?? {
+                    let rect = scroll.convert(scroll.bounds, to: nil)
+                    clips[id] = rect
+                    return rect
+                }()
                 guard icon.midY > clip.minY, icon.midY < clip.maxY else { continue }
             }
             let tile = CGRect(x: rail.minX + SidebarRail.tileInset, y: icon.midY - 18, width: 36, height: 36)
@@ -274,10 +296,10 @@ final class RailHoverModel {
     /// Magnify's carousel: the tile nearest the pointer (by height alone, so the pointer may be on its row over the
     /// page) and the tiles just above and below it. Sizes change only when that tile changes, never with the pointer
     /// moving within it.
-    private func follow(_ point: NSPoint, rail: CGRect? = nil) {
+    private func follow(_ point: NSPoint, rail: CGRect? = nil, items list: [RailHoveredItem]? = nil) {
         guard let rail = rail ?? surface?.windowRect else { return }
         if pointer != point { pointer = point }
-        let list = visibleItems(rail: rail)
+        let list = list ?? visibleItems(rail: rail)
         guard let index = list.indices.min(by: { abs(list[$0].tile.midY - point.y) < abs(list[$1].tile.midY - point.y) }),
               abs(list[index].tile.midY - point.y) <= 24 else {
             // In a gap on the rail (the line above New Tab, between sections) the carousel stays on its tile: let go
@@ -315,25 +337,71 @@ final class RailHoverModel {
 
     // MARK: The machine
 
+    /// Fast 60 Hz polling is only needed while a timed transition (arming, leaving, closing) or Space swipe is active.
+    /// Once settled in `.open` or over a rail button, real pointer/scroll events drive `tick()` directly and a slow
+    /// safety heartbeat checks window deactivation or occlusion.
+    private var needsFastPolling: Bool {
+        switch phase {
+        case .arming, .leaving, .closing: true
+        case .open, .idle: isSwiping()
+        }
+    }
+
     private func start() {
-        guard timer == nil else { return }
-        let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
+        let wasRunning = timer != nil
+        ensureMonitoring()
+        if !wasRunning { tick() }
+    }
+
+    private func ensureMonitoring() {
+        if moveMonitor == nil {
+            moveMonitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged, .scrollWheel]) { [weak self] event in
+                MainActor.assumeIsolated { self?.scheduleMoveTick() }
+                return event
+            }
+        }
+        let wanted: TimeInterval = needsFastPolling ? (1.0 / 60) : 0.25
+        guard timer == nil || abs(timerInterval - wanted) > 0.001 else { return }
+        timer?.invalidate()
+        timerInterval = wanted
+        let timer = Timer(timeInterval: wanted, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
-        tick()
+    }
+
+    private func scheduleMoveTick() {
+        let now = ContinuousClock.now
+        if lastTickInstant.map({ now - $0 >= .milliseconds(14) }) ?? true {
+            pendingMoveTick = false
+            tick()
+        } else if !pendingMoveTick {
+            pendingMoveTick = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(16)) { [weak self] in
+                guard let self, self.pendingMoveTick else { return }
+                self.pendingMoveTick = false
+                if self.timer != nil { self.tick() }
+            }
+        }
     }
 
     private func stop() {
         timer?.invalidate()
         timer = nil
+        timerInterval = 0
+        if let moveMonitor { NSEvent.removeMonitor(moveMonitor) }
+        moveMonitor = nil
+        pendingMoveTick = false
         lastRail = nil
+        lastPoint = nil
+        scrolledSinceTick = false
         hoveredButton = nil
     }
 
     /// One step: read the pointer and the rail, then move along at most one edge of the graph.
     func tick() {
+        lastTickInstant = .now
         guard let effect, let surface, let window = surface.rail.view?.window, let rail = surface.windowRect else {
             reset(); stop(); return
         }
@@ -342,6 +410,16 @@ final class RailHoverModel {
         lastRail = rail
         // The rail moved or resized while the effect showed over it (slid away, the window resized): let go at once.
         if shown, let anchor, !Self.same(anchor, rail) { reset(); stop(); return }
+        let dragging = isDragging()
+        let swiping = isSwiping()
+        // Fast path while settled in `.open`: skip scanning items and buttons when neither pointer, rail nor scroll moved.
+        if phase == .open, still, point == lastPoint, !dragging, !swiping, !scrolledSinceTick {
+            ensureMonitoring()
+            return
+        }
+        lastPoint = point
+        scrolledSinceTick = false
+
         let onRail = point.map(rail.contains) ?? false
         // Expand opens from anywhere on the rail: the full sidebar it brings has the same controls as the rail's foot.
         // Magnify's rows never cover the rail's own buttons: over them it lets go at once and lets the click through.
@@ -353,18 +431,19 @@ final class RailHoverModel {
         if hoveredButton != button { hoveredButton = button }
         // Magnify holds only near the tiles: over the rail's empty places (by the lights, below the last tab) it lets go
         // as it does off the rail, rather than staying grown until the pointer leaves the rail.
+        let items = effect == .magnify ? visibleItems(rail: rail) : []
         let nearTiles = effect != .magnify || point.map { point in
-            visibleItems(rail: rail).contains { abs($0.tile.midY - point.y) <= Self.tileReach }
+            items.contains { abs($0.tile.midY - point.y) <= Self.tileReach }
         } == true
         let onTiles = !overButtons && nearTiles && (effect == .magnify || onRail)
         let inZone = !overButtons && ((onRail && nearTiles) || (point.map { zone(rail)?.contains($0) ?? false } ?? false))
-        let dragging = isDragging()
         // Magnify steps aside for a drag: its rows and grown icons stayed over the tiles the row moves among, and the
         // rail's own icons stayed hidden under them. So for a swipe between Spaces, which moves every tile.
-        if effect == .magnify && (dragging || isSwiping()) {
+        if effect == .magnify && (dragging || swiping) {
             if passingThrough != true { passingThrough = true; onPassThrough?(true) }
             if phase != .idle { phase = .idle }
             if hoveredButton != nil { hoveredButton = nil }
+            if timer != nil { ensureMonitoring() }
             return
         }
         // A drag that began on the carousel's own tiles is over: its copy of the rail, kept while its list was the drag's
@@ -374,7 +453,7 @@ final class RailHoverModel {
         let through = !shown || overLights || overButtons || (dragging && !inZone)
         if through != passingThrough { passingThrough = through; onPassThrough?(through) }
         // The carousel holds still during a drag: its springs on every tile crossed made dragging stutter.
-        if effect == .magnify, inZone, let point, shown, !dragging { follow(point, rail: rail) }
+        if effect == .magnify, inZone, let point, shown, !dragging { follow(point, rail: rail, items: items) }
         let now = ContinuousClock.now
         // Expand's sidebar holds still while the window's own controls are in use (an address being typed in it). Magnify
         // has nothing of the kind to keep: its rows go with the pointer, whatever else the window is doing.
@@ -386,14 +465,14 @@ final class RailHoverModel {
                 phase = .arming(since: now)
                 // Magnify's islands are mounted now, at no strength, so opening fades them in. Chosen in the same update
                 // that opens, they were drawn at full strength in one frame (the pop).
-                if effect == .magnify, let point { follow(point, rail: rail) }
-            } else if !onRail { stop() }
+                if effect == .magnify, let point { follow(point, rail: rail, items: items) }
+            } else if !onRail && hoveredButton == nil && !swiping { stop() }
         case .arming(let since):
             if !onRail || !onTiles { phase = .idle }
             else if still, now - since >= (effect.slidesOut ? RailHover.expandDelay : .zero) {
                 anchor = rail
                 phase = .open
-                if effect == .magnify, let point { follow(point, rail: rail) }
+                if effect == .magnify, let point { follow(point, rail: rail, items: items) }
             }
         case .open:
             if !inZone, !holds { phase = .leaving(since: now) }
@@ -404,6 +483,7 @@ final class RailHoverModel {
             if onRail, onTiles, still { phase = .open }
             else if now - since >= RailHover.settle { phase = .idle }
         }
+        if timer != nil { ensureMonitoring() }
     }
 
     /// How far from a tile's middle the pointer still counts as on the tiles: past the gaps between sections (the line

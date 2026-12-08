@@ -109,6 +109,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
         chrome.spaceSwipe.attach(window: window, state: state, stage: background, content: content)
         // Magnify's icons are placed where the tiles rest: while a swipe moves the tiles, they step aside.
         chrome.rail.isSwiping = { [weak swipe = chrome.spaceSwipe] in swipe?.isBusy == true }
+        chrome.spaceSwipe.onBusyChange = { [weak rail = chrome.rail] in rail?.swipeStateChanged() }
         chrome.spaceSwipe.onCommit = { [weak capsule = chrome.spaceCapsule] space, colors in capsule?.show(space, colors: colors) }
         chrome.rail.itemExists = { [weak state] kind in
             guard let state else { return false }

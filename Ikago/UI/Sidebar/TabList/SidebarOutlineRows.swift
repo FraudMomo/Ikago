@@ -397,7 +397,6 @@ struct OutlineGroupHeader: View {
     let colors: Palette
     weak var commands: BrowserCommands?
     var namedRail = false
-    @State private var hovering = false
 
     var body: some View {
         if let folder = state.folders.first(where: { $0.id == id }) {
@@ -407,81 +406,12 @@ struct OutlineGroupHeader: View {
             let pill = state.groupLabelStyle == .colorPill && !nested
             // Card style: the header is the card's first row, its name in the ink, no surface of its own.
             let plain = state.groupLabelStyle == .card
-            let containsActive = members.contains { $0.id == state.activeTabID }
-            let sleeping = TabItem.allAsleep(members, activeID: state.activeTabID)
             let agents = folder.role == .agents
-            let tint = AnyShapeStyle(folder.color ?? colors.tertiary)
-            // A tab's corner. A pill is also the top of its group's card (`OutlineRowView`), which takes the same one, or
-            // the card would show past the pill's corners.
-            let radius = Radius.row
-            HStack(spacing: 9) {
-                if agents {
-                    AgentsGroupGlyph(members: members, colors: colors).recordLayout("folder-icon-symbol-\(folder.id)")
-                        .frame(width: namedRail ? 36 : nil)
-                        .padding(.trailing, namedRail ? -9 : 0)
-                } else {
-                    FolderIcon(folder: folder, colors: colors, size: 13).frame(width: namedRail ? 36 : 16, height: 16)
-                        .recordLayout("folder-icon-symbol-\(folder.id)")
-                        .padding(.trailing, namedRail ? -9 : 0)
-                }
-                HStack(spacing: 5) {
-                    Text(folder.name).fadeTruncated().font(.system(size: 13, weight: plain ? .medium : .semibold))
-                        .foregroundStyle(agents ? AgentsLook.ink(colors) : colors.text)
-                    if !pill { chevron(open: folder.isOpen).padding(.top, 1) }
-                }
-                Spacer(minLength: 4)
-                if agents {
-                    // The shut group's icons and count give way to Hide while the pointer is over the header.
-                    let hides = AgentsHideButton.shows(hovering: hovering)
-                    ZStack(alignment: .trailing) {
-                        AgentsGroupAccessory(members: members, open: folder.isOpen, colors: colors).opacity(hides ? 0 : 1)
-                        if hides {
-                            AgentsHideButton(state: state, colors: colors).transition(.opacity.combined(with: .scale(scale: 0.7)))
-                        }
-                    }
-                    .frame(minWidth: AgentsHideButton.sidebarSize, alignment: .trailing)
-                }
-                if GroupNewTabButton.applies(to: folder) && folder.isOpen && GroupNewTabButton.shows(hovering: hovering) && !namedRail {
-                    GroupNewTabButton(folder: folder, ink: colors.text, commands: commands)
-                        .transition(.opacity.combined(with: .scale(scale: 0.7)))
-                }
-                LiveFolderMarks(folder: folder, state: state, colors: colors)
-                if pill { chevron(open: folder.isOpen).frame(width: 12) }
-            }
-            .padding(.leading, namedRail ? 0 : 10)
-            .padding(.trailing, 10)
-            .frame(maxHeight: .infinity)
-            .background {
-                if agents {
-                    // Translucent; while an agent uses the group the rainbow glows behind it, inset to leave the glow room.
-                    AgentsBackdrop(colors: colors, radius: radius, active: AgentActivity.shared.isUsing(members), insets: true)
-                } else if pill {
-                    let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    shape.fill(tint.opacity(colors.isDark ? 0.18 : 0.12))
-                        .overlay(alignment: .leading) { if state.groupsShowColorEdge { Rectangle().fill(tint).frame(width: 3) } }
-                        .clipShape(shape)
-                }
-            }
-            .opacity(sleeping && !hovering ? 0.5 : 1)
-            .background {
-                TabSelectionHighlight(shape: RoundedRectangle(cornerRadius: radius, style: .continuous),
-                                      active: containsActive && !folder.isOpen, colors: colors)
-                if hovering && !(containsActive && !folder.isOpen) {
-                    RoundedRectangle(cornerRadius: radius, style: .continuous).fill(colors.hover)
-                }
-            }
-            .contentShape(Rectangle())
-            .sidebarHover($hovering)
-            .animation(.ikagoQuick, value: hovering)
-            .contextMenu { FolderContextMenu(folder: folder, state: state, commands: commands) }
-            .recordLayout("sidebar-folder-\(folder.id)", enabled: !namedRail)
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel(folder.name)
-            .accessibilityValue(folder.disclosureValue(count: members.count) + unreadSpoken(in: folder))
-            .help(folder.live == nil ? "" : state.liveFolders.help(for: folder.id))
-            .accessibilityActions {
-                if agents { Button("Hide Agents Group") { withAnimation(.ikago) { state.hideAgentsFolder() } } }
-            }
+            let lead = OutlineGroupHeaderLead(folder: folder, members: members, colors: colors, namedRail: namedRail,
+                                              pill: pill, plain: plain, agents: agents)
+            OutlineGroupHeaderHoverContainer(folder: folder, members: members, state: state, chrome: chrome,
+                                             colors: colors, commands: commands, namedRail: namedRail,
+                                             pill: pill, agents: agents, lead: lead)
         }
     }
 
@@ -493,6 +423,112 @@ struct OutlineGroupHeader: View {
         let nested = folder.parentID.map { parent in state.folders.contains { $0.id == parent } } ?? false
         let start: CGFloat = 10 + (state.groupLabelStyle == .colorPill && !nested ? 12 + 9 : 0)
         return start...(start + AgentsHideButton.sidebarSize)
+    }
+}
+
+/// A group header's icon and title: isolated from hover state so sweeping across rows never re-evaluates `fadeTruncated`.
+private struct OutlineGroupHeaderLead: View {
+    let folder: TabFolder
+    let members: [TabItem]
+    let colors: Palette
+    let namedRail: Bool
+    let pill: Bool
+    let plain: Bool
+    let agents: Bool
+
+    var body: some View {
+        HStack(spacing: 9) {
+            if agents {
+                AgentsGroupGlyph(members: members, colors: colors).recordLayout("folder-icon-symbol-\(folder.id)")
+                    .frame(width: namedRail ? 36 : nil)
+                    .padding(.trailing, namedRail ? -9 : 0)
+            } else {
+                FolderIcon(folder: folder, colors: colors, size: 13).frame(width: namedRail ? 36 : 16, height: 16)
+                    .recordLayout("folder-icon-symbol-\(folder.id)")
+                    .padding(.trailing, namedRail ? -9 : 0)
+            }
+            Text(folder.name).fadeTruncated().font(.system(size: 13, weight: plain ? .medium : .semibold))
+                .foregroundStyle(agents ? AgentsLook.ink(colors) : colors.text)
+        }
+    }
+}
+
+private struct OutlineGroupHeaderHoverContainer<Lead: View>: View {
+    let folder: TabFolder
+    let members: [TabItem]
+    let state: BrowserState
+    let chrome: ChromeModel
+    let colors: Palette
+    weak var commands: BrowserCommands?
+    let namedRail: Bool
+    let pill: Bool
+    let agents: Bool
+    let lead: Lead
+    @State private var hovering = false
+
+    var body: some View {
+        let containsActive = members.contains { $0.id == state.activeTabID }
+        let sleeping = TabItem.allAsleep(members, activeID: state.activeTabID)
+        let tint = AnyShapeStyle(folder.color ?? colors.tertiary)
+        // A tab's corner. A pill is also the top of its group's card (`OutlineRowView`), which takes the same one, or
+        // the card would show past the pill's corners.
+        let radius = Radius.row
+        HStack(spacing: 5) {
+            lead
+            if !pill { chevron(open: folder.isOpen).padding(.top, 1) }
+            Spacer(minLength: 4)
+            if agents {
+                // The shut group's icons and count give way to Hide while the pointer is over the header.
+                let hides = AgentsHideButton.shows(hovering: hovering)
+                ZStack(alignment: .trailing) {
+                    AgentsGroupAccessory(members: members, open: folder.isOpen, colors: colors).opacity(hides ? 0 : 1)
+                    if hides {
+                        AgentsHideButton(state: state, colors: colors).transition(.opacity.combined(with: .scale(scale: 0.7)))
+                    }
+                }
+                .frame(minWidth: AgentsHideButton.sidebarSize, alignment: .trailing)
+            }
+            if GroupNewTabButton.applies(to: folder) && folder.isOpen && GroupNewTabButton.shows(hovering: hovering) && !namedRail {
+                GroupNewTabButton(folder: folder, ink: colors.text, commands: commands)
+                    .transition(.opacity.combined(with: .scale(scale: 0.7)))
+            }
+            LiveFolderMarks(folder: folder, state: state, colors: colors)
+            if pill { chevron(open: folder.isOpen).frame(width: 12) }
+        }
+        .padding(.leading, namedRail ? 0 : 10)
+        .padding(.trailing, 10)
+        .frame(maxHeight: .infinity)
+        .background {
+            if agents {
+                // Translucent; while an agent uses the group the rainbow glows behind it, inset to leave the glow room.
+                AgentsBackdrop(colors: colors, radius: radius, active: AgentActivity.shared.isUsing(members), insets: true)
+            } else if pill {
+                let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+                shape.fill(tint.opacity(colors.isDark ? 0.18 : 0.12))
+                    .overlay(alignment: .leading) { if state.groupsShowColorEdge { Rectangle().fill(tint).frame(width: 3) } }
+                    .clipShape(shape)
+            }
+        }
+        .opacity(sleeping && !hovering ? 0.5 : 1)
+        .background {
+            TabSelectionHighlight(shape: RoundedRectangle(cornerRadius: radius, style: .continuous),
+                                  active: containsActive && !folder.isOpen, colors: colors)
+            if hovering && !(containsActive && !folder.isOpen) {
+                RoundedRectangle(cornerRadius: radius, style: .continuous).fill(colors.hover)
+            }
+        }
+        .contentShape(Rectangle())
+        .sidebarHover($hovering)
+        .animation(.ikagoQuick, value: hovering)
+        .contextMenu { FolderContextMenu(folder: folder, state: state, commands: commands) }
+        .recordLayout("sidebar-folder-\(folder.id)", enabled: !namedRail)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(folder.name)
+        .accessibilityValue(folder.disclosureValue(count: members.count) + unreadSpoken(in: folder))
+        .help(folder.live == nil ? "" : state.liveFolders.help(for: folder.id))
+        .accessibilityActions {
+            if agents { Button("Hide Agents Group") { withAnimation(.ikago) { state.hideAgentsFolder() } } }
+        }
     }
 
     private func unreadSpoken(in folder: TabFolder) -> String {

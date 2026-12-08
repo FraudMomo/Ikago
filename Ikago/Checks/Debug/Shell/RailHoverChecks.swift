@@ -66,8 +66,9 @@ enum RailHoverChecks {
         try? await Task.sleep(for: .milliseconds(400))
         let pointerY = (model.surface?.windowRect?.maxY ?? 0) - top
         check(model.phase == .open && model.strength == 1 && model.rowOnScreen
+              && !model.isFastPollingForCheck
               && model.hovered.map { abs($0.tile.midY - pointerY) <= 24 } == true,
-              "on the rail, Magnify opens with a row for the tile under the pointer")
+              "on the rail, Magnify opens without 60 Hz polling and shows a row for the tile under the pointer")
         let first = (model.hovered, model.neighbours)
         check(!first.1.isEmpty && first.1.allSatisfy { $0.key != first.0?.key }, "the tiles beside it are its neighbours")
         // Moving within the tile changes nothing; moving to the next tile moves the carousel.

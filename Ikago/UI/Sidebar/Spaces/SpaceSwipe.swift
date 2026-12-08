@@ -43,14 +43,17 @@ final class SpaceSwipe {
     /// The fingers' travel to the next Space: the full sidebar's width in every layout, so the rail's narrow column asks
     /// as long a swipe as the full sidebar does.
     @ObservationIgnored private(set) var width: CGFloat = 240
-    @ObservationIgnored private(set) var isTracking = false
-    @ObservationIgnored private(set) var isSettling = false
+    @ObservationIgnored private(set) var isTracking = false { didSet { if isTracking != oldValue { busyChanged(was: oldValue || isSettling) } } }
+    @ObservationIgnored private(set) var isSettling = false { didSet { if isSettling != oldValue { busyChanged(was: isTracking || oldValue) } } }
     @ObservationIgnored private var reducesMotion = false
     @ObservationIgnored private var settling: Task<Void, Never>?
     /// The fingers on the trackpad, for every sidebar of the window.
     @ObservationIgnored let gesture = SpaceSwipeGesture()
     /// The fingers let go toward this Space, in these colors: its name shows now, not once the motion has carried on.
     @ObservationIgnored var onCommit: ((SpaceProfile, Palette) -> Void)?
+    /// Called immediately when `isBusy` flips so hover overlays step aside on frame 1 instead of waiting for a poll.
+    @ObservationIgnored var onBusyChange: (() -> Void)?
+    private func busyChanged(was: Bool) { if was != isBusy { onBusyChange?() } }
     /// A swipe is on; another gesture waits.
     var isBusy: Bool { isTracking || isSettling }
 
