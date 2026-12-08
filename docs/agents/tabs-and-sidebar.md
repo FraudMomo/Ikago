@@ -6,7 +6,8 @@
   the active Space's. Groups are `TabFolder`s: they nest (`parentID`), can sit among loose tabs (`afterTabID`), be
   hidden (`isClosed`; `reopenFolder` shows one again collapsed, but open when it selects one of its tabs: a shut group
   with its active tab beside it reads as a one-tab group). In the Sidebar layout everything above the New Tab line is pinned: a group there keeps its tabs,
-  unloaded, when they close (`isInPinnedFolder`). Lists of groups read `listedFolders`; tab order for ⌃Tab is
+  unloaded, when they close (`isInPinnedFolder`), as a pinned tab does; closing one that is already unloaded and not in
+  front removes it for real, into `closed`, so ⌘⇧T restores it with its pin. Lists of groups read `listedFolders`; tab order for ⌃Tab is
   `orderedSidebarTabs` (the pin grid, then the sidebar's rows). Moves go through the model (`move`,
   `moveSidebarRows`, `placeFolder`), never by editing arrays in views.
 - **Sidebar rows.** `SidebarOutline` (`state.sidebarOutline`) is every row the sidebar can list, as a tree: the pinned

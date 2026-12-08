@@ -61,6 +61,7 @@ enum NestedGroupChecks {
         let pinned = state.createFolder(named: "Pinned"), pinnedInner = state.createFolder(named: "Pinned inner", parentID: pinned.id)
         state.placeFolderInBlock(pinned.id)
         let pinnedTab = state.newTab(url: "about:blank#pinned", select: false, folderID: pinnedInner.id)!
+        state.select(pinnedTab.id)  // a tab never opened is already closed: closing it would remove it
         browser.closeTab(pinnedTab.id)
         check(state.usesTabsLayout || state.tab(pinnedTab.id)?.isHibernating == true, "closing a tab in a group above the line keeps it, unloaded")
         state.placeFolderAmongTabs(pinned.id, relativeTo: nil, after: false)

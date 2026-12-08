@@ -23,8 +23,10 @@ extension BrowserState {
     func closeTab(_ id: String, removingPin: Bool = false, detaching: Bool = false) {
         guard !isFrozen, let index = tabs.firstIndex(where: { $0.id == id }) else { return }
         let tab = tabs[index]
-        // Pinned tabs, and tabs in a pinned group, stay: closing unloads them.
-        if (tab.pinned || isInPinnedFolder(tab)) && !removingPin && !detaching {
+        // Pinned tabs, and tabs in a pinned group, stay: closing unloads them. Closing one that is already closed (asleep,
+        // in the background) removes it, like any tab, so ⌘⇧T brings it back with its pin.
+        let alreadyClosed = tab.isUnloaded && activeTabID != id
+        if (tab.pinned || isInPinnedFolder(tab)) && !removingPin && !detaching && !alreadyClosed {
             removeFromSplits([id])
             if activeTabID == id { selectCloseFallback(for: tab, excluding: [id]) }
             tab.isHibernating = true

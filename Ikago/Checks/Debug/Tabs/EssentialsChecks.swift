@@ -32,6 +32,12 @@ enum EssentialsChecks {
         restored.apply(state.snapshot())
         check(restored.tab(pin.id)?.faviconURL == pin.faviconURL && restored.tab(pin.id)?.isHibernating == true,
               "custom favicon and unloaded state survive session round trip")
+        // Closing a pin that is already closed removes it, and ⌘⇧T brings it back pinned.
+        browser.closeTab(pin.id)
+        check(state.tab(pin.id) == nil && state.closed.first?.id == pin.id && state.closed.first?.pinned == true,
+              "closing a closed pin again removes it, listed under recently closed")
+        state.reopenClosedTab()
+        check(state.tab(pin.id)?.pinned == true && state.activeTabID == pin.id, "reopening it brings it back pinned, in front")
         let tab = state.newTab(url: "https://saved-icon.invalid")!
         tab.faviconURL = pin.faviconURL
         state.addBookmark(tab)

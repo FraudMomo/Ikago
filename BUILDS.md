@@ -5,6 +5,7 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 
 ## Unreleased
 
+- **Close a pinned tab for good.** Closing a pinned tab still puts it to sleep and keeps it; closing it again once it is asleep removes it. ⌘⇧T brings it back, pinned where it was.
 - **Many pinned tabs in the icon sidebar.** With more pinned tabs than fit, they scroll with faded edges instead of pushing the sidebar's buttons up behind the window controls, and your other tabs keep their room below.
 
 ## 0.12.2 — 2026-12-06
