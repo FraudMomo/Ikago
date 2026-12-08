@@ -5,6 +5,7 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 
 ## Unreleased
 
+- **Link previews that stay out of your way.** The address of a link you point at now moves to the other corner when your pointer comes near it, waits a moment so it doesn’t flash as you sweep across links, keeps the site’s name whole when the address is long, and shows the full address if you stay on a link.
 - **Better Magnify labels.** In the icon sidebar, the label of the tab you’re on now stands out with your accent color, the label under the pointer is clearly the strongest, and with Liquid Glass on the labels are clear glass instead of a grey frost with a dark edge. Scrolling the sidebar while pointing at it, the labels now move with their tabs.
 - **Clearer group chips in Top Tabs.** A group’s icon now shows clearly on its colored chip, and the + for a new tab in the group stays while you move the pointer onto it.
 - **Split view looks right in every layout.** With the address bar above the page in the Sidebar layout, each side of a split now has its own address bar, as in Top Tabs. In Top Tabs, split pages have rounded corners instead of square ones.

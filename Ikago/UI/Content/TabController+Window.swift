@@ -43,7 +43,7 @@ extension TabController {
         showLinkStatus(url)
     }
 
-    /// Shows the hovered link's address over the page's bottom-left corner; nil hides it.
+    /// Shows the hovered link's address over a bottom corner of the page, out of the pointer's way; nil hides it.
     func showLinkStatus(_ url: String?) {
         guard url != nil || linkStatus != nil else { return }
         let view = linkStatus ?? LinkStatusView()
