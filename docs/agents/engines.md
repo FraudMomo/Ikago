@@ -84,10 +84,15 @@
   `CEF_FEDCM_OFF_OK`). Serial has no browser feature switch, only the page feature (`disable-blink-features`). `scripts/web_feature_sweep.py` asks
   for every such feature from a page; run it after a Chromium update. A crash that needs saved state (a signed-in
   account) needs a fixture of its own: test profiles have none.
-- **Chromium's own dialogs** (Sign in for a password-protected site) are top-level windows placed over Ikago's.
-  `ChromiumWindowGuard` attaches them to that window, and the page on screen closes them before it goes
-  (`closeDialogs(on:)`): left open, Chromium closed one after its page was freed and crashed. Credentials stay in
-  Chromium; Ikago never builds its own prompt for them.
+- **Sites that ask for a password** (HTTP Basic, Digest, NTLM, proxies) get Ikago's own sheet on both engines
+  (`SiteSignInPrompt`): WebKit through `webView(_:respondTo:)`, Chromium through `GetAuthCredentials`, which CEF only
+  calls with `disable-chrome-login-prompt` (`IKCEFRuntime`); without it Chrome's dialog opens as a window of its own.
+  The bridge always answers (true), counts refused tries per host and realm, and cancels when the page is gone. The
+  engines remember a sign-in for the session. Cancel shows the site's own 401 page (`.rejectProtectionSpace` on
+  WebKit). `signinchecks:<base>`.
+- **Chromium's own dialogs** that remain are top-level windows placed over Ikago's. `ChromiumWindowGuard` attaches
+  them to that window, and the page on screen closes them before it goes (`closeDialogs(on:)`): left open, Chromium
+  closed one after its page was freed and crashed.
 - **WebKit popups** must return a web view built from the configuration WebKit passes in, synchronously, or
   `window.opener` (OAuth) breaks.
 - **Decision handlers run exactly once,** or WebKit raises. Permission handlers go through `PermissionRequest`.

@@ -116,6 +116,7 @@ extension TestDriver {
         case "readinglistchecks": await ReadingListChecks.run(c, base: arg)
         case "findtabschecks": await FindInTabsChecks.run(c, base: arg)
         case "viewsourcechecks": await ViewSourceChecks.run(c, base: arg)
+        case "signinchecks": await SignInPromptChecks.run(c, base: arg)
         case "historystorechecks": await HistoryStoreChecks.run()
         case "parserfuzzchecks": ParserFuzzChecks.run(iterations: Int(arg) ?? 3000)
         case "newtabfocuschecks": await NewTabFocusChecks.run(c, base: arg)

@@ -37,6 +37,11 @@ NS_SWIFT_UI_ACTOR
 @property(nonatomic, copy, nullable) void (^permissionPromptHandler)(IKCEFPermissionPrompt *);
 /// Asked before a download starts: page URL, file URL, and a reply. No reply means no download.
 @property(nonatomic, copy, nullable) void (^downloadGateHandler)(NSString *, NSString *, void (^)(BOOL));
+/// A site or proxy asks for a name and password: host, port, realm, whether it's a proxy, whether the password
+/// travels encrypted, and refused tries so far. Call the reply once: a name and password to sign in, nils to cancel.
+/// Without a handler every request is cancelled; Chromium's own sign-in window never shows.
+@property(nonatomic, copy, nullable) void (^signInHandler)(NSString *host, NSInteger port, NSString *realm, BOOL proxy,
+    BOOL secure, NSInteger failures, void (^reply)(NSString *_Nullable user, NSString *_Nullable password));
 /// Receives the hidden DevTools window once it exists, and nil when it closes.
 @property(nonatomic, copy, nullable) void (^devToolsWindowHandler)(NSWindow *_Nullable);
 @property(nonatomic, readonly) BOOL ready;

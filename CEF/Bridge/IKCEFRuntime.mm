@@ -43,6 +43,9 @@ class Application final : public CefApp, public CefBrowserProcessHandler {
     // run in the background: `IKAGO_TEST_FULLSCREEN` in test mode); Ikago itself keeps the rule.
     if (fixture_ || (getenv("IKAGO_TEST_MODE") && getenv("IKAGO_TEST_FULLSCREEN"))) disabled += ",SuppressFullscreenFromUnfocusedView";
     command->AppendSwitchWithValue("disable-features", disabled);
+    // A site's sign-in (HTTP Basic, Digest, NTLM) goes to CefRequestHandler::GetAuthCredentials, so Ikago shows its
+    // own prompt; without this, Chrome's dialog opens as a window of its own.
+    command->AppendSwitch("disable-chrome-login-prompt");
     // Web Serial has no browser-wide feature switch, only the page feature.
     command->AppendSwitchWithValue("disable-blink-features", "Serial");
     // Fixtures contain no credentials and never read a saved profile. Production

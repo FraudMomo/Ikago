@@ -109,6 +109,21 @@ extension WebKitTab: WKNavigationDelegate {
         delegate?.webTab(self, didCommit: currentURL)
     }
 
+    /// A site or proxy that asks for a name and password: Ikago's own prompt (`SiteSignInPrompt`). Certificates and
+    /// everything else keep WebKit's own handling.
+    func webView(_ webView: WKWebView, respondTo challenge: URLAuthenticationChallenge) async
+        -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+        let space = challenge.protectionSpace
+        let methods = [NSURLAuthenticationMethodHTTPBasic, NSURLAuthenticationMethodHTTPDigest, NSURLAuthenticationMethodNTLM,
+                       NSURLAuthenticationMethodDefault]
+        guard methods.contains(space.authenticationMethod) else { return (.performDefaultHandling, nil) }
+        let request = SiteSignInPrompt.Request(
+            host: space.host, port: space.port, realm: space.realm ?? "", proxy: space.isProxy(),
+            secure: space.receivesCredentialSecurely, failures: challenge.previousFailureCount)
+        guard let answer = await SiteSignInPrompt.ask(request, on: webView.window) else { return (.rejectProtectionSpace, nil) }
+        return (.useCredential, URLCredential(user: answer.user, password: answer.password, persistence: .forSession))
+    }
+
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         if isMuted { applyMute() }
         refreshFavicon()

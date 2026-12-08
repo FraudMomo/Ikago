@@ -4,6 +4,8 @@
 #include "include/cef_navigation_entry.h"
 #include "include/cef_ssl_status.h"
 #include "include/cef_ssl_info.h"
+#include <map>
+#include <string>
 
 NSString *IKCEFString(const CefString& value) {
   return [NSString stringWithUTF8String:value.ToString().c_str()] ?: @"";
@@ -159,6 +161,30 @@ class Client final : public CefClient, public CefLifeSpanHandler,
     [page_ invalidateRequests:@"The page navigated."];
     [page_ emit:@"commit" payload:@{@"value": DisplayedURL(browser, frame->GetURL())}];
   }
+  // Called on the IO thread. Always answered here (true), so Chromium never shows its own sign-in window: Ikago's
+  // prompt answers, or the request is cancelled.
+  bool GetAuthCredentials(CefRefPtr<CefBrowser>, const CefString& origin, bool proxy, const CefString& host, int port,
+      const CefString& realm, const CefString& scheme, CefRefPtr<CefAuthCallback> callback) override {
+    NSString *hostName = IKCEFString(host), *realmName = IKCEFString(realm), *schemeName = IKCEFString(scheme).lowercaseString;
+    NSString *originScheme = [NSURL URLWithString:IKCEFString(origin)].scheme.lowercaseString ?: @"";
+    BOOL secure = (!proxy && [originScheme isEqualToString:@"https"]) || ![schemeName isEqualToString:@"basic"];
+    CefRefPtr<Client> retained = this;
+    dispatch_async(dispatch_get_main_queue(), ^{
+      IKCEFPage *page = retained->page_;
+      auto handler = page.signInHandler;
+      if (!page || page.isClosed || !handler) { callback->Cancel(); return; }
+      std::string key = std::string(proxy ? "proxy:" : "") + hostName.UTF8String + ":" + std::to_string(port) + ":" + realmName.UTF8String;
+      int failures = retained->signInTries_[key]++;
+      __block bool answered = false;
+      handler(hostName, port, realmName, proxy, secure, failures, ^(NSString *user, NSString *password) {
+        if (answered) return;
+        answered = true;
+        if (user && password) callback->Continue(user.UTF8String, password.UTF8String);
+        else { retained->signInTries_.erase(key); callback->Cancel(); }
+      });
+    });
+    return true;
+  }
   void OnLoadError(CefRefPtr<CefBrowser>, CefRefPtr<CefFrame> frame, ErrorCode code,
       const CefString&, const CefString& url) override {
     if (frame->IsMain() && code != ERR_ABORTED)
@@ -167,6 +193,7 @@ class Client final : public CefClient, public CefLifeSpanHandler,
   void OnLoadEnd(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame, int) override {
     [page_ emit:@"document" payload:@{}];
     if (!frame->IsMain()) return;
+    signInTries_.clear();
     auto entry = browser->GetHost()->GetVisibleNavigationEntry();
     auto ssl = entry ? entry->GetSSLStatus() : nullptr;
     bool secure = ssl && ssl->IsSecureConnection() && !CefIsCertStatusError(ssl->GetCertStatus()) &&
@@ -308,6 +335,7 @@ class Client final : public CefClient, public CefLifeSpanHandler,
   }
  private:
   CefRefPtr<CefJSDialogHandler> dialogs_;
+  std::map<std::string, int> signInTries_;  // refused sign-ins per host and realm, main thread only
   __weak IKCEFPage *page_;
   __weak IKCEFPage *opener_;
   int popup_ = 0;

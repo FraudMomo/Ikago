@@ -139,6 +139,16 @@ final class CEFWebTab: WebTab {
                 Task { @MainActor in reply(await delegate.webTab(self, mayDownload: URL(string: download))) }
             }
         }
+        page.signInHandler = { [weak self] host, port, realm, proxy, secure, failures, reply in
+            MainActor.assumeIsolated {
+                guard let self else { return reply(nil, nil) }
+                let request = SiteSignInPrompt.Request(host: host, port: port, realm: realm, proxy: proxy, secure: secure, failures: failures)
+                Task { @MainActor in
+                    let answer = await SiteSignInPrompt.ask(request, on: self.page.window)
+                    reply(answer?.user, answer?.password)
+                }
+            }
+        }
         page.peekHandler = { [weak self] url, trigger in
             MainActor.assumeIsolated {
                 guard let self, let delegate = self.delegate else { return false }
@@ -191,7 +201,7 @@ final class CEFWebTab: WebTab {
         fullscreen.tearDown()
         floatingVideo.tearDown()
         delegate = nil
-        page.eventHandler = nil; page.externalLinkHandler = nil; page.popupHandler = nil; page.newTabHandler = nil; page.peekHandler = nil; page.navigationHandler = nil; page.downloadGateHandler = nil
+        page.eventHandler = nil; page.externalLinkHandler = nil; page.popupHandler = nil; page.newTabHandler = nil; page.peekHandler = nil; page.navigationHandler = nil; page.downloadGateHandler = nil; page.signInHandler = nil
         page.mediaPermissionHandler = nil
         // The page on screen owns any Chromium dialog over its window (a Sign in); it goes first. Sleeping tabs aren't.
         if let window = page.window, !page.isHiddenOrHasHiddenAncestor { ChromiumWindowGuard.closeDialogs(on: window) }

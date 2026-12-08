@@ -29,6 +29,23 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return
         if home_photo_fixture.respond(self, path, urllib.parse.urlsplit(self.path).query):
             return
+        if path in ('/protected', '/protected-other'):
+            # HTTP Basic sign-in with a fixture name and password (SignInPromptChecks); never a real account. The
+            # second area has its own realm, so a sign-in the engine remembers for the first doesn't open it.
+            other = path == '/protected-other'
+            expected = 'Basic ' + base64.b64encode(b'other-user:other-pass' if other else b'fixture-user:fixture-pass').decode()
+            if self.headers.get('Authorization') == expected:
+                body = b'<!doctype html><title>Signed in</title><p>Welcome</p>'
+                self.send_response(200)
+            else:
+                body = b'<!doctype html><title>Sign in needed</title><p>401</p>'
+                self.send_response(401)
+                self.send_header('WWW-Authenticate', 'Basic realm="Other area"' if other else 'Basic realm="Fixture area"')
+            self.send_header('Content-Type', 'text/html')
+            self.send_header('Content-Length', str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if path == '/security-post-count':
             body = str(getattr(self.server, 'security_post_hits', 0)).encode()
             self.send_response(200)
