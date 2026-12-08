@@ -133,7 +133,8 @@ struct TopBarGroupChip: View {
             .foregroundStyle(ink)
             .padding(.leading, 9)
             // An open Agents chip keeps room at its end for Hide Agents Group (a shut one's icons and count give way to it).
-            .padding(.trailing, 9 + (agents && folder.isOpen ? AgentsHideButton.chipRoom : 0))
+            // An open group's chip keeps the same room for New Tab in Group.
+            .padding(.trailing, 9 + ((agents || GroupNewTabButton.applies(to: folder)) && folder.isOpen ? AgentsHideButton.chipRoom : 0))
             .frame(height: 22)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { drawnWidth = $0 }
             .background {
@@ -160,6 +161,12 @@ struct TopBarGroupChip: View {
             // Hide Agents Group, over the shut chip's icons and count (faded) or the chip's end.
             if agents && AgentsHideButton.shows(hovering: hovering) && chrome.draggingFolderID == nil {
                 AgentsHideButton(state: state, colors: colors, size: 16)
+                    .padding(.trailing, max(0, (width.value - drawnWidth) / 2) + 3)
+                    .transition(.opacity.combined(with: .scale(scale: 0.7)))
+            }
+            // New Tab in Group, at the open chip's end.
+            if GroupNewTabButton.applies(to: folder) && folder.isOpen && GroupNewTabButton.shows(hovering: hovering) && chrome.draggingFolderID == nil {
+                GroupNewTabButton(folder: folder, ink: ink, size: 16, commands: commands)
                     .padding(.trailing, max(0, (width.value - drawnWidth) / 2) + 3)
                     .transition(.opacity.combined(with: .scale(scale: 0.7)))
             }

@@ -5,6 +5,7 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 
 ## Unreleased
 
+- **New tab in a group.** Each tab group shows a + when you point at its header in the sidebar or its open label in Top Tabs; it opens a new tab inside that group. It is also in the group’s menu.
 - **Touch ID beside Return.** In the saved logins and cards lists, the Touch ID mark now sits next to the Return key on the highlighted row, instead of in the list’s header.
 - **Extensions reach their desktop apps in Chromium.** Extensions that work with an app on your Mac, such as a password manager, can now connect to it on Chromium tabs. Ikago picks up these connections when you import from a Chromium browser.
 - **Print with a preview in Chromium.** Print (⌘P) on a Chromium tab now opens the print sheet on the window, with a preview of every page.

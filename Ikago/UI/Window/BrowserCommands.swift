@@ -12,6 +12,8 @@ protocol BrowserCommands: AssistantTabReading {
     func reloadOrStop()
     func showCommandPalette(newTab: Bool)
     func newTab()
+    /// A new tab at the end of group `id` (opened if shut), with the command bar ready for where it goes.
+    func newTab(inGroup id: String)
     func toggleSidebar()
     /// The sidebar button: Full → Icons → Hidden → Full.
     func cycleSidebar()

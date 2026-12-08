@@ -535,6 +535,10 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
         let cell = outlineView.makeView(withIdentifier: identifier, owner: nil) as? OutlineHostingCell ?? OutlineHostingCell(identifier: identifier)
         cell.kind = node.row.kind
         cell.hasTrailingControl = node.row.groupID.map { id in state.folders.contains { $0.id == id && $0.role == .agents } } ?? false
+        cell.groupPlus = { [weak self] in
+            guard let self, self.rail == nil, let id = node.row.groupID else { return nil }
+            return OutlineGroupHeader.plusSpan(of: id, state: self.state)
+        }
         cell.railInset = rail?.inset
         cell.chatsLead = { [weak self] in self.map { $0.rail == nil ? ChatsLayout.lead($0.state) : 0 } ?? 0 }
         cell.namedRail = rail?.namedWidth != nil

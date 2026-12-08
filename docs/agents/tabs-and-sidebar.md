@@ -323,6 +323,11 @@
   sidebar the cell must let its press through to SwiftUI: `OutlineHostingCell.hasTrailingControl` (set for the Agents
   header) returns the host for the trailing 60 pt, as a tab's close button gets. The header also has Hide as an
   accessibility action. The driver's `agentshover:on` shows it without a pointer (`AgentsHideProbe`, DEBUG).
+  **New Tab in Group** (`GroupNewTabButton`, `newTab(inGroup:)`): every other group (not live folders) shows a plus the
+  same way, at the header's end (before the pill's chevron) and at an open chip's end, in the room `chipRoom` keeps; the
+  group's menu has it too. It opens a Home tab at the group's end with the command bar. Only the plus's own span passes
+  through the outline (`OutlineHostingCell.groupPlus` from `OutlineGroupHeader.plusSpan`), so the rest of the header
+  still opens, shuts and drags. `groupplus:on` shows it; `groupnewtabchecks` clicks it.
   Its context menu is its own (no rename, color or nesting) and has two ways out:
   - **Hide Agents Group** (`hideAgentsFolder`): `isClosed` plus `TabFolder.runsHidden` (optional). The group leaves the
     row, sidebar and rail like any hidden group, but nothing unloads and no agent is stopped (`hideFolder(_:keepingRunning:)`);

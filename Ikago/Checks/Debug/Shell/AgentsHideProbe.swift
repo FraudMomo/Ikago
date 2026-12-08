@@ -8,6 +8,8 @@ final class AgentsHideProbe {
     static let shared = AgentsHideProbe()
     var isForced = false
     var isBarForced = false
+    /// The groups' New Tab in Group plus (`groupplus`).
+    var isGroupPlusForced = false
     static var forced: Bool { shared.isForced }
 }
 #endif

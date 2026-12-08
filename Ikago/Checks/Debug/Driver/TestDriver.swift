@@ -461,6 +461,7 @@ enum TestDriver {
         case "agentlist": c.chrome.showsAgentList = arg != "off"  // the agent card, opened in place
         case "agentshover": AgentsHideProbe.shared.isForced = arg != "off"  // the Agents group's hide button, shown without a pointer
         case "groupsbarhover": AgentsHideProbe.shared.isBarForced = arg != "off"  // the groups' bar's buttons, shown without a pointer
+        case "groupplus": AgentsHideProbe.shared.isGroupPlusForced = arg != "off"  // every group's New Tab in Group plus, without a pointer
         case "agentdismiss": c.chrome.dismissedAgents = AgentOverview(state: state, activity: .shared).signature  // closes the agent card
         case "whatsnew":  // pill | sheet | off: Ikago just updated, with sample notes
             WhatsNew.shared.showSample(arg == "off" ? nil : WhatsNew.Notes(version: "0.9.1", security: false, chromium: nil, notes: [

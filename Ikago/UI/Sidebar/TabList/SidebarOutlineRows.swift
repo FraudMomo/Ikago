@@ -261,6 +261,8 @@ final class OutlineHostingCell: NSTableCellView {
     var chatsLead: () -> CGFloat = { 0 }
     /// The Agents group's header: its Hide button at the trailing end is its own, as a tab's close button is.
     var hasTrailingControl = false
+    /// A group header's New Tab in Group plus: how far it sits from the row's trailing edge (`OutlineGroupHeader.plusSpan`).
+    var groupPlus: () -> ClosedRange<CGFloat>? = { nil }
     var root: AnyView = AnyView(EmptyView()) { didSet { host.rootView = root } }
     /// How far the row sits in from the cell's edges for its place in the list (a group's card, a folder's indent).
     var insets: (leading: CGFloat, trailing: CGFloat) = (0, 0) { didSet { if insets != oldValue { needsLayout = true } } }
@@ -342,6 +344,7 @@ final class OutlineHostingCell: NSTableCellView {
         let local = convert(point, from: superview)
         if case .tabs = kind, local.x > bounds.width - insets.trailing - 60 { return hit }
         if case .group = kind, hasTrailingControl, local.x > bounds.width - insets.trailing - 60 { return hit }
+        if case .group = kind, let span = groupPlus(), span.contains(bounds.width - insets.trailing - local.x) { return hit }
         return nil
     }
 }
@@ -438,6 +441,10 @@ struct OutlineGroupHeader: View {
                     }
                     .frame(minWidth: AgentsHideButton.sidebarSize, alignment: .trailing)
                 }
+                if GroupNewTabButton.applies(to: folder) && GroupNewTabButton.shows(hovering: hovering) && !namedRail {
+                    GroupNewTabButton(folder: folder, ink: colors.text, commands: commands)
+                        .transition(.opacity.combined(with: .scale(scale: 0.7)))
+                }
                 LiveFolderMarks(folder: folder, state: state, colors: colors)
                 if pill { chevron(open: folder.isOpen).frame(width: 12) }
             }
@@ -476,6 +483,15 @@ struct OutlineGroupHeader: View {
                 if agents { Button("Hide Agents Group") { withAnimation(.ikago) { state.hideAgentsFolder() } } }
             }
         }
+    }
+
+    /// Where the plus sits, measured from the header's trailing edge: after the trailing padding, and in the color-pill
+    /// style after the chevron too. Presses there go to the plus, not the outline (`OutlineHostingCell.groupPlus`).
+    static func plusSpan(of id: String, state: BrowserState) -> ClosedRange<CGFloat>? {
+        guard let folder = state.folders.first(where: { $0.id == id }), GroupNewTabButton.applies(to: folder) else { return nil }
+        let nested = folder.parentID.map { parent in state.folders.contains { $0.id == parent } } ?? false
+        let start: CGFloat = 10 + (state.groupLabelStyle == .colorPill && !nested ? 12 + 9 : 0)
+        return start...(start + AgentsHideButton.sidebarSize)
     }
 
     private func unreadSpoken(in folder: TabFolder) -> String {

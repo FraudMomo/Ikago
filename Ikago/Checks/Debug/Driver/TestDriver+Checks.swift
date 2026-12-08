@@ -197,6 +197,7 @@ extension TestDriver {
         case "findtrailprobe": await FindChecks.trailProbe(c, base: arg)
         case "importexportchecks": await ImportExportChecks.run()
         case "topbargroupchecks": TopBarGroupChecks.run()
+        case "groupnewtabchecks": await GroupNewTabChecks.run(c)
         case "startpagechecks": await StartPageChecks.run(c)
         case "middleclickchecks": await MiddleClickChecks.run(c, base: arg)
         case "passwordautofillchecks": await PasswordAutoFillChecks.run(c, base: arg)

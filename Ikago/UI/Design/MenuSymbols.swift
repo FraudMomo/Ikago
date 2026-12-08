@@ -36,6 +36,7 @@ enum MenuSymbol {
     static let rotateSplit = "rectangle.split.1x2"
     // Groups
     static let newGroup = "folder.badge.plus"
+    static let newTab = "plus"
     static let group = "folder"
     static let liveFolder = "dot.radiowaves.up.forward"
     static let refresh = "arrow.clockwise"

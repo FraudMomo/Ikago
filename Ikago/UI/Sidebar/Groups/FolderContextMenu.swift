@@ -2,7 +2,7 @@ import SwiftUI
 
 // MARK: - Group menu
 /// The right-click menu of a group: one view for the sidebar header, the Top Tabs chip and the icon rail's tile. Order:
-/// show or hide, organize (name, look, nesting, Space), the group's state (sleep), then what ends it: Ungroup keeps the
+/// show or hide and a new tab in it, organize (name, look, nesting, Space), the group's state (sleep), then what ends it: Ungroup keeps the
 /// tabs, Delete closes them. Symbols are `MenuSymbol`'s, as in the tab's menu. Items that can't apply are left out.
 struct FolderContextMenu: View {
     let folder: TabFolder
@@ -54,6 +54,7 @@ struct FolderContextMenu: View {
             MenuButton("Show Group", MenuSymbol.show) { withAnimation(.ikago) { state.reopenFolder(folder.id) } }
         } else {
             MenuButton("Hide Group", MenuSymbol.hide) { withAnimation(.ikago) { commands?.hideGroup(folder.id) } }
+            if folder.live == nil { MenuButton("New Tab in Group", MenuSymbol.newTab) { commands?.newTab(inGroup: folder.id) } }
         }
         if folder.live != nil {
             Divider()

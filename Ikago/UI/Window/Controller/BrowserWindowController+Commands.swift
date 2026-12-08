@@ -45,6 +45,15 @@ extension BrowserWindowController: BrowserCommands, NSMenuItemValidation {
         content.controller(for: released)?.hibernate()
     }
 
+    func newTab(inGroup id: String) {
+        guard let folder = state.folders.first(where: { $0.id == id }), folder.live == nil, folder.role != .agents else { return }
+        withAnimation(.ikago) {
+            state.openFolderAncestors(from: id)
+            _ = state.newTab(url: InternalPage.home.url, folderID: id)
+        }
+        showCommandPalette(newTab: false)
+    }
+
     func unloadGroup(_ id: String) {
         for member in state.unloadFolder(id) { content.controller(for: member)?.hibernate() }
     }
