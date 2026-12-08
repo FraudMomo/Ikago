@@ -34,6 +34,7 @@ enum WebProfiles {
     static func configuration(for profileID: String) -> WKWebViewConfiguration {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = dataStore(for: profileID)
+        config.setURLSchemeHandler(ViewSourceSchemeHandler(store: config.websiteDataStore), forURLScheme: PageSource.scheme)
         if !isPrivate(profileID) { config.webExtensionController = ExtensionManager.shared.controller(for: profileID) }
         MediaMonitor.shared.install(in: config.userContentController)
         LinkHoverMonitor.shared.install(in: config.userContentController)

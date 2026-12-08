@@ -135,9 +135,15 @@ class Client final : public CefClient, public CefLifeSpanHandler,
   void OnTitleChange(CefRefPtr<CefBrowser>, const CefString& title) override {
     [page_ emit:@"title" payload:@{@"value": IKCEFString(title)}];
   }
-  void OnAddressChange(CefRefPtr<CefBrowser>, CefRefPtr<CefFrame> frame,
+  void OnAddressChange(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame,
       const CefString& url) override {
-    if (frame->IsMain()) [page_ emit:@"url" payload:@{@"value": IKCEFString(url)}];
+    if (frame->IsMain()) [page_ emit:@"url" payload:@{@"value": DisplayedURL(browser, url)}];
+  }
+  /// A source view's frame has the page's own address; the tab shows the view-source: address it was opened at.
+  static NSString *DisplayedURL(CefRefPtr<CefBrowser> browser, const CefString& url) {
+    CefRefPtr<CefNavigationEntry> entry = browser->GetHost()->GetVisibleNavigationEntry();
+    NSString *display = entry ? IKCEFString(entry->GetDisplayURL()) : nil;
+    return [display.lowercaseString hasPrefix:@"view-source:"] ? display : IKCEFString(url);
   }
   void OnFaviconURLChange(CefRefPtr<CefBrowser>, const std::vector<CefString>& urls) override {
     if (!urls.empty()) [page_ emit:@"favicon" payload:@{@"value": IKCEFString(urls.front())}];
@@ -148,10 +154,10 @@ class Client final : public CefClient, public CefLifeSpanHandler,
   void OnLoadingStateChange(CefRefPtr<CefBrowser>, bool loading, bool back, bool forward) override {
     [page_ emit:@"loading" payload:@{@"value": @(loading), @"back": @(back), @"forward": @(forward)}];
   }
-  void OnLoadStart(CefRefPtr<CefBrowser>, CefRefPtr<CefFrame> frame, TransitionType) override {
+  void OnLoadStart(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame, TransitionType) override {
     if (!frame->IsMain()) return;
     [page_ invalidateRequests:@"The page navigated."];
-    [page_ emit:@"commit" payload:@{@"value": IKCEFString(frame->GetURL())}];
+    [page_ emit:@"commit" payload:@{@"value": DisplayedURL(browser, frame->GetURL())}];
   }
   void OnLoadError(CefRefPtr<CefBrowser>, CefRefPtr<CefFrame> frame, ErrorCode code,
       const CefString&, const CefString& url) override {

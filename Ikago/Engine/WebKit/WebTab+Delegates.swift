@@ -65,6 +65,11 @@ extension WebKitTab: WKNavigationDelegate {
         }
 
         if Self.blocksTopLevelData(url, action: action) { return (.cancel, preferences) }
+        // View Source opens only from Ikago (the menu, the address field, Back and Reload), never from a page's link.
+        if scheme == PageSource.scheme {
+            let fromIkago = action.sourceFrame.webView == nil || [.other, .reload, .backForward].contains(action.navigationType)
+            return (action.targetFrame?.isMainFrame == true && action.navigationType != .linkActivated && fromIkago ? .allow : .cancel, preferences)
+        }
         if ["http", "https", "about", "blob", "data", "file", "webkit-extension"].contains(scheme) {
             return (.allow, preferences)
         }

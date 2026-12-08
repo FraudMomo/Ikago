@@ -82,6 +82,22 @@ extension WebKitTab {
 
 // MARK: - Saving
 extension WebKitTab {
+    /// The main resource's bytes as received. WebKit's public web archive serializes the page as it is now, so this
+    /// asks for the resource itself; nil without it, and the source view fetches the page again (`ViewSourceSchemeHandler`).
+    func pageSource() async -> String? {
+        // SPI: -[WKWebView _getMainResourceDataWithCompletionHandler:]; no public way to the bytes the page received.
+        let selector = NSSelectorFromString("_getMainResourceDataWithCompletionHandler:")
+        guard webView.responds(to: selector) else { return nil }
+        typealias Get = @convention(c) (AnyObject, Selector, @escaping @convention(block) (NSData?, NSError?) -> Void) -> Void
+        let get = unsafeBitCast(webView.method(for: selector), to: Get.self)
+        let data: Data? = await withCheckedContinuation { continuation in
+            get(webView, selector) { data, _ in continuation.resume(returning: data as Data?) }
+        }
+        guard let data, !data.isEmpty else { return nil }
+        let encoding = try? await evaluate("document.characterSet") as? String
+        return PageSource.text(data, encoding: encoding)
+    }
+
     /// Every Save Page format: WebKit's own web archive (every resource), the HTML or text from the page, PDFs WebKit
     /// draws, and images from those or from a snapshot.
     func exportPage(_ format: PageSaveFormat) async throws -> Data {

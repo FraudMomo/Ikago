@@ -64,6 +64,12 @@ enum AddressResolver {
             return try validated("http://\(text)")
         }
         if let page = InternalPage(url: text) { return page.url }
+        // "view-source:example.com" shows that page's source.
+        if text.lowercased().hasPrefix(PageSource.scheme + ":") {
+            let page = try resolve(String(text.dropFirst(PageSource.scheme.count + 1)), engine: engine)
+            guard let address = PageSource.address(for: page) else { throw Failure.unsupportedScheme }
+            return address
+        }
         if text.range(of: #"^https?://"#, options: [.regularExpression, .caseInsensitive]) != nil {
             return try validated(text)
         }
@@ -93,9 +99,9 @@ enum AddressResolver {
         return true
     }
 
-    /// Pages that can be loaded, saved and reopened as browser tabs.
+    /// Pages that can be loaded, saved and reopened as browser tabs: web pages, local files and their source.
     static func isPageURL(_ string: String) -> Bool {
-        isWebURL(string) || isLocalFileURL(string)
+        isWebURL(string) || isLocalFileURL(string) || PageSource.page(of: string) != nil
     }
 
     static func hostname(_ url: String) -> String {

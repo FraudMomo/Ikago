@@ -15,6 +15,20 @@ class PDFCallback : public CefPdfPrintCallback {
   void (^completion_)(BOOL);
   IMPLEMENT_REFCOUNTING(PDFCallback);
 };
+
+/// Hands the main frame's source (as Chromium received it) to Swift on the main thread.
+class SourceVisitor : public CefStringVisitor {
+ public:
+  explicit SourceVisitor(void (^completion)(NSString *)) : completion_([completion copy]) {}
+  void Visit(const CefString& text) override {
+    NSString *source = [NSString stringWithUTF8String:text.ToString().c_str()] ?: @"";
+    void (^completion)(NSString *) = completion_;
+    dispatch_async(dispatch_get_main_queue(), ^{ completion(source); });
+  }
+ private:
+  void (^completion_)(NSString *);
+  IMPLEMENT_REFCOUNTING(SourceVisitor);
+};
 }
 
 namespace {
@@ -221,6 +235,11 @@ NSMutableSet<IKCEFPage *> *IKCEFUnsettledPages() {
   if (self.ready) _browser->GetHost()->StopFinding(true);
 }
 - (void)printPage { if (self.ready) _browser->GetHost()->Print(); }
+- (void)sourceWithCompletion:(void (^)(NSString *))completion {
+  CefRefPtr<CefFrame> frame = self.ready ? _browser->GetMainFrame() : nullptr;
+  if (!frame) return completion(nil);
+  frame->GetSource(new SourceVisitor(completion));
+}
 - (void)savePDFToPath:(NSString *)path completion:(void (^)(BOOL))completion {
   if (!self.ready) return completion(NO);
   CefPdfPrintSettings settings;

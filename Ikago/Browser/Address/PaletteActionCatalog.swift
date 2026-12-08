@@ -72,6 +72,7 @@ extension PaletteAction {
         .init("webApp", "Add to Applications…", "plus.app", "", "web app install dock launchpad application site", "installWebApp:"),
         .init("savePage", "Save Page…", "arrow.down.doc", "⌘S", "save page archive pdf long screenshot image png jpeg html text mhtml webarchive download file", "savePageAs:"),
         .init("devtools", "Developer Tools", "hammer", "⌥⌘I", "inspect developer console devtools", "toggleDevTools:"),
+        .init("viewSource", "View Source", "chevron.left.forwardslash.chevron.right", "⌥⌘U", "page source html code view-source", "viewPageSource:"),
         .init("assistant", "Ask About This Page", "sparkles", "", "assistant ai summarize page intelligence", "askThisPage:"),
         .init("perfStats", "Show or Hide Performance Stats", "speedometer", "", "fps cpu memory stats overlay", "togglePerformanceStats:"),
     ]

@@ -82,6 +82,10 @@ extension CEFWebTab {
 
 // MARK: - Saving
 extension CEFWebTab {
+    func pageSource() async -> String? {
+        await withCheckedContinuation { continuation in page.source { continuation.resume(returning: $0) } }
+    }
+
     /// Every Save Page format: MHTML from DevTools' snapshot, the HTML or text from the page, Chromium's own PDFs, and
     /// images from DevTools' screenshots (the full page beyond the viewport, or what is on screen).
     func exportPage(_ format: PageSaveFormat) async throws -> Data {

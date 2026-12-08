@@ -23,10 +23,10 @@ enum ShortcutChecks {
         KeyBindings.apply(nil)
         check(item()?.keyEquivalent == "k" && item()?.keyEquivalentModifierMask == [.command, .shift],
               "the command bar is ⇧⌘K by default, not ⌘K")
-        let custom = KeyCombo(key: "u", modifiers: NSEvent.ModifierFlags([.command, .option]).rawValue)
+        let custom = KeyCombo(key: "k", modifiers: NSEvent.ModifierFlags([.command, .option, .control]).rawValue)
         state.browserPreferences.keyBindings = [id: custom]
         KeyBindings.apply(state.browserPreferences.keyBindings)
-        check(item()?.keyEquivalent == "u" && item()?.keyEquivalentModifierMask == [.command, .option] && KeyBindings.menuHas(id, custom),
+        check(item()?.keyEquivalent == "k" && item()?.keyEquivalentModifierMask == [.command, .option, .control] && KeyBindings.menuHas(id, custom),
               "a changed shortcut reaches the menu")
         let builtIn = KeyCombo(key: "j", modifiers: NSEvent.ModifierFlags([.command, .option]).rawValue)
         KeyBindings.apply([id: builtIn])

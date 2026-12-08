@@ -283,6 +283,15 @@ extension BrowserWindowController: BrowserCommands, NSMenuItemValidation {
         guard state.developerTools else { return }
         activeController?.page?.toggleInspector()
     }
+    /// View Source: a new tab beside this one with the page's source, as this tab received it (`PageSource`).
+    @objc func viewPageSource(_ sender: Any?) {
+        guard let tab = state.activeTab, let page = activeController?.page, let address = PageSource.address(for: tab.url) else { return }
+        let url = tab.url
+        Task { @MainActor [weak self] in
+            if let source = await page.pageSource() { PageSource.capture(source, for: url) }
+            self?.openInNewTab(address)
+        }
+    }
     @objc func bookmarkPage(_ sender: Any?) { if let tab = state.activeTab { state.addBookmark(tab) } }
     @objc func showBookmarks(_ sender: Any?) { openPage(.bookmarks) }
     @objc func showHistory(_ sender: Any?) { openPage(.history) }
@@ -352,6 +361,8 @@ extension BrowserWindowController: BrowserCommands, NSMenuItemValidation {
         case #selector(toggleDevTools(_:)):
             item.state = activeController?.page?.isInspectorVisible == true ? .on : .off
             return state.developerTools && activeController?.page != nil
+        case #selector(viewPageSource(_:)):
+            return activeController?.page != nil && tab.flatMap { PageSource.address(for: $0.url) } != nil
         case #selector(selectColorMode(_:)):
             item.state = ColorMode.allCases[safe: item.tag] == state.colorMode ? .on : .off
             return true

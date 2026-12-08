@@ -184,3 +184,10 @@ what changed, never HTML.
 - **Delayed previews and Peek never wake unloaded tabs.**
 - **Page assistance** reads the page only on an explicit request. Page content is untrusted data, and it has no
   browser tools.
+
+- **View Source** (⌥⌘U, `PageSource`) opens a tab beside the page at `view-source:` and its address. Chromium shows
+  those itself (the bridge reports the entry's display URL, since the frame's is the page's own). WebKit has no view of
+  its own: `ViewSourceSchemeHandler` serves `PageSource.document`, the source numbered and colored under a policy that
+  runs nothing. The source is what the tab received (`pageSource()`: Chromium's frame source, WebKit's main resource
+  through SPI); typed or reloaded, the page is fetched again with the Space's cookies. Pages can't navigate to
+  `view-source:`. `viewsourcechecks` runs on either engine.

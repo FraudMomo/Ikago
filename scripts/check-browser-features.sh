@@ -19,6 +19,12 @@ SVG
 cat > "$work/fixtures/find.html" <<'HTML'
 <!doctype html><title>Find fixture</title><p>apple banana Apple</p><p>pineapple</p><div style="height:3000px"></div><p>apple at the end</p>
 HTML
+cat > "$work/fixtures/source.html" <<'HTML'
+<!doctype html>
+<html><head><title>Source fixture</title>
+<script>document.title = "script-ran"; document.addEventListener("DOMContentLoaded", () => document.body.insertAdjacentHTML("beforeend", "<p id=added>added-by-script</p>"))</script>
+</head><body><!-- source-comment-marker --><p class="note" data-x='1'>source-body-marker &amp; more</p></body></html>
+HTML
 cat > "$work/fixtures/unread.html" <<'HTML'
 <!doctype html><title>Test</title><p>Unread badge fixture</p>
 HTML
@@ -106,7 +112,7 @@ run_checks() {
     fi
 }
 IKAGO_TEST_MODE=1 IKAGO_TEST_AUTO_APPROVE=1 IKAGO_TEST_PROFILE="$work/profile" \
-IKAGO_TEST_ACTIONS="open:http://127.0.0.1:$port/;wait:2;new:http://127.0.0.1:$port/?second;wait:2;chromechecks;featurechecks;importchecks;storebridgechecks;downloadchecks:http://127.0.0.1:$port;tabanimationchecks;securitychecks:http://127.0.0.1:$port;privacychecks:http://127.0.0.1:$port;defaultbrowserchecks;autocompletechecks;addresstypingchecks;safariscanchecks;shiftpeekchecks:http://127.0.0.1:$port;pagegrabchecks:http://127.0.0.1:$port;extensionaccesschecks:http://127.0.0.1:$port;tabplacementchecks;attentionchecks:http://127.0.0.1:$port;railhoverchecks;edgepeekchecks;permissionchecks;tabrowscrollchecks;findchecks:http://127.0.0.1:$port;sidebarmotionchecks:http://127.0.0.1:$port;spacemovechecks;chromiumremovalchecks;historystorechecks;parserfuzzchecks;mediaparserchecks;importexportchecks;topbargroupchecks;startpagechecks;nestedgroupchecks;outlinechecks;outlinedragchecks;raildragchecks;outlinedropchecks;raildropchecks;outlinestresschecks;railstresschecks;pinsabovegridchecks;chromelayoutchecks;toolpinchecks;shortcutchecks;middleclickchecks:http://127.0.0.1:$port;passwordautofillchecks:http://127.0.0.1:$port;agentchecks:http://127.0.0.1:$port;agentgroupchecks:http://127.0.0.1:$port;passwordsavechecks:http://127.0.0.1:$port;passwordstrongchecks:http://127.0.0.1:$port;autofillchecks:http://127.0.0.1:$port;pagetoolchecks:http://127.0.0.1:$port;newtabfocuschecks:http://127.0.0.1:$port;applinkchecks:http://127.0.0.1:$port;homephotochecks:http://127.0.0.1:$port/home-photo;sizingchecks;hiddenreachchecks;spaceswipechecks:http://127.0.0.1:$port;transitionchecks;overlayhoverchecks;noteschecks:http://127.0.0.1:$port;livefolderchecks:http://127.0.0.1:$port/live-folders;assistantchatchecks:http://127.0.0.1:$port;watchchecks:http://127.0.0.1:$port;resourcechecks:http://127.0.0.1:$port/;chatschecks;pagekeychecks;quit" \
+IKAGO_TEST_ACTIONS="open:http://127.0.0.1:$port/;wait:2;new:http://127.0.0.1:$port/?second;wait:2;chromechecks;featurechecks;importchecks;storebridgechecks;downloadchecks:http://127.0.0.1:$port;tabanimationchecks;securitychecks:http://127.0.0.1:$port;privacychecks:http://127.0.0.1:$port;defaultbrowserchecks;autocompletechecks;addresstypingchecks;safariscanchecks;shiftpeekchecks:http://127.0.0.1:$port;pagegrabchecks:http://127.0.0.1:$port;extensionaccesschecks:http://127.0.0.1:$port;tabplacementchecks;attentionchecks:http://127.0.0.1:$port;railhoverchecks;edgepeekchecks;permissionchecks;tabrowscrollchecks;findchecks:http://127.0.0.1:$port;sidebarmotionchecks:http://127.0.0.1:$port;spacemovechecks;chromiumremovalchecks;historystorechecks;viewsourcechecks:http://127.0.0.1:$port;parserfuzzchecks;mediaparserchecks;importexportchecks;topbargroupchecks;startpagechecks;nestedgroupchecks;outlinechecks;outlinedragchecks;raildragchecks;outlinedropchecks;raildropchecks;outlinestresschecks;railstresschecks;pinsabovegridchecks;chromelayoutchecks;toolpinchecks;shortcutchecks;middleclickchecks:http://127.0.0.1:$port;passwordautofillchecks:http://127.0.0.1:$port;agentchecks:http://127.0.0.1:$port;agentgroupchecks:http://127.0.0.1:$port;passwordsavechecks:http://127.0.0.1:$port;passwordstrongchecks:http://127.0.0.1:$port;autofillchecks:http://127.0.0.1:$port;pagetoolchecks:http://127.0.0.1:$port;newtabfocuschecks:http://127.0.0.1:$port;applinkchecks:http://127.0.0.1:$port;homephotochecks:http://127.0.0.1:$port/home-photo;sizingchecks;hiddenreachchecks;spaceswipechecks:http://127.0.0.1:$port;transitionchecks;overlayhoverchecks;noteschecks:http://127.0.0.1:$port;livefolderchecks:http://127.0.0.1:$port/live-folders;assistantchatchecks:http://127.0.0.1:$port;watchchecks:http://127.0.0.1:$port;resourcechecks:http://127.0.0.1:$port/;chatschecks;pagekeychecks;quit" \
     run_checks
 # Split fixtures exercise native pane controls in a separate window/profile so their
 # temporary tab/session state cannot influence the long-running chrome geometry fixtures.
@@ -179,6 +185,7 @@ if ! grep -q 'pinassistantchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'securitychecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'privacychecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'historystorechecks PASS failures=0' "$work/checks.log" \
+    || ! grep -q 'viewsourcechecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'defaultbrowserchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'autocompletechecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'tabplacementchecks PASS failures=0' "$work/checks.log" \

@@ -47,6 +47,8 @@ protocol WebTab: AnyObject {
     func sendNotificationMessage(_ message: [String: Any])
     /// The page as a file's contents in `format` (Save Page, `PageSaveFormat`); `savePage(as:to:)` writes it.
     func exportPage(_ format: PageSaveFormat) async throws -> Data
+    /// The page's source as it was received (View Source, `PageSource`); nil when there is none to show.
+    func pageSource() async -> String?
     /// Looks up the page's icon again for Ikago's current light or dark mode (`FaviconScript`).
     func refreshFavicon()
     func setDeveloperTools(_ enabled: Bool)
