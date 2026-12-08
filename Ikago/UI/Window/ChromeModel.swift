@@ -23,6 +23,8 @@ final class ChromeModel {
     var spaceSubmitRequest = 0
     /// Manage Spaces (`ManageSpacesCard`). It steps aside while a Space's own sheet is open over it, and comes back after.
     var showManageSpaces = false
+    /// The Space just switched to, over the page for a moment (`SpaceCapsuleView`).
+    let spaceCapsule = SpaceCapsule()
     /// The quick note over the page (`QuickNoteCard`), and the sticky note that should take the keyboard next.
     var quickNote: QuickNoteSession?
     /// Where the quick note was dragged to, from its place centred under the bars; it opens there again.

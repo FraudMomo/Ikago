@@ -606,6 +606,14 @@
   unmoved, the neighbour's list beside, the page the same share, nothing switched while tracking, snap back, commit,
   flick, the ends, Reduce Motion, no jump while the fingers move or as the switch carries on, the hand-over unchanged);
   `IKAGO_SHOTS=<folder>` saves mid-swipe windowshots. Frame checks need an unlocked screen.
+- **The Space capsule** (`SpaceCapsule`, `SpaceCapsuleView`, one per window in `ChromeModel`) names the Space the window
+  just switched to: the shell's `onChange(of: activeSpaceID)` feeds it, so every way of switching (click, shortcut,
+  swipe, menu, a deleted Space) shows it, and a restore or a new window, which set the Space before the view exists,
+  don't. It is an overlay on the page's card (`pageView`, so centred on the page in every layout and above both engines'
+  views, below the shell's cards and sheets), takes no pointer, and VoiceOver gets an announcement of the name. A second
+  switch inside its hold swaps the text in place and restarts the hold. A swipe shows it as the fingers let go
+  (`SpaceSwipe.onCommit`, in the next Space's colors: `SpaceCapsule.colors`), not after the motion; it comes in on
+  `ikagoQuick` and goes on `ikago`. `spacecapsulechecks` runs first in a launch.
 - **Split panes:** never `removeArrangedSubview`, and a parked view goes back to autoresizing (Auto Layout sized it
   0×0). Corner flipping follows the view's own `isFlipped`, not the layer's.
 - **Tab drags never use plain text** on the pasteboard: web views would take it.

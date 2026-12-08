@@ -178,6 +178,8 @@ struct BrowserRootView: View {
         // The assistant talks about the tab in front, or the one before its own page.
         .onChange(of: [state.activeTabID, state.activeTab?.url], initial: true) { chrome.assistant.follow(state.activeTab) }
         .onChange(of: state.activeTabID) { _, _ in if !chrome.peekExpanding { commands?.closePeek() }; chrome.hoverTabID = nil; chrome.showClearData = false; chrome.showSavePage = false; chrome.showSiteInfo = false; chrome.translationJob = nil; chrome.extensionAccessOffer = nil; PasswordSuggestionsPresenter.shared.dismiss(); AutofillSuggestionsPresenter.shared.dismiss() }
+        // Every way of switching Spaces ends here: the capsule names the one the window is now in.
+        .onChange(of: state.activeSpaceID) { _, _ in chrome.spaceCapsule.show(state.activeSpace, colors: state.palette) }
         .onChange(of: chrome.inlineAddress) { _, editing in if editing { chrome.hoverTabID = nil } }
         // The window in front is where an update shows, and where it stays while Ikago is in the background.
         .onChange(of: appearsActive, initial: true) { _, active in if active { AppUpdates.shared.prompt.host = ObjectIdentifier(chrome) } }
@@ -283,6 +285,7 @@ struct BrowserRootView: View {
             .overlay { SplitDropOverlay(state: state, chrome: chrome) }
             .overlay { StickyNotesLayer(state: state, chrome: chrome, commands: commands) }
             .overlay(alignment: .bottom) { agentBar }
+            .overlay(alignment: .top) { SpaceCapsuleView(capsule: chrome.spaceCapsule, colors: state.palette) }
     }
 
     /// A tab an agent drives: its bar at the foot of the page card, centred on it, so the sidebar and the page assistant

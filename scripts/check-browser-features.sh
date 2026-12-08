@@ -119,7 +119,7 @@ IKAGO_TEST_ACTIONS="backgroundtabchecks:http://127.0.0.1:$port;quit" \
 # Typing straight after ⌘T/⌘L keeps every letter, in both address styles; each of the rail's drawn traffic lights
 # works: Minimize, Full Screen, then (in its own run, as it quits the app) Close.
 IKAGO_TEST_MODE=1 IKAGO_TEST_PROFILE="$work/typing-profile" \
-IKAGO_TEST_ACTIONS="open:http://127.0.0.1:$port/;wait:2;addressstyle:floating;wait:1;typefast:new,0;addressstyle:integrated;wait:1;typefast:current,0;layout:sidebar;rail;wait:1;railhit:click;wait:1;railhit:zoom;quit" \
+IKAGO_TEST_ACTIONS="spacecapsulechecks;open:http://127.0.0.1:$port/;wait:2;addressstyle:floating;wait:1;typefast:new,0;addressstyle:integrated;wait:1;typefast:current,0;layout:sidebar;rail;wait:1;railhit:click;wait:1;railhit:zoom;quit" \
     run_checks
 IKAGO_TEST_MODE=1 IKAGO_TEST_PROFILE="$work/close-profile" \
 IKAGO_TEST_ACTIONS="wait:2;layout:sidebar;rail;wait:1;railhit:close;wait:2;quit" \
@@ -174,6 +174,7 @@ if ! grep -q 'pinassistantchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'tabplacementchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'middleclickchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'attentionchecks PASS failures=0' "$work/checks.log" \
+    || ! grep -q 'spacecapsulechecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'passwordautofillchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'pagegrabchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'passwordsavechecks PASS failures=0' "$work/checks.log" \
