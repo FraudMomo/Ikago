@@ -18,7 +18,7 @@ final class FaviconCache {
     var dark = false
     private var writeToken = 0
     /// Sealing and writing happen here, in order, off the main thread.
-    private static let writer = DispatchQueue(label: "app.ikago.favicons.write", qos: .utility)
+    nonisolated private static let writer = DispatchQueue(label: "app.ikago.favicons.write", qos: .utility)
     private var pending: [URL: Task<NSImage?, Never>] = [:]
     private let session: URLSession
     private let directory: URL
@@ -121,6 +121,7 @@ final class FaviconCache {
            let image = Self.decode(data, dark: dark) {
             images.setObject(image, forKey: identity)
             originals.setObject(data as NSData, forKey: key as NSString)
+            Self.writer.async { Self.markUsed(destination) }
             return image
         }
         if misses.count >= 4096 { misses.removeAll() }
@@ -162,8 +163,8 @@ final class FaviconCache {
         if writing[key]?.token == token { writing[key] = nil }
     }
 
-    /// Encrypts icons saved before encryption existed, off the main thread. Runs once per launch and is
-    /// a quick scan when there's nothing left to do.
+    /// Encrypts icons saved before encryption existed, shrinks oversized ones and prunes those unused for long, off the
+    /// main thread. Runs once per launch and is a quick scan when there's nothing left to do.
     func encryptExistingFiles() {
         let directory = directory
         Task.detached(priority: .utility) {
@@ -176,6 +177,7 @@ final class FaviconCache {
                 try? sealed.write(to: file, options: .atomic)
             }
             FaviconCache.shrinkStoredFiles(in: directory)
+            FaviconCache.writer.sync { FaviconCache.pruneStoredFiles(in: directory) }
         }
     }
 

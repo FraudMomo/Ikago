@@ -64,7 +64,24 @@ enum FaviconStabilityChecks {
         browser.state.select(tab.id)
         try? await Task.sleep(for: .milliseconds(300))
         check(tab.faviconURL == old && cache.cachedImage(for: old) != nil, "pin unload and wake retain the saved URL and icon bytes")
-        print("IKTEST faviconstabilitychecks \(failures == 0 ? "PASS" : "FAIL") failures=\(failures)")
+        // The disk cache prunes icons unused for long, and the least recently shown past its limit.
+        let folder = FileManager.default.temporaryDirectory.appending(path: "IkagoFaviconPrune-\(UUID())")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let now = Date()
+        func stored(_ name: String, daysAgo: Double) -> URL {
+            let file = folder.appending(path: name)
+            try? Data("x".utf8).write(to: file)
+            try? FileManager.default.setAttributes([.modificationDate: now.addingTimeInterval(-daysAgo * 86_400)], ofItemAtPath: file.path)
+            return file
+        }
+        let fresh = stored("fresh", daysAgo: 2), stale = stored("stale", daysAgo: FaviconCache.maxUnusedDays + 1)
+        let shown = stored("shown", daysAgo: FaviconCache.maxUnusedDays - 1)
+        FaviconCache.markUsed(shown, now: now)
+        FaviconCache.pruneStoredFiles(in: folder, now: now.addingTimeInterval(10 * 86_400))
+        let exists = { (file: URL) in FileManager.default.fileExists(atPath: file.path) }
+        check(exists(fresh) && exists(shown) && !exists(stale), "icons unused for months are pruned, recently shown ones stay")
+                print("IKTEST faviconstabilitychecks \(failures == 0 ? "PASS" : "FAIL") failures=\(failures)")
     }
 }
 #endif

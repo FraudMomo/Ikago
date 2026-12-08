@@ -28,6 +28,7 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 - **Space name on switch.** Whenever you move to another Space, by clicking, a shortcut, a swipe or the menu, its icon and name appear for a moment in a small capsule at the top of the page, in the Space's colors. After a swipe it appears as soon as you let go.
 - **Developer tools resize smoothly.** On Chromium pages, docked developer tools and the page now follow the divider and the window as you drag, instead of snapping back until you let go.
 - **Longer history.** Ikago now keeps up to 100,000 pages of history instead of the most recent 1,000, and imports up to 20,000 from another browser. History is saved in its own encrypted file, so a long history doesn't slow down saving your tabs, and the address bar and History page stay quick. Your existing history carries over.
+- **Site icons take less room.** Icons of sites you haven't been back to in months are removed from disk; each comes back the next time you visit.
 
 ## 0.12.2 — 2026-12-06
 

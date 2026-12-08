@@ -72,6 +72,34 @@ extension FaviconCache {
             try? sealed.write(to: file, options: .atomic)
         }
     }
+
+    /// Icons are never removed one by one as sites leave history, so the folder would only grow: an icon not shown
+    /// for `maxUnusedDays` goes, and past `maxStoredFiles` the least recently shown ones do. A page fetches its icon
+    /// again when it needs it. Each file's modification date is when it was last read or written (`markUsed`).
+    nonisolated static let maxUnusedDays = 120.0, maxStoredFiles = 20_000
+
+    nonisolated static func pruneStoredFiles(in directory: URL, now: Date = Date()) {
+        let keys: [URLResourceKey] = [.contentModificationDateKey, .isRegularFileKey]
+        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: keys)) ?? []
+        var kept: [(file: URL, used: Date)] = []
+        for file in files {
+            guard let values = try? file.resourceValues(forKeys: Set(keys)), values.isRegularFile == true else { continue }
+            let used = values.contentModificationDate ?? .distantPast
+            if now.timeIntervalSince(used) > maxUnusedDays * 86_400 { try? FileManager.default.removeItem(at: file) }
+            else { kept.append((file, used)) }
+        }
+        guard kept.count > maxStoredFiles else { return }
+        for entry in kept.sorted(by: { $0.used < $1.used }).prefix(kept.count - maxStoredFiles) {
+            try? FileManager.default.removeItem(at: entry.file)
+        }
+    }
+
+    /// Notes that an icon was shown, at most once a day per file, so pruning keeps it.
+    nonisolated static func markUsed(_ file: URL, now: Date = Date()) {
+        let modified = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
+        guard now.timeIntervalSince(modified) > 86_400 else { return }
+        try? FileManager.default.setAttributes([.modificationDate: now], ofItemAtPath: file.path)
+    }
 }
 
 // MARK: - Pages
