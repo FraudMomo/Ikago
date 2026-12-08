@@ -5,6 +5,7 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 
 ## Unreleased
 
+- **The address bar stands apart from the page.** A thin line now separates the address bar from the page below it, so a white page no longer blends into the bar in light mode.
 - **Greeting and quote of the day on Ikago Home.** Customize ▸ Greeting shows a “Good morning” above or below the search field, and Quote of the Day adds a short quote at the bottom. With Favorites and Frequently Visited off, the search sits in the middle of the page.
 - **Clearer Magnify in light mode.** With the standard colors in light mode, the icon sidebar’s Magnify labels are now a whiter frost that stands out from the page. Other colors, and dark mode, keep following your Space’s color.
 - **Tab icons follow light and dark mode.** Sites with a separate icon for dark mode now show the right one on sleeping and pinned tabs as soon as you switch, without opening them.

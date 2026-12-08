@@ -54,6 +54,7 @@ extension BrowserRootView {
                         .fill(state.pageBarColor)
                         .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: state.pageThemeColor)
                 }
+                .overlay(alignment: .bottom) { PageBarEdge(colors: state.palette) }
                 .padding(.top, inset)
                 .padding(.trailing, trailing)
                 .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: -8)))
@@ -83,6 +84,10 @@ extension BrowserRootView {
                         .frame(height: TopBookmarksBar.height)
                         .transition(.opacity.combined(with: .move(edge: .top)))
                 }
+            }
+            // The bars end in a hairline, so a white page under a white sheet still reads as the page.
+            .overlay(alignment: .bottom) {
+                if !state.showsPaneBars || state.showsBookmarksBar { PageBarEdge(colors: state.palette) }
             }
             pageView
         }
@@ -140,3 +145,16 @@ extension BrowserRootView {
     }
 }
 
+
+/// The thin line between an address bar above the page and the page itself: quiet, a hair (one device pixel), just
+/// enough that a page the bar's own color doesn't run into it.
+struct PageBarEdge: View {
+    let colors: Palette
+    @Environment(\.displayScale) private var scale
+
+    var body: some View {
+        Rectangle().fill(colors.separator).frame(height: 1 / max(1, scale))
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}

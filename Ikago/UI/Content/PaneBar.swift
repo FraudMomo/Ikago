@@ -34,6 +34,7 @@ struct PaneBar: View {
         .opacity(focused ? 1 : 0.62)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Rectangle().fill(state.cardBarColor).onTapGesture { perform(.focus) })
+        .overlay(alignment: .bottom) { PageBarEdge(colors: colors) }
         .environment(\.colorScheme, colors.isDark ? .dark : .light)
         .animation(.ikagoQuick, value: focused)
     }
