@@ -36,18 +36,22 @@ extension TabController {
 /// (`EngineHandoff.restoredBack`), each replacing the current entry so the page's own Back never points forward.
 extension TabController {
     func captureHistory() {
-        guard let page, !isPrivate, AddressResolver.isPageURL(tab.url) else { return }
+        guard let page else { return }
+        Task { [weak self] in await self?.recordHistory(of: page) }
+    }
+
+    /// Keeps the page's history in the tab, for its next start: after sleep, relaunch or ⌘⇧T.
+    func recordHistory(of page: WebTab) async {
+        guard self.page === page, !isPrivate, AddressResolver.isPageURL(tab.url) else { return }
         let restored = handoff.restoredBack, current = tab.url
-        Task { [weak self, weak page] in
-            guard let page, let history = await page.sessionHistory() ?? (restored.isEmpty ? nil : TabHistory()),
-                  let self, self.page === page else { return }
-            var merged = history
-            merged.back = TabHistory.trimmed(restored + (history.back ?? []))
-            merged.url = current
-            guard self.tab.history != merged else { return }
-            self.tab.history = merged.isEmpty ? nil : merged
-            self.browserState?.scheduleSave()
-        }
+        guard let history = await page.sessionHistory() ?? (restored.isEmpty ? nil : TabHistory()),
+              self.page === page else { return }
+        var merged = history
+        merged.back = TabHistory.trimmed(restored + (history.back ?? []))
+        merged.url = current
+        guard tab.history != merged else { return }
+        tab.history = merged.isEmpty ? nil : merged
+        browserState?.scheduleSave()
     }
 
     /// A page that hasn't loaded yet takes the tab's saved history, once, if it was recorded for the page it starts at.
@@ -74,12 +78,14 @@ extension TabController {
 
 // MARK: - Memory
 extension TabController {
-    /// Keep navigation history and drafts intact when recreating a tab would lose them.
+    /// Whether the tab can sleep and wake as it was: what the person wrote stays (`WebTab.canReleaseMemory`), and so does
+    /// its Back and Forward, which `recordHistory` keeps for the wake. Private tabs keep no history, so theirs keeps
+    /// them awake, as does history that crosses engines (`EngineHandoff`).
     func canReleaseMemory() async -> Bool {
-        // Hibernation recreates only the current URL, so retain tabs with cross-engine history.
         guard handoff.previous == nil, handoff.next == nil,
               handoff.previousDestination == nil, handoff.nextDestination == nil else { return false }
         guard let page, !page.isInspectorVisible else { return false }
+        if isPrivate, await page.hasNavigationHistory() { return false }
         return await page.canReleaseMemory()
     }
 
@@ -106,6 +112,8 @@ extension TabController {
         }
         guard idle() else { return false }
         let url = page.currentURL
+        // Only its address comes back, so a parked page with history of its own stays.
+        guard !(await page.hasNavigationHistory()) else { return false }
         let safe = await page.canReleaseMemory()
         return safe && idle() && page.currentURL == url
     }

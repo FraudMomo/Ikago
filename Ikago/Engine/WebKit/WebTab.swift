@@ -15,6 +15,8 @@ final class WebKitTab: NSObject, WebTab {
     var dialogsShown = 0
     var dialogsBlocked = false
     var lastCrash: Date?
+    /// The person typed into this document (`TypedInput`): it keeps the tab awake.
+    var hasTypedInput = false
     private var observations: [NSKeyValueObservation] = []
     private struct LoadingState: Equatable { var isLoading, canGoBack, canGoForward: Bool }
     private var reportedLoading: LoadingState?

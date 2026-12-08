@@ -62,7 +62,7 @@ def main():
         if log.read_text().count('CEF_SMOKE_SHUTDOWN_OK') != 2: raise SystemExit('Restart fixture did not finish both launches')
         if 'CEF_PASSWORDS_OK' not in log.read_text(): raise SystemExit('Password key fixture did not pass')
         if 'CEF_PAGETOOLS_OK' not in log.read_text(): raise SystemExit('Page tools fixture did not pass')
-        if 'CEF_PAGE_KEYS_OK' not in log.read_text(): raise SystemExit('Page keys fixture did not pass')
+        if 'CEF_PAGE_KEYS_OK arrows-handled-without-beep unhandled-silent typing-heard' not in log.read_text(): raise SystemExit('Page keys fixture did not pass')
         if 'CEF_EXTENSION_ACCESS_OK' not in log.read_text(): raise SystemExit('Extension website access fixture did not pass')
         if 'CEF_COOKIE_ISOLATION_OK' not in log.read_text(): raise SystemExit('Cookie isolation fixture did not pass')
         if log.read_text().count('CEF_AUDIO_OK') < 2: raise SystemExit('Native audio fixture did not pass both launches')

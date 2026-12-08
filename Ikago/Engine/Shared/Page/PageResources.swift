@@ -3,12 +3,13 @@ import AppKit
 
 // MARK: - Memory safety
 extension WebTab {
-    /// Preserve drafts, changed form values and live embedded documents. Failed inspection always keeps the page.
+    /// Whether the page can sleep without losing what the person wrote: not once they typed into it (any frame,
+    /// `TypedInput`), nor while a field it can read holds a value the page didn't start with (a fill by Ikago, a value
+    /// the page restored). Frames of other sites answer through `TypedInput` alone. A failed inspection keeps the page.
     func canReleaseMemory() async -> Bool {
-        if await hasNavigationHistory() { return false }
+        guard !hasTypedInput else { return false }
         return (try? await callAsync("""
-            const safe = document => {
-              if (document.querySelector('[contenteditable]:not([contenteditable="false" i])')) return false;
+            const unchanged = document => {
               for (const field of document.querySelectorAll('input, textarea, select')) {
                 if (field.type === 'hidden' || field.type === 'submit' || field.type === 'button' || field.type === 'reset') continue;
                 if (field.tagName === 'SELECT') {
@@ -21,11 +22,13 @@ extension WebTab {
                 } else if (field.value !== field.defaultValue) return false;
               }
               for (const frame of document.querySelectorAll('iframe, frame')) {
-                try { if (!frame.contentDocument || !safe(frame.contentDocument)) return false; } catch { return false; }
+                let inner = null;
+                try { inner = frame.contentDocument; } catch {}
+                if (inner && !unchanged(inner)) return false;
               }
               return true;
             };
-            return safe(document);
+            return unchanged(document);
             """) as? Bool) == true
     }
 }

@@ -18,6 +18,8 @@ final class CEFWebTab: WebTab {
     var microphoneActive = false
     var isMuted: Bool { page.audioMuted }
     var documentGeneration = 0
+    /// The person typed into this document (`TypedInput`): it keeps the tab awake.
+    var hasTypedInput = false
     var isTornDown = false
     let profileID: String
     var stateTask: Task<Void, Never>?
@@ -236,7 +238,7 @@ final class CEFWebTab: WebTab {
             if !floatingVideo.pageChanged(fullscreen: on) { fullscreen.pageChanged(fullscreen: on) }
         case "url": currentURL = text; delegate?.webTab(self, didChangeURL: text); storeBridge.pageChanged()
         case "commit":
-            documentGeneration += 1; currentURL = text
+            documentGeneration += 1; currentURL = text; hasTypedInput = false
             stateTask?.cancel()
             pageStateContexts.removeAll(); pageFrameReports.removeAll(); pagePictureInPictureCounts.removeAll(); pageStateRoot = nil
             nativeVideoRequested = false

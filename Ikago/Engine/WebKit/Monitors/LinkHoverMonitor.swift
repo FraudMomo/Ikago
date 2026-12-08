@@ -1,7 +1,7 @@
 import WebKit
 
-/// Reports the link under the pointer for the status bar, and Shift-clicked links for Peek (`ShiftClickPeek`), through
-/// a small script in the isolated `.defaultClient` world of every frame. Public API only: WebKit's own hover callback is private.
+/// Reports the link under the pointer for the status bar, Shift-clicked links for Peek (`ShiftClickPeek`) and the
+/// person's typing (`TypedInput`), through a small script in the isolated `.defaultClient` world of every frame. Public API only: WebKit's own hover callback is private.
 @MainActor
 final class LinkHoverMonitor: NSObject, WKScriptMessageHandler {
     static let shared = LinkHoverMonitor()
@@ -25,6 +25,7 @@ final class LinkHoverMonitor: NSObject, WKScriptMessageHandler {
                                     { capture: true, passive: true })
           window.addEventListener('pagehide', () => report(''))
           \(ShiftClickPeek.listener(post: "href => window.webkit.messageHandlers.\(handlerName).postMessage({peek: href})"))
+          \(TypedInput.listener(post: "() => window.webkit.messageHandlers.\(handlerName).postMessage({typed: true})"))
         })()
         """
 
@@ -40,6 +41,10 @@ final class LinkHoverMonitor: NSObject, WKScriptMessageHandler {
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let webView = message.webView, let page = pages.object(forKey: webView) else { return }
+        if let report = message.body as? [String: Any], report["typed"] as? Bool == true {
+            page.hasTypedInput = true
+            return
+        }
         if let peek = message.body as? [String: Any] {
             guard let url = ShiftClickPeek.url(peek["peek"]) else { return }
             if page.delegate?.webTab(page, peeks: url, trigger: .shiftClick) != true {

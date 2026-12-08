@@ -79,6 +79,7 @@ extension CEFWebTab {
         guard let context = payload["executionContextId"] as? Int, pageStateContexts.contains(context),
               let json = payload["payload"] as? String, let data = json.data(using: .utf8), data.count <= 65536,
               let state = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return }
+        if state["typed"] as? Bool == true { hasTypedInput = true; return }
         if let peek = ShiftClickPeek.url(state["peek"]) {
             if delegate?.webTab(self, peeks: peek, trigger: .shiftClick) != true {
                 delegate?.webTab(self, openInNewTab: peek.absoluteString, background: false)

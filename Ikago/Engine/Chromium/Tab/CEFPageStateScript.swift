@@ -49,6 +49,7 @@ enum CEFPageStateScript {
         try { window.__ikagoStateChanged(JSON.stringify({notify: String(event.detail)})); } catch (error) {}
       }, true);
       \(ShiftClickPeek.listener(post: "href => window.__ikagoStateChanged(JSON.stringify({peek: href}))"))
+      \(TypedInput.listener(post: "() => window.__ikagoStateChanged(JSON.stringify({typed: true}))"))
       window.__ikagoPageState = true;
       report();
     })();

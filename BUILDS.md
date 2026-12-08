@@ -23,6 +23,7 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 - **Fill a password with one touch.** In Ikago Passwords' list of logins, touch Touch ID while a login is highlighted, by pointing at it or with the arrow keys, and it fills right away. There's no need to press Return or click first.
 - **One list under sign-in fields.** On Chromium pages, the browser's own list of values you typed before no longer appears on top of Ikago Passwords' list.
 - **Import lists only browsers you have.** A browser that was never installed no longer shows up in Import just because another app left an empty folder for it.
+- **Sleeping tabs remember where you were.** A tab that went to sleep to save memory now wakes with its Back and Forward history. More background tabs can sleep, including pages with embedded videos or editors, so Ikago uses less memory. A tab you've typed into stays awake until it moves to another page, so nothing you wrote is lost.
 - **Space name on switch.** Whenever you move to another Space, by clicking, a shortcut, a swipe or the menu, its icon and name appear for a moment in a small capsule at the top of the page, in the Space's colors. After a swipe it appears as soon as you let go.
 
 ## 0.12.2 — 2026-12-06

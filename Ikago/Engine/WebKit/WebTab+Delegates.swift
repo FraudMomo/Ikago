@@ -99,6 +99,7 @@ extension WebKitTab: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         httpsUpgradeAttempts = 0
         dialogsShown = 0; dialogsBlocked = false
+        hasTypedInput = false
         resetMedia()
         delegate?.webTab(self, didCommit: currentURL)
     }

@@ -56,6 +56,8 @@ protocol WebTab: AnyObject {
     func visibilityChanged()
     func pauseForHistory()
     func hasNavigationHistory() async -> Bool
+    /// The person typed into the page since it loaded (`TypedInput`).
+    var hasTypedInput: Bool { get }
 }
 extension WebTab {
     var performanceProcessID: Int32? { nil }

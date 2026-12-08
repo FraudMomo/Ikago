@@ -25,8 +25,15 @@ A map of the features around the page. Each one works on both engines unless it 
   only media left paused puts it away after 30 s. A tab's sound (`isPlayingAudio`, `playback`) belongs to its current
   page: `TabController.attach` clears it for the page coming in (an engine switch parks the old page with its delegate
   gone, so it can't report the stop), and closing clears it.
-- **Memory.** `TabMemoryManagement` unloads background tabs after a time (Conservative, Balanced or Responsive), never
-  by RAM quota.
+- **Memory.** `TabMemoryManagement` puts background tabs to sleep under macOS memory pressure and after a time
+  (Conservative 30 min, Balanced 2 h, Responsive never), least recently used first, never by RAM quota. Both paths go
+  through `sleep(_:level:idle:)`: `eligible` (not visible, playing, capturing, watched, pinned-protected, excepted,
+  inspected or agent-driven), then `TabController.canReleaseMemory`, then `recordHistory` so the tab wakes with Back
+  and Forward (`TabHistory`: WebKit's `interactionState`, Chromium's saved addresses). A page stays awake once the
+  person typed into it (`TypedInput`: a trusted `input`/`change` in any frame, heard in Ikago's isolated world and
+  forgotten on the next main-frame commit) or while a field it can read holds a changed value. Frames of other sites
+  don't keep a page awake on their own. Private tabs with history, and history that crosses engines, stay awake:
+  neither can be given back. `resourcechecks` covers it.
 - **Performance tools:** View ▸ Performance Stats (`PerformanceOverlay`) and `ikago://performance`.
 - **Page assistance** (`UI/Overlays/Assistant/`, Apple's on-device Foundation Models, off by default: Settings ▸ General).
   One `AssistantChat` per window (`ChromeModel.assistant`, memory only, never saved) is shown by the resizable

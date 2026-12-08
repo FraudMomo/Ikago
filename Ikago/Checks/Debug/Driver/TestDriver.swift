@@ -232,7 +232,7 @@ enum TestDriver {
         case "pressure":  // <warning|critical|normal>: what macOS memory pressure makes Ikago do, in every window
             let level: BrowserMemoryPressure = arg == "critical" ? .critical : arg == "normal" ? .normal : .warning
             for window in [c] + BrowserWindows.others { await window.content.memoryManagement.reclaim(level) }
-            print("IKTEST pressure \(arg) tabs=\(state.tabs.count)")
+            print("IKTEST pressure \(arg) tabs=\(state.tabs.count) live=\(state.tabs.filter(\.hasLivePage).count) sleeping=\(state.tabs.filter(\.isHibernating).count)")
         case "ask":  // <location|notifications>: the page asks; walks answer with permission:block|dismiss, never a macOS prompt
             let request = arg == "notifications" ? "Notification.requestPermission()" : "navigator.geolocation.getCurrentPosition(() => {}, () => {})"
             if let tab = c.activeController?.page as? CEFWebTab {

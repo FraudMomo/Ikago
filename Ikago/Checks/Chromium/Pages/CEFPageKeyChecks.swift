@@ -49,6 +49,18 @@ enum CEFPageKeyChecks {
         guard window.pageHasKeyboard else { throw CEFError.script("The window doesn't see the Chromium page holding the keyboard.") }
         window.noResponder(for: #selector(NSResponder.keyDown(with:)))
         guard BrowserWindow.silenced == silenced + 1 else { throw CEFError.script("An unhandled Chromium page key still beeped.") }
-        print("CEF_PAGE_KEYS_OK arrows-handled-without-beep unhandled-silent")
+        // Typing into the page keeps its tab awake (`TypedInput`); a script setting a value doesn't count.
+        _ = try await page.evaluate("const f = document.createElement('textarea'); document.body.append(f); f.value = 'set'; f.dispatchEvent(new Event('input', {bubbles: true})); f.focus(); true")
+        try await Task.sleep(for: .milliseconds(300))
+        guard !page.hasTypedInput else { throw CEFError.script("A page's own input event counted as the person typing.") }
+        for type in [NSEvent.EventType.keyDown, .keyUp] {
+            guard let event = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, characters: "a", charactersIgnoringModifiers: "a",
+                isARepeat: false, keyCode: 0) else { throw CEFError.noResult }
+            window.sendEvent(event)
+        }
+        for _ in 0..<40 where !page.hasTypedInput { try await Task.sleep(for: .milliseconds(50)) }
+        guard page.hasTypedInput else { throw CEFError.script("Typing into the Chromium page wasn't heard.") }
+        print("CEF_PAGE_KEYS_OK arrows-handled-without-beep unhandled-silent typing-heard")
     }
 }

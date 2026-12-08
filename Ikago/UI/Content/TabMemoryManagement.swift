@@ -32,7 +32,7 @@ final class TabMemoryManagement {
         idleTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(300), tolerance: .seconds(60))
-                self?.sleepIdleTabs()
+                await self?.sleepIdleTabs()
             }
         }
     }
@@ -43,7 +43,7 @@ final class TabMemoryManagement {
 
     /// Background tabs unused for longer than the policy allows go to sleep, the least recently used first. A tab Ikago
     /// hasn't seen in use since launch counts from now, so nothing sleeps the moment a session is restored.
-    func sleepIdleTabs(now: Date = Date()) {
+    func sleepIdleTabs(now: Date = Date()) async {
         guard let content, !content.state.isFrozen, task == nil || pressure == .normal,
               let limit = content.state.browserPreferences.resourcePolicy.idleSleep else { return }
         let seconds = TimeInterval(limit.components.seconds)
@@ -53,8 +53,8 @@ final class TabMemoryManagement {
             // policy's full time before it sleeps, like any other.
             if AgentActivity.shared.drives(id) { lastUsed[id] = now; continue }
             guard let used = lastUsed[id] else { lastUsed[id] = now; continue }
-            guard now.timeIntervalSince(used) >= seconds, eligible(controller, level: .warning, idle: true) else { continue }
-            controller.hibernate()
+            guard now.timeIntervalSince(used) >= seconds else { continue }
+            await sleep(controller, level: .warning, idle: true)
         }
     }
 
@@ -82,6 +82,20 @@ final class TabMemoryManagement {
             && controller.page?.isInspectorVisible != true && !AgentActivity.shared.drives(tab.id)
     }
 
+    /// Puts a tab to sleep if it still may once its page has answered: nothing typed into it, its history kept for when
+    /// it wakes (`TabController.recordHistory`). Pressure that changes on the way stops it.
+    @discardableResult
+    private func sleep(_ controller: TabController, level: BrowserMemoryPressure, idle: Bool = false) async -> Bool {
+        let pressure = self.pressure
+        guard eligible(controller, level: level, idle: idle), let page = controller.page,
+              await controller.canReleaseMemory() else { return false }
+        await controller.recordHistory(of: page)
+        guard !Task.isCancelled, self.pressure == pressure, controller.page === page,
+              eligible(controller, level: level, idle: idle) else { return false }
+        controller.hibernate()
+        return true
+    }
+
     /// Releases inactive pages oldest-first while pressure remains. No fixed tab count or RAM budget.
     func reclaim(_ level: BrowserMemoryPressure) async {
         guard !Task.isCancelled else { return }
@@ -100,10 +114,7 @@ final class TabMemoryManagement {
         }
         for controller in candidates {
             guard !Task.isCancelled, pressure == level else { return }
-            guard eligible(controller, level: level), let page = controller.page,
-                  await controller.canReleaseMemory(), !Task.isCancelled, pressure == level,
-                  controller.page === page, eligible(controller, level: level) else { continue }
-            controller.hibernate()
+            guard await sleep(controller, level: level) else { continue }
             await Task.yield() // Let normal-pressure events stop reclamation as soon as the Mac has recovered.
         }
     }
