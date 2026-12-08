@@ -27,7 +27,7 @@ enum BrowserImportAccess {
         }
         let panel = NSOpenPanel()
         panel.title = "Allow \(source.browser) Import"
-        panel.message = "macOS asks you to allow Ikago to read \(source.browser)’s data. Click Allow Import to import its bookmarks, history, tabs, groups and available website logins."
+        panel.message = "macOS asks you to allow Ikago to read \(source.browser)’s data. Click Allow Import to import its bookmarks, history, tabs, groups, saved addresses and cards, and available website logins."
         panel.prompt = "Allow Import"
         panel.canChooseFiles = false
         panel.canChooseDirectories = true

@@ -77,6 +77,7 @@ enum BrowserImportChecks {
         await ChromiumGroupImportChecks.run()
         await BrowserImportAccessChecks.run()
         await BrowserDiscoveryAccessChecks.run()
+        await AutofillImportChecks.run()
         print("IKTEST importchecks \(failures == 0 ? "PASS" : "FAIL") failures=\(failures)")
     }
 

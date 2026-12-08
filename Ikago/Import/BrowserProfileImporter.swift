@@ -19,6 +19,15 @@ enum BrowserProfileImporter {
                 result.notes.append("\(file): \(error.localizedDescription)")
             }
         }
+        // The browser's Safe Storage key opens its cookies and its cards: asked for once, only when one needs it.
+        var keyAsked = false, safeStorageKey: Data?
+        func key() -> Data? {
+            guard !keyAsked else { return safeStorageKey }
+            keyAsked = true
+            guard let browser else { return nil }
+            do { safeStorageKey = try ChromiumCookieCrypto.key(for: browser) } catch { result.notes.append(error.localizedDescription) }
+            return safeStorageKey
+        }
         switch kind {
         case .chromium:
             attempt("Bookmarks") { result.bookmarks = try ImportFileParser.chromiumBookmarks($0) }
@@ -42,10 +51,7 @@ enum BrowserProfileImporter {
                 let rows = try (try? db.rows("SELECT host_key, name, value, encrypted_value, path, expires_utc, is_secure, is_httponly, samesite FROM cookies LIMIT 50000"))
                     ?? db.rows("SELECT host_key, name, value, encrypted_value, path, expires_utc, is_secure, is_httponly FROM cookies LIMIT 50000")
                 let version = Int((try? db.rows("SELECT value FROM meta WHERE key='version'").first?["value"] as? String) ?? "0") ?? 0
-                var key: Data?
-                if rows.contains(where: { !(($0["encrypted_value"] as? Data) ?? Data()).isEmpty }), let browser {
-                    do { key = try ChromiumCookieCrypto.key(for: browser) } catch { result.notes.append(error.localizedDescription) }
-                }
+                let key = rows.contains(where: { !(($0["encrypted_value"] as? Data) ?? Data()).isEmpty }) ? key() : nil
                 var skipped = 0
                 for row in rows {
                     guard let domain = row["host_key"] as? String, let name = row["name"] as? String else { continue }
@@ -63,6 +69,13 @@ enum BrowserProfileImporter {
                     if cookie.cookie != nil { result.cookies.append(cookie) }
                 }
                 if skipped > 0 { result.notes.append("\(skipped) encrypted cookies were skipped. Some website logins could not be transferred; you may need to sign in again.") }
+            }
+            attempt("Web Data") { path in
+                let db = try ImportDatabase(path)
+                result.addresses = AutofillImport.chromiumAddresses(db)
+                let cards = AutofillImport.chromiumCards(db, key: key)
+                result.cards = cards.cards
+                if cards.skipped > 0 { result.notes.append("\(cards.skipped) saved cards couldn’t be opened, so they weren’t imported. Add them in Settings ▸ Autofill.") }
             }
             var files: [URL] = []
             attempt("Sessions") { directory in
@@ -115,6 +128,11 @@ enum BrowserProfileImporter {
                                           expires: expiry > 0 ? Date(timeIntervalSince1970: expiry) : nil,
                                           sameSite: row["sameSite"] as? Int64 ?? -1)
                 }
+            }
+            attempt("autofill-profiles.json") { path in
+                let saved = try AutofillImport.firefox(Data(contentsOf: path))
+                result.addresses = saved.addresses
+                if saved.cards > 0 { result.notes.append("Firefox keeps its saved cards locked to Firefox, so \(saved.cards) weren’t imported. Add them in Settings ▸ Autofill.") }
             }
             for file in ["sessionstore.jsonlz4", "sessionstore-backups/recovery.jsonlz4", "sessionstore-backups/previous.jsonlz4"] where result.tabs.isEmpty {
                 attempt(file) { result.tabs = try ImportFileParser.read($0).tabs }

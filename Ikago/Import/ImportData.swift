@@ -51,6 +51,9 @@ struct BrowserImportData: Sendable {
     /// From a passwords file (CSV, alone or in an export archive); `passwordsSkipped` rows had no website or password.
     var passwords: [PasswordVault.NewLogin] = []
     var passwordsSkipped = 0
+    /// Saved addresses and payment cards (`AutofillImport`).
+    var addresses: [AutofillAddress] = []
+    var cards: [ImportedCard] = []
     var notes: [String] = []
     var accessIssues: [String] = []
     /// Some data is in a place only Full Disk Access opens (Safari's container: its cookies and open tabs).
@@ -60,12 +63,15 @@ struct BrowserImportData: Sendable {
     /// Ikago's own export: its bookmarks go back where they were (the Bookmarks Bar and its folders), not into an
     /// "Imported" folder, so moving to another Mac or restoring a backup keeps the layout.
     var fromIkago = false
-    var hasData: Bool { !bookmarks.isEmpty || !history.isEmpty || !tabs.isEmpty || !cookies.isEmpty || !passwords.isEmpty }
+    var hasData: Bool {
+        !bookmarks.isEmpty || !history.isEmpty || !tabs.isEmpty || !cookies.isEmpty || !passwords.isEmpty || !addresses.isEmpty || !cards.isEmpty
+    }
 
     /// Adds another part of the same export (an archive's files).
     mutating func merge(_ other: BrowserImportData) {
         bookmarks += other.bookmarks; history += other.history; tabs += other.tabs; cookies += other.cookies
         passwords += other.passwords; passwordsSkipped += other.passwordsSkipped
+        addresses += other.addresses; cards += other.cards
         notes += other.notes; accessIssues += other.accessIssues
         needsFullDiskAccess = needsFullDiskAccess || other.needsFullDiskAccess
         fromIkago = fromIkago || other.fromIkago
@@ -78,6 +84,8 @@ struct ImportSelection: Sendable {
     var tabs = true
     var cookies = false
     var passwords = true
+    var addresses = true
+    var cards = true
 }
 
 /// What an import did, one line per kind of data: how much was found, how much came in, and why the rest didn't.
@@ -119,7 +127,7 @@ struct ImportReport: Equatable, Sendable {
 extension BrowserState {
     /// Merge only the selected data. Imported identities never overwrite an existing tab or Space.
     func applyImport(_ data: BrowserImportData, selection: ImportSelection, to spaceID: UUID,
-                     passwordVault: PasswordVault? = nil) async -> ImportReport {
+                     passwordVault: PasswordVault? = nil, autofill: AutofillStore? = nil) async -> ImportReport {
         guard !isFrozen else { return ImportReport(failure: "Import stopped because Ikago is closing.") }
         guard let destination = spaces.first(where: { $0.id == spaceID }) else {
             return ImportReport(failure: "The destination Space was removed. Choose another Space.")
@@ -236,6 +244,29 @@ extension BrowserState {
                                       details: [failure.map { "not saved: \($0)" },
                                                 failure == nil ? plural(data.passwords.count - added, "already saved") : nil,
                                                 plural(data.passwordsSkipped, "without a website or password")].compactMap { $0 }))
+        }
+        let store = autofill ?? AutofillStore.shared
+        if selection.addresses, !data.addresses.isEmpty {
+            var added = 0, already = 0, failure: String?
+            for address in data.addresses {
+                if store.knows(address) { already += 1; continue }
+                do { try store.save(address); added += 1 } catch { failure = error.localizedDescription; break }
+            }
+            report.items.append(.init(kind: "Addresses", noun: "addresses", symbol: "house", found: data.addresses.count, imported: added,
+                                      details: [failure.map { "not saved: \($0)" }, plural(already, "already saved")].compactMap { $0 }))
+        }
+        if selection.cards, !data.cards.isEmpty {
+            var added = 0, already = 0, failure: String?
+            for card in data.cards {
+                let last4 = String(card.number.suffix(4))
+                if store.knowsCard(last4: last4, expMonth: card.expMonth, expYear: card.expYear) { already += 1; continue }
+                do {
+                    try store.saveCard(number: card.number, name: card.name, expMonth: card.expMonth, expYear: card.expYear, nickname: card.nickname)
+                    added += 1
+                } catch { failure = error.localizedDescription; break }
+            }
+            report.items.append(.init(kind: "Cards", noun: "cards", symbol: "creditcard", found: data.cards.count, imported: added,
+                                      details: [failure.map { "not saved: \($0)" }, plural(already, "already saved")].compactMap { $0 }))
         }
         return report
     }
