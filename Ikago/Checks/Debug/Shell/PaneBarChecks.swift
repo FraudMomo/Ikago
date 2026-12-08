@@ -48,6 +48,23 @@ enum PaneBarChecks {
               "each Sidebar layout pane has its bar")
         check(sidebarPanes.allSatisfy { $0.hostView.layer?.cornerRadius == state.pageCornerRadius && $0.hostView.layer?.maskedCorners == all },
               "the Sidebar layout's panes round all four corners")
+        // Each pane's bar takes its own page's color, whatever Ikago's mode.
+        if let pane = sidebarPanes.first(where: { $0.tab.id != state.activeTabID }) ?? sidebarPanes.last {
+            let before = pane.tab.themeColor
+            pane.tab.themeColor = .white
+            check(state.themeColor(of: pane.tab) != nil, "a pane's bar takes its own page's color")
+            pane.tab.themeColor = before
+            // A click on the pane's handle (not a drag) focuses that pane and its page.
+            if let other = sidebarPanes.first(where: { $0.tab.id != state.activeTabID }) {
+                other.setHeaderVisible(true)
+                other.header?.handle.onClick()
+                try? await Task.sleep(for: .milliseconds(300))
+                let responder = browser.window?.firstResponder as? NSView
+                check(state.activeTabID == other.tab.id && responder.map { $0.isDescendant(of: other.hostView) } == true,
+                      "clicking a pane's handle focuses that pane's page")
+                other.setHeaderVisible(false)
+            }
+        }
         LayoutSwitch.set(tabs: true, state: state)
         state.browserPreferences.addressAbovePage = addressAbove
         try? await Task.sleep(for: .milliseconds(800))

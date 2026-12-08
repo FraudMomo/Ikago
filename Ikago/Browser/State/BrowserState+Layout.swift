@@ -54,8 +54,11 @@ extension BrowserState {
     var pageBarPalette: Palette { pageThemeColor.map { Palette(palette, over: $0, panelIsSurface: true) } ?? palette }
     /// The active page's own color (its theme-color), which the bar above it takes so the bar reads as the top of the
     /// page. Only an opaque one: a see-through color would show the window behind the bar. Settings can turn it off.
-    var pageThemeColor: NSColor? {
-        guard browserPreferences.pageColoredBar != false, let color = activeTab?.themeColor?.usingColorSpace(.sRGB), color.alphaComponent > 0.95 else { return nil }
+    var pageThemeColor: NSColor? { themeColor(of: activeTab) }
+    /// A tab's own opaque color for the bar above it, whatever Ikago's mode (a light page keeps a light bar in dark mode),
+    /// unless Settings turned page-colored bars off.
+    func themeColor(of tab: TabItem?) -> NSColor? {
+        guard browserPreferences.pageColoredBar != false, let color = tab?.themeColor?.usingColorSpace(.sRGB), color.alphaComponent > 0.95 else { return nil }
         return color
     }
     /// The color of the card's top rows in Top Tabs (the address bar and the bookmarks bar): the sheet's, in both address
