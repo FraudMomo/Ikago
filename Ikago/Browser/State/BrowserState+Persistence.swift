@@ -85,6 +85,7 @@ extension BrowserState {
         session.history = history
         session.bookmarks = bookmarks
         session.bookmarkFolders = bookmarkFolders
+        session.readingList = readingList.isEmpty ? nil : readingList
         var preferences = browserPreferences
         // Normalize sessions written while Show Names was stored as its own enum case.
         let railHover = preferences.railHoverEffect
@@ -166,6 +167,7 @@ extension BrowserState {
         history = s.history
         bookmarks = s.bookmarks ?? []
         bookmarkFolders = s.bookmarkFolders ?? []
+        readingList = s.readingList ?? []
         browserPreferences = (s.browser ?? BrowserPreferences()).validated
         // The retired Top Bar (and older Chrome) layouts had their tabs on top: they continue as Top Tabs.
         if s.layout == "horizontal" || s.layout == "chrome", browserPreferences.sidebarTopTabs == nil {

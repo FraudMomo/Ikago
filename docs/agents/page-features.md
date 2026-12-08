@@ -195,3 +195,7 @@ what changed, never HTML.
   after typing stops: awake pages in an isolated world (the text goes in as JSON), sleeping tabs and those that don't
   answer within two seconds by title and address. Choosing a result selects the tab with the same search open, and
   the list stays. `findtabschecks` runs on either engine.
+- **Reading List** (`ReadingItem`, ikago://reading-list): pages saved to read later, in the session's optional
+  `readingList` and shared between windows like bookmarks (`takeShared`); private windows have none. Opening one from
+  the list marks it read. `repaired()` drops entries that aren't web pages or have impossible dates.
+  `readinglistchecks`.

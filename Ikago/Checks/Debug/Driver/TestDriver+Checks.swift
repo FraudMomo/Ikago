@@ -111,6 +111,9 @@ extension TestDriver {
         case "homephotochecks": await HomePhotoChecks.run(base: arg)
         case "findalltabs":  // <text>: the find bar open on All Tabs, searching for text (screenshots)
             c.showFindBar(); c.find.text = arg; c.find.allTabs = true
+        case "readinglater":  // adds the active tab to the Reading List (screenshots)
+            if let tab = c.state.activeTab { c.state.addToReadingList(tab) }
+        case "readinglistchecks": await ReadingListChecks.run(c, base: arg)
         case "findtabschecks": await FindInTabsChecks.run(c, base: arg)
         case "viewsourcechecks": await ViewSourceChecks.run(c, base: arg)
         case "historystorechecks": await HistoryStoreChecks.run()

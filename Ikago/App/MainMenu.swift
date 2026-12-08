@@ -94,6 +94,9 @@ enum MainMenu {
             $0.separator()
             $0.item("Bookmark This Page", #selector(BrowserWindowController.bookmarkPage(_:)), "d")
             $0.item("Show Bookmarks", #selector(BrowserWindowController.showBookmarks(_:)), "b", [.command, .option])
+            $0.separator()
+            $0.item("Add to Reading List", #selector(BrowserWindowController.addToReadingList(_:)), "d", [.command, .option, .shift])
+            $0.item("Show Reading List", #selector(BrowserWindowController.showReadingList(_:)), "l", [.command, .control])
         }
         bookmarks.delegate = BookmarksMenu.shared  // the bookmarks themselves follow, rebuilt on update
         // Notes have a menu of their own, beside Bookmarks: they are things kept, not pages visited.

@@ -31,6 +31,8 @@ struct Session: Codable, Equatable {
     var browser: BrowserPreferences? = nil
     var bookmarks: [Bookmark]? = nil
     var bookmarkFolders: [BookmarkFolder]? = nil
+    /// Pages saved to read later; nil in sessions from before the Reading List.
+    var readingList: [ReadingItem]? = nil
     /// The other regular windows and their tabs (`WindowSession`); this session's own tabs are the first window's.
     var windows: [WindowSession]? = nil
     /// Recently closed windows, newest first (`WindowSession.closedAt`), for ⌘⇧T.
@@ -78,6 +80,10 @@ struct Session: Codable, Equatable {
             session.bookmarks = marks.filter {
                 Self.isValidID($0.id) && AddressResolver.isWebURL($0.url) && $0.title.utf8.count <= 2048 && ids.insert($0.id).inserted
             }
+        }
+        if let items = readingList {
+            var urls = Set<String>()
+            session.readingList = Array(items.compactMap(\.checked).filter { urls.insert($0.url).inserted }.prefix(ReadingItem.maxItems))
         }
         if let active, !session.tabs.contains(where: { $0.id == active }) { session.active = session.tabs.first?.id }
         return session

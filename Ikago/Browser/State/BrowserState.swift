@@ -29,6 +29,8 @@ final class BrowserState {
     /// Bumped whenever history or bookmarks change, so caches derived from them (SiteSafety) know to rebuild.
     @ObservationIgnored private(set) var knownSitesGeneration = 0
     var bookmarkFolders: [BookmarkFolder] = []
+    /// Pages saved to read later (`ReadingItem`), newest first.
+    var readingList: [ReadingItem] = []
     var browserPreferences = BrowserPreferences() {
         didSet {
             if browserPreferences.pageIntelligence == true && oldValue.pageIntelligence != true { preparePageAssistantToolbar() }
@@ -144,7 +146,7 @@ final class BrowserState {
         store = SessionStore(directory: FileManager.default.temporaryDirectory.appending(path: "IkagoPrivate-\(UUID())"))
         isPrivate = true
         var session = main.snapshot()
-        session.tabs = []; session.active = nil; session.closed = []; session.history = []
+        session.tabs = []; session.active = nil; session.closed = []; session.history = []; session.readingList = nil
         session.splits = nil; session.folders = []; session.lastActiveTab = nil
         session.spaces = [main.activeSpace]; session.activeSpace = main.activeSpaceID
         apply(session)

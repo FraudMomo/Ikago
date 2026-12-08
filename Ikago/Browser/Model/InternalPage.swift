@@ -4,6 +4,7 @@ import Foundation
 enum InternalPage: String, CaseIterable {
     case settings, history, downloads, bookmarks, welcome, performance, notes, home, assistant
     case splitEmpty = "split-empty"
+    case readingList = "reading-list"
 
     init?(url: String) {
         guard let c = URLComponents(string: url), c.scheme?.lowercased() == "ikago",
@@ -16,6 +17,7 @@ enum InternalPage: String, CaseIterable {
         switch self {
         case .splitEmpty: "Empty Split"
         case .home: "New Tab"
+        case .readingList: "Reading List"
         default: rawValue.capitalized
         }
     }
@@ -32,6 +34,7 @@ enum InternalPage: String, CaseIterable {
         case .welcome: "hand.wave"
         case .home: "house"
         case .assistant: "sparkles"
+        case .readingList: "eyeglasses"
         }
     }
 }

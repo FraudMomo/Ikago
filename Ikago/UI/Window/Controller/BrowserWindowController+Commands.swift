@@ -294,6 +294,8 @@ extension BrowserWindowController: BrowserCommands, NSMenuItemValidation {
     }
     @objc func bookmarkPage(_ sender: Any?) { if let tab = state.activeTab { state.addBookmark(tab) } }
     @objc func showBookmarks(_ sender: Any?) { openPage(.bookmarks) }
+    @objc func showReadingList(_ sender: Any?) { openPage(.readingList) }
+    @objc func addToReadingList(_ sender: Any?) { if let tab = state.activeTab { state.addToReadingList(tab) } }
     @objc func showHistory(_ sender: Any?) { openPage(.history) }
     @objc func showNotes(_ sender: Any?) { openPage(.notes) }
     @objc func showIkagoSettings(_ sender: Any?) { showSettings() }
@@ -361,6 +363,9 @@ extension BrowserWindowController: BrowserCommands, NSMenuItemValidation {
         case #selector(toggleDevTools(_:)):
             item.state = activeController?.page?.isInspectorVisible == true ? .on : .off
             return state.developerTools && activeController?.page != nil
+        case #selector(addToReadingList(_:)):
+            item.title = tab.map { state.isInReadingList($0.url) } == true ? "Added to Reading List" : "Add to Reading List"
+            return !state.isPrivate && tab.map { AddressResolver.isWebURL($0.url) && !state.isInReadingList($0.url) } == true
         case #selector(viewPageSource(_:)):
             return activeController?.page != nil && tab.flatMap { PageSource.address(for: $0.url) } != nil
         case #selector(selectColorMode(_:)):

@@ -50,7 +50,7 @@ extension BrowserState {
 
     /// Reads everything the windows share (for observation), and copies it to the other windows when it changes.
     func readShared() {
-        _ = (history, bookmarks, bookmarkFolders, browserPreferences, colorMode, sidebarWidth,
+        _ = (history, bookmarks, bookmarkFolders, readingList, browserPreferences, colorMode, sidebarWidth,
              searchShowsHistory, addressStyle, developerTools, chromeLayout, otherChromeLayout, newTabMode, focusAddressBarOnNewTab, homepage,
              newTabExtensionID, searchEngine, spaces)
     }
@@ -65,7 +65,7 @@ extension BrowserState {
         func take<T: Equatable>(_ path: ReferenceWritableKeyPath<BrowserState, T>) {
             if self[keyPath: path] != other[keyPath: path] { self[keyPath: path] = other[keyPath: path] }
         }
-        take(\.history); take(\.bookmarks); take(\.bookmarkFolders); take(\.browserPreferences); take(\.colorMode)
+        take(\.history); take(\.bookmarks); take(\.bookmarkFolders); take(\.readingList); take(\.browserPreferences); take(\.colorMode)
         take(\.sidebarWidth); take(\.searchShowsHistory)
         take(\.addressStyle); take(\.developerTools); take(\.chromeLayout); take(\.otherChromeLayout); take(\.newTabMode); take(\.focusAddressBarOnNewTab)
         take(\.homepage); take(\.newTabExtensionID); take(\.searchEngine); take(\.spaces)
