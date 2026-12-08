@@ -13,6 +13,14 @@ extension BrowserWindowController {
 
     func customizeFolder(_ id: String) { chrome.editFolderID = id }
 
+    func newLiveFolder() { if !state.isPrivate { chrome.liveFolderSheet = LiveFolderSheetRequest(folderID: nil) } }
+
+    func editLiveSource(_ id: String) {
+        if state.folders.contains(where: { $0.id == id && $0.live != nil }) { chrome.liveFolderSheet = LiveFolderSheetRequest(folderID: id) }
+    }
+
+    @objc func newLiveFolderAction(_ sender: Any?) { newLiveFolder() }
+
     func manageSpaces() { chrome.showManageSpaces = true }
 
     func editSpace(_ id: UUID) {

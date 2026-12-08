@@ -1,6 +1,12 @@
 import AppKit
 import Observation
 
+/// Which Live Folder sheet is open: `folderID` is the live folder whose source is edited, nil for a new one.
+struct LiveFolderSheetRequest: Identifiable, Equatable {
+    let id = UUID()
+    var folderID: String?
+}
+
 /// Transient window-chrome state the SwiftUI shell animates: overlays, sidebar peek,
 /// and an in-progress tab drag. Not persisted.
 @MainActor
@@ -8,6 +14,9 @@ import Observation
 final class ChromeModel {
     var textPrompt: IntegratedTextPrompt?
     var editFolderID: String?
+    /// The Live Folder sheet (`LiveFolderSheet`): a new folder, or Edit Source of one.
+    var liveFolderSheet: LiveFolderSheetRequest?
+    var liveFolderSubmitRequest = 0
     var showNewSpace = false
     /// The Space whose sheet (`SpaceSheet`, Edit Space) is open.
     var editSpaceID: UUID?
@@ -73,8 +82,8 @@ final class ChromeModel {
     /// Something floats over the sidebar and the tab row: tabs underneath draw no hover and show no card. The command bar
     /// does, except as Ikago Home's own search field, which covers nothing: the Home tab can still be closed from its ×.
     var coversTabs: Bool {
-        showSiteInfo || showDevices || showDownloads || showClearData || showSavePage || showWhatsNew || showsUpdateNotes || showNewSpace || editSpaceID != nil || showManageSpaces || showNotes || (showPalette && !paletteInHome)
-            || textPrompt != nil || editFolderID != nil || passwordSuggestions != nil || autofillSuggestions != nil || previewTabID != nil || nativePopovers > 0
+        showSiteInfo || showDevices || showDownloads || showClearData || showSavePage || showWhatsNew || showsUpdateNotes || showNewSpace || editSpaceID != nil || showManageSpaces || (showPalette && !paletteInHome)
+            || textPrompt != nil || editFolderID != nil || liveFolderSheet != nil || passwordSuggestions != nil || autofillSuggestions != nil || previewTabID != nil || nativePopovers > 0
     }
     /// A live two-finger swipe between Spaces in the sidebar (`SidebarSpaceSwipe`).
     let spaceSwipe = SpaceSwipe()

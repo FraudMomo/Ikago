@@ -192,6 +192,7 @@ struct BrowserRootView: View {
         .animation(reduceMotion ? nil : .ikagoQuick, value: chrome.showSiteInfo)
         .animation(reduceMotion ? nil : .ikago, value: chrome.textPrompt?.id)
         .animation(reduceMotion ? nil : .ikago, value: chrome.editFolderID)
+        .animation(reduceMotion ? nil : .ikago, value: chrome.liveFolderSheet?.id)
         .animation(reduceMotion ? nil : .ikago, value: chrome.showNewSpace)
         .animation(reduceMotion ? nil : .ikago, value: chrome.editSpaceID)
         .animation(reduceMotion ? nil : .ikago, value: chrome.showManageSpaces)

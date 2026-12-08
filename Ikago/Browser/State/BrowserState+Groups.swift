@@ -73,6 +73,7 @@ extension BrowserState {
         guard let index = folders.firstIndex(where: { $0.id == id }) else { return }
         folders[index].isOpen.toggle()
         scheduleSave()
+        if folders[index].isOpen, folders[index].live != nil { Task { await refreshLiveFolder(id, minimumAge: LiveFolderRuntime.expandAge) } }
     }
 
     /// Whether any shown group of this Space is open (the sidebar's Fold All Groups then folds them).

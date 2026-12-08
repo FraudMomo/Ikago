@@ -55,7 +55,7 @@ extension UTType {
 extension TabItem {
     /// A group whose tabs are all closed or asleep (and none of them is on screen).
     static func allAsleep(_ tabs: [TabItem], activeID: String?) -> Bool {
-        !tabs.isEmpty && tabs.allSatisfy { $0.isUnloaded && $0.id != activeID }
+        !tabs.isEmpty && tabs.allSatisfy { $0.showsSleeping && $0.id != activeID }
     }
 }
 

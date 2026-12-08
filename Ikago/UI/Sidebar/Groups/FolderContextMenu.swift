@@ -55,6 +55,12 @@ struct FolderContextMenu: View {
         } else {
             MenuButton("Hide Group", MenuSymbol.hide) { withAnimation(.ikago) { commands?.hideGroup(folder.id) } }
         }
+        if folder.live != nil {
+            Divider()
+            MenuButton("Refresh Now", MenuSymbol.refresh) { Task { await state.refreshLiveFolder(folder.id) } }
+            MenuButton("Edit Source…", MenuSymbol.liveFolder) { commands?.editLiveSource(folder.id) }
+            MenuButton("Convert to Regular Folder", MenuSymbol.group) { withAnimation(.ikago) { state.convertLiveFolder(folder.id) } }
+        }
         Divider()
         MenuButton("Rename Group…", MenuSymbol.rename) { commands?.renameFolder(folder.id) }
         MenuButton("Icon and Color…", MenuSymbol.appearance) { commands?.customizeFolder(folder.id) }

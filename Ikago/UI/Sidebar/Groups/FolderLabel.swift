@@ -68,7 +68,7 @@ extension TabFolder {
 
     var symbolIcon: String {
         guard let icon, NSImage(systemSymbolName: icon, accessibilityDescription: nil) != nil else {
-            return role == .agents ? "sparkles" : "folder.fill"
+            return role == .agents ? "sparkles" : live != nil ? MenuSymbol.liveFolder : "folder.fill"
         }
         return icon
     }

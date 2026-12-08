@@ -64,6 +64,9 @@ struct TabFolder: Codable, Identifiable, Equatable {
     /// awake, and agents still driving them. Showing the group clears it. Nil is a group hidden the usual way (its tabs
     /// asleep), and every group of an older session. Optional so older sessions restore.
     var runsHidden: Bool? = nil
+    /// Set on a live folder: the source that fills it with items (`LiveSource`). Nil is a plain group, and every group of
+    /// an older session. Optional so older sessions restore.
+    var live: LiveSource? = nil
 }
 
 /// A group Ikago itself keeps for a purpose.

@@ -64,6 +64,15 @@ struct IntegratedEditors: View {
                        onCancel: { chrome.editSpaceID = nil })
                 .id(id).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        if let request = chrome.liveFolderSheet {
+            let editing = request.folderID.flatMap { id in state.folders.first { $0.id == id } }
+            backdrop { chrome.liveFolderSubmitRequest += 1 }
+            LiveFolderSheet(initial: editing?.live.map(LiveFolderDraft.init) ?? LiveFolderDraft(), isEditing: editing != nil,
+                            colors: state.palette.card, hasToken: GitHubAccess.hasToken, submitRequest: chrome.liveFolderSubmitRequest,
+                            onSave: { draft in saveLiveFolder(draft, editing: editing); chrome.liveFolderSheet = nil },
+                            onCancel: { chrome.liveFolderSheet = nil })
+                .id(request.id).frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
         if let id = chrome.editFolderID, let folder = state.folders.first(where: { $0.id == id }) {
             backdrop { chrome.editFolderID = nil }
             GroupAppearanceEditor(folder: folder, state: state) { chrome.editFolderID = nil }
@@ -77,6 +86,15 @@ struct IntegratedEditors: View {
         state.updateSpace(space.id, name: draft.name, symbol: draft.symbol, colors: draft.colors)
         if draft.isolated != space.isolated { commands?.setSpaceShared(space.id, shared: !draft.isolated) }
         state.setSpaceEngine(draft.engine, for: space.id)
+    }
+    /// Creates the folder, or changes the source of the one edited; a typed token is sealed first, so the first refresh uses it.
+    private func saveLiveFolder(_ draft: LiveFolderDraft, editing folder: TabFolder?) {
+        guard let source = draft.source else { return }
+        if draft.kind.isGitHub {
+            if draft.removesToken { GitHubAccess.remove() }
+            if !draft.token.isEmpty { GitHubAccess.save(draft.token) }
+        }
+        if let folder { state.setLiveSource(folder.id, to: source) } else { state.createLiveFolder(source) }
     }
     private func backdrop(_ action: @escaping () -> Void) -> some View {
         Color.black.opacity(state.isDark ? 0.24 : 0.1).ignoresSafeArea().onTapGesture(perform: action).transition(.opacity)

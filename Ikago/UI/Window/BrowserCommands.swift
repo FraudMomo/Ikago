@@ -82,6 +82,9 @@ protocol BrowserCommands: AnyObject {
     func setSpaceShared(_ id: UUID, shared: Bool)
     func newFolder(with tabID: String?)
     func customizeFolder(_ id: String)
+    /// Shows the Live Folder sheet: a new one, or Edit Source for the live folder `id`.
+    func newLiveFolder()
+    func editLiveSource(_ id: String)
     func renameFolder(_ id: String)
     /// Asks for an emoji to use as the group's icon.
     func chooseFolderEmoji(_ id: String)

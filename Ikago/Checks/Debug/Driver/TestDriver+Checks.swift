@@ -14,6 +14,9 @@ extension TestDriver {
         case "featurebatchchecks": await FeatureBatchChecks.run(c)
         case "nestedgroupchecks": NestedGroupChecks.run(c)
         case "shortcutchecks": ShortcutChecks.run(c)
+        case "livefolderchecks": await LiveFolderChecks.run(c, base: arg)  // <fixture server address>/live-folders
+        case "livefolderdemo": await LiveFolderChecks.demo(c, base: arg)  // <fixture server address>/live-folders: a feed folder, a GitHub one and a failing one, for windowshots
+        case "livefoldersheet": LiveFolderChecks.sheet(c, edit: arg == "edit")  // the Live Folder sheet: new, or Edit Source of the GitHub folder
         case "outlinechecks": OutlineChecks.run(c)
         case "outlinedragchecks": await OutlineDragChecks.run(c)
         case "raildragchecks": await OutlineDragChecks.run(c, rail: true)

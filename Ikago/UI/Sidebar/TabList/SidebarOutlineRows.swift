@@ -436,6 +436,7 @@ struct OutlineGroupHeader: View {
                     }
                     .frame(minWidth: AgentsHideButton.sidebarSize, alignment: .trailing)
                 }
+                LiveFolderMarks(folder: folder, state: state, colors: colors)
                 if pill { chevron(open: folder.isOpen).frame(width: 12) }
             }
             .padding(.leading, namedRail ? 0 : 10)
@@ -467,11 +468,17 @@ struct OutlineGroupHeader: View {
             .recordLayout("sidebar-folder-\(folder.id)", enabled: !namedRail)
             .accessibilityElement(children: .combine)
             .accessibilityLabel(folder.name)
-            .accessibilityValue(folder.disclosureValue(count: members.count))
+            .accessibilityValue(folder.disclosureValue(count: members.count) + unreadSpoken(in: folder))
+            .help(folder.live == nil ? "" : state.liveFolders.help(for: folder.id))
             .accessibilityActions {
                 if agents { Button("Hide Agents Group") { withAnimation(.ikago) { state.hideAgentsFolder() } } }
             }
         }
+    }
+
+    private func unreadSpoken(in folder: TabFolder) -> String {
+        let unread = state.unreadCount(in: folder)
+        return unread > 0 ? ", \(unread) unread" : ""
     }
 
     private func chevron(open: Bool) -> some View {

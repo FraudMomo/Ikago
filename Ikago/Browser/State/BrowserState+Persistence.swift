@@ -106,6 +106,7 @@ extension BrowserState {
             tab.pinAboveGrid = saved.pinned && saved.pinAboveGrid == true
             tab.history = saved.history
             tab.watch = isPrivate ? nil : WatchInterval(saved: saved.watch)
+            tab.liveItem = tab.folderID == nil ? nil : saved.live
             tab.inChats = saved.pinned && saved.chat == true
             tab.lastUsed = saved.used.flatMap { $0.isFinite && $0 > 0 && $0 < 1e11 ? Date(timeIntervalSince1970: $0) : nil }
             return tab
@@ -155,5 +156,6 @@ extension BrowserState {
         splits = (s.splits ?? s.split.map { [$0] } ?? []).map { $0.filter(tabIDs.contains) }.filter { $0.count >= 2 }
         splitLayout = s.splitLayout.flatMap(SplitLayout.init(rawValue:)) ?? ((s.splitVertical ?? true) ? .columns : .rows)
         saveTask?.cancel()
+        if folders.contains(where: { $0.live != nil }) { startLiveFolderTimer() }
     }
 }

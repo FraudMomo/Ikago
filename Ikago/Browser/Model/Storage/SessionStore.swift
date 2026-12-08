@@ -60,7 +60,16 @@ struct Session: Codable, Equatable {
                 && (AddressResolver.isPageURL(tab.url) || InternalPage(url: tab.url) != nil || ExtensionURL.isExtension(tab.url))
         }
         var seen = Set<String>()
-        session.tabs = tabs.filter { usable($0) && seen.insert($0.id).inserted }
+        session.tabs = tabs.filter { usable($0) && seen.insert($0.id).inserted }.map { tab in
+            var tab = tab
+            tab.live = tab.live?.checked
+            return tab
+        }
+        session.folders = folders?.map { folder in
+            var folder = folder
+            folder.live = folder.live?.checked
+            return folder
+        }
         session.closed = Array(closed.filter(usable).prefix(Self.maxClosed))
         session.history = Array(history.filter { AddressResolver.isWebURL($0.url) && $0.title.utf8.count <= 2048 }.prefix(Self.maxHistory))
         if let marks = bookmarks {
@@ -97,7 +106,10 @@ struct Session: Codable, Equatable {
         if let active, !tabs.contains(where: { $0.id == active }) { throw Invalid() }
         guard (spaces ?? []).count <= 50, (folders ?? []).count <= 500, (windows ?? []).count <= WindowSession.maxWindows,
               (closedWindows ?? []).count <= WindowSession.maxClosedWindows else { throw Invalid() }
-        for folder in folders ?? [] where !Self.isValidID(folder.id) || folder.name.utf8.count > 256 { throw Invalid() }
+        for folder in folders ?? [] where !Self.isValidID(folder.id) || folder.name.utf8.count > 256 || folder.live.map({ $0.checked != $0 }) == true {
+            throw Invalid()
+        }
+        for tab in tabs where tab.live.map({ $0.checked != $0 }) == true { throw Invalid() }
     }
 
     static func isValidID(_ id: String) -> Bool {

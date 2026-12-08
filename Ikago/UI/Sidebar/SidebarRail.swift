@@ -351,6 +351,9 @@ struct SidebarRail: View {
             RailMagnifyIcon(kind: .folder(folder.id), iconSize: 15) { size in FolderIcon(folder: folder, colors: colors, size: size) }
                 .opacity(TabItem.allAsleep(tabs, activeID: state.activeTabID) && !open ? 0.45 : 1)
                 .frame(width: 36, height: 36)
+                .overlay(alignment: .topTrailing) {
+                    LiveFolderMarks(folder: folder, state: state, colors: colors).offset(x: -2, y: 2)
+                }
         }
         .frame(height: 36)
         .background {
@@ -361,7 +364,8 @@ struct SidebarRail: View {
         }
         .contentShape(RoundedRectangle(cornerRadius: Radius.row, style: .continuous))
         .modifier(RailTileHover(colors: colors, quiet: quietHover))
-        .help(effect != nil ? "" : "\(folder.name) · \(tabs.count) \(tabs.count == 1 ? "tab" : "tabs")")
+        .help(effect != nil ? "" : "\(folder.name) · \(tabs.count) \(tabs.count == 1 ? "tab" : "tabs")"
+              + (folder.live == nil ? "" : "\n" + state.liveFolders.help(for: folder.id)))
         .recordLayout("rail-folder-\(folder.id)", enabled: !isCopy)
         .contextMenu { FolderContextMenu(folder: folder, state: state, commands: commands) }
         .accessibilityElement(children: .combine)
@@ -376,11 +380,11 @@ struct SidebarRail: View {
     @ViewBuilder
     func tabTile(_ tab: TabItem, colors: Palette, essential: Bool = false, listed: Bool = false) -> some View {
         let active = tab.id == state.activeTabID
-        let accessoryCount = [tab.isUnloaded, tab.cameraActive, tab.microphoneActive, tab.isPlayingAudio || tab.isMuted].filter { $0 }.count
+        let accessoryCount = [tab.showsSleeping, tab.cameraActive, tab.microphoneActive, tab.isPlayingAudio || tab.isMuted].filter { $0 }.count
         let face = railIcon(tab.displayTitle, colors: colors, trailing: 28 + CGFloat(accessoryCount) * 22,
-                            weight: active ? .medium : .regular, dimmed: tab.isUnloaded && !active) {
+                            weight: active ? .medium : .regular, dimmed: tab.showsSleeping && !active) {
             RailMagnifyIcon(kind: .tab(tab.id), iconSize: essential ? 18 : 16) { size in FaviconView(tab: tab, size: size) }
-                .opacity(tab.isUnloaded && !active ? 0.55 : 1)
+                .opacity(tab.showsSleeping && !active ? 0.55 : 1)
                 .attentionCorner(tab, active: active, surface: "rail")
                 .frame(width: 36, height: 36)
         }
@@ -601,7 +605,7 @@ private struct RailTileExtras: ViewModifier {
             if named {
                 content.overlay(alignment: .trailing) {
                     HStack(spacing: 3) {
-                        if tab.isUnloaded { SleepingTabIcon(colors: colors) }
+                        if tab.showsSleeping { SleepingTabIcon(colors: colors) }
                         TabMediaIndicators(tab: tab, colors: colors, commands: commands)
                         if hovering { RailTabCloseButton(tab: tab, colors: colors, commands: commands) }
                     }

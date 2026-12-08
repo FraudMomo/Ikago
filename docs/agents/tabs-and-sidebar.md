@@ -34,6 +34,25 @@
   a watched tab is exempt from memory-pressure and idle sleep (`TabMemoryManagement.eligible`); one with no page (just
   restored, or put to sleep by hand) is started by its next check and then stays awake. No watching in private windows
   (`BrowserState.watch`, `TabWatcher.sync`). `watchchecks` (debug-only 3 s interval) covers it.
+- **Live folders** (`Browser/LiveFolders/`, `BrowserState+LiveFolders`). A `TabFolder` with `live` (a `LiveSource`: kind
+  feed or one of three GitHub searches, the target, and `seen`, the ids ever brought in, newest first, at most 400) fills
+  itself with one tab per entry: unloaded (`isHibernating`), newest first, at most 25, marked by `TabItem.liveItem`
+  (`LiveItemMark`: the entry's id, `unread`, `kept`; saved as `SavedTab.live`). All are optional, so older sessions restore as
+  plain folders. `mergeLiveItems` is the one place that changes the items: an id not on a tab and not in `seen` is added
+  unread; an unopened item the source dropped is removed; an opened one (`kept`, set by `TabItem.markOpened` when
+  `activeTabID` takes it) stays, as does the active tab; the items are put in the source's order in the slots they already
+  hold in `tabs`. Leaving the folder clears the mark (`TabItem.folderID`'s `didSet`), so a tab taken out is ordinary and,
+  being in `seen`, is not brought back; closing an item in a non-pinned folder removes it the same way. The unread dot is
+  `TabAttention.dot` through `attention` (so every layout draws it, and it is the one attention that is saved: a dot
+  survives a relaunch); `showsSleeping` keeps unopened items from being drawn dimmed with a moon. Refreshing is
+  `refreshLiveFolder` (one in flight per folder, a second caller waits for it): on a timer every 15 minutes
+  (`LiveFolderRuntime.interval`, started when a window has a live folder, ending with the window), on expanding
+  (`toggleFolder`, at most once a minute), and from Refresh Now. A failure only sets `LiveFolderRuntime.errors`: the header
+  shows a warning with the reason as its tooltip and the items stay. A site's address is resolved to its feed's address once
+  and kept as the target. `LiveFolderMarks` draws the warning and the unread count in the header, and at the tile's
+  corner in the icon sidebar; the Top Tabs chip shows neither (its tabs carry their dots). New Live Folder… is in the Tab Groups menu,
+  the Tab menu and the command bar; the folder's menu has Refresh Now, Edit Source… and Convert to Regular Folder. Not
+  offered in private windows. `livefolderchecks` covers it; the readers are in `parserfuzzchecks`.
 - **Sidebar rows.** `SidebarOutline` (`state.sidebarOutline`) is every row the sidebar can list, as a tree: the pinned
   rows above the essentials (`TabItem.pinAboveGrid`), the essentials' own row (`.essentials`: the grid, never moved), the block (pinned rows, and groups with the pins placed after them), the divider (the New Tab
   line), then loose tabs with groups among them. A group's rows are its groups, then its tabs; split tabs are one row.

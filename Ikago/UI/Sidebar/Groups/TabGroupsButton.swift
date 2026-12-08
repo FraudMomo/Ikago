@@ -76,6 +76,10 @@ struct TabGroupsMenu: View {
         if hidden.isEmpty && shown.isEmpty {
             Text("No Groups in This Space")
         }
+        if !state.isPrivate {
+            Divider()
+            MenuButton("New Live Folder…", MenuSymbol.liveFolder) { commands?.newLiveFolder() }
+        }
     }
 
     static func hideAll(_ groups: [TabFolder], state: BrowserState, commands: BrowserCommands?) {

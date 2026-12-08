@@ -16,6 +16,14 @@
 - **Network.** HTTPS policies, tracker and cookie rules are WebKit content rule lists, plus CEF request handlers on
   Chromium. Third-party cookies are blocked on both. Phishing lists (`SiteSafety`, `ThreatHosts`) download and match
   on this Mac; no address is sent anywhere.
+- **Live folders** (`LiveFolderFetcher`) fetch the feeds and GitHub searches the person asked for, each on its own
+  ephemeral session: no cookies, credentials or cache, bodies cut at 2 MB, plain HTTP only where HTTPS-only mode allows it,
+  and a redirect never leaves http(s) or carries the token to another host. Feeds, feed discovery, dates and GitHub's answer
+  are outside data (`LiveFeedParser`, `LiveFeedDiscovery`, `LiveFeedDate`, `GitHubSearch.parse`): bounded sizes, entries,
+  depth and text, dates checked field by field, a page that is no feed is nil; each has seeds in `parserfuzzchecks`. The
+  optional GitHub token (`GitHubAccess`, one for the profile) is sealed in `github.sealed` beside the session, never in the
+  session, preferences or a log, and goes only to GitHub's API address (`GitHubSearch.sendsToken`); the sheet shows only that a
+  token is saved, and Remove deletes the file. A token that can't be sealed is refused, never kept plain.
 - **Home photo of the day** is the one feature that fetches pictures on its own, so it is off until the person turns it on
   and forgets everything when they turn it off. It contacts only Wikimedia (`commons.wikimedia.org`, `thumb.` and
   `upload.wikimedia.org`) with its own ephemeral session: no cookies, credentials or cache, a User-Agent that names Ikago

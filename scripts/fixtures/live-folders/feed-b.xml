@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Fixture feed</title>
+    <item><title>Fourth post</title><link>post-4.html</link><guid>post-4</guid><pubDate>Thu, 02 May 2024 07:15:00 GMT</pubDate></item>
+    <item><title>Third post</title><link>post-3.html</link><guid>post-3</guid><pubDate>Wed, 01 May 2024 12:30:00 +0200</pubDate></item>
+  </channel>
+</rss>

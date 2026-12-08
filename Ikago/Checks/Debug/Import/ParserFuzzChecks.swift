@@ -51,6 +51,19 @@ enum ParserFuzzChecks {
         _ = HomePhotoBackoff.retryAfter("99999999999999999999999")
         print("IKTEST parserfuzz PASS photo answer numbers past every integer type don't end Ikago")
 
+        // The live folders' readers: a feed, an Atom feed, GitHub's answer, a page naming a feed, and dates, past every limit.
+        let feed = Data(#"<?xml version="1.0"?><rss version="2.0"><channel><title>T</title><item><title>A &amp; B</title><link>/a</link><guid>g</guid><pubDate>Wed, 01 May 2024 12:30:00 +0200</pubDate></item><item><title><![CDATA[C]]></title><link>https://a.test/c</link></item></channel></rss>"#.utf8)
+        let atom = Data(#"<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>E</title><id>i</id><link rel="alternate" href="/e"/><updated>2024-05-01T10:30:00.5+02:00</updated></entry></feed>"#.utf8)
+        let search = Data(#"{"items":[{"number":12,"title":"Fix","html_url":"https://github.com/o/r/pull/12","repository_url":"https://api.github.com/repos/o/r","updated_at":"2024-05-01T10:30:00Z"}]}"#.utf8)
+        let hugeSearch = Data(#"{"items":[{"number":1e300,"title":"T","html_url":"https://a.test/","repository_url":"https://a.test/x/y","updated_at":"99999999999999999999-99-99T99:99:99+99999999999"}]}"#.utf8)
+        let linkPage = Data(#"<html><head><link rel="alternate" type="application/rss+xml" href="/feed.xml"><link href='/a.xml' type='application/atom+xml' rel=alternate></head></html>"#.utf8)
+        let feedBase = URL(string: "https://site.test/feed")!
+        _ = GitHubSearch.parse(hugeSearch)
+        for date in ["99999999999999999999-01-01", "2024-05-01T10:30:00+99999999999999999999", "Wed, 99999999999 May 2024 12:30:00", "1e300", "T", ""] {
+            _ = LiveFeedDate.parse(date)
+        }
+        print("IKTEST parserfuzz PASS live folder numbers and dates past every integer type don't end Ikago")
+
         var alive = 0
         var rng = MediaParserChecks.SeededRandom(seed: 0x1CA61)
         for index in 0..<iterations {
@@ -63,11 +76,18 @@ enum ParserFuzzChecks {
             _ = try? ZipArchive.read(mutate(zip, &rng))
             _ = try? PasswordImport.parse(String(decoding: mutate(Data(csvText.utf8), &rng), as: UTF8.self))
             _ = HomePhotoSource.parse(mutate(photoAnswer, &rng), endpoints: photoEndpoints)
+            _ = LiveFeedParser.parse(mutate(feed, &rng), base: feedBase)
+            _ = LiveFeedParser.parse(mutate(atom, &rng), base: feedBase)
+            _ = GitHubSearch.parse(mutate(search, &rng))
+            _ = LiveFeedDiscovery.feedURL(inHTML: mutate(linkPage, &rng), page: feedBase)
+            _ = LiveFeedDate.parse(String(decoding: mutate(Data("Wed, 01 May 2024 12:30:00 +0200".utf8), &rng), as: UTF8.self))
+            _ = LiveFeedDate.parse(String(decoding: mutate(Data("2024-05-01T10:30:00.250+02:00".utf8), &rng), as: UTF8.self))
             _ = HomePhotoSource.plainText(fromHTML: String(decoding: mutate(photoHTML, &rng), as: UTF8.self), limit: 40)
             _ = HomePhotoBackoff.retryAfter(String(decoding: mutate(Data("Wed, 21 Oct 2015 07:28:00 GMT".utf8), &rng), as: UTF8.self))
             alive += 1
         }
         print("IKTEST parserfuzz PASS \(alive) rounds of corrupted session, archive, bookmark, history, cookie, password, extension and photo-answer files")
+        print("IKTEST parserfuzz PASS \(alive) rounds of corrupted session, archive, bookmark, history, cookie, password, extension, photo-answer, notes and live folder feed files")
         // The seeds themselves must still parse, or the fuzz would only be testing the first check.
         let seedsParse = files.allSatisfy { name, data in
             let url = folder.appending(path: "seed-\(name)")
@@ -76,6 +96,9 @@ enum ParserFuzzChecks {
         } && ((try? ImportFileParser.safariCookies(cookieFile))?.isEmpty == false)
           && (try? CRXVerifier.verifiedArchive(crx.data, id: crx.id, requirePublisher: false)) != nil
           && (try? HomePhotoSource.parse(photoAnswer, endpoints: photoEndpoints).get())?.candidates.count == 1
+          && LiveFeedParser.parse(feed, base: feedBase)?.count == 2 && LiveFeedParser.parse(atom, base: feedBase)?.count == 1
+          && GitHubSearch.parse(search)?.count == 1 && LiveFeedDiscovery.feedURL(inHTML: linkPage, page: feedBase) != nil
+          && LiveFeedDate.parse("Wed, 01 May 2024 12:30:00 +0200") != nil && LiveFeedDate.parse("2024-05-01T10:30:00.250+02:00") != nil
           && HomePhotoSource.plainText(fromHTML: String(decoding: photoHTML, as: UTF8.self), limit: 40) == "René & A Co <3 &bogus; &#99999999999;"
         print("IKTEST parserfuzz \(seedsParse ? "PASS" : "FAIL") every valid seed parses")
         print("IKTEST parserfuzzchecks \(seedsParse ? "PASS" : "FAIL")")

@@ -106,6 +106,7 @@ enum MainMenu {
             $0.item("Previous Space", #selector(BrowserWindowController.previousSpace(_:)), "[", [.command, .control])
             $0.item("Manage Spaces…", #selector(BrowserWindowController.manageSpacesAction(_:)))
             $0.separator()
+            $0.item("New Live Folder…", #selector(BrowserWindowController.newLiveFolderAction(_:)))
             let groups = $0.addSubmenu("Show Hidden Group") { _ in }
             groups.delegate = ClosedGroupsMenu.shared
             $0.separator()

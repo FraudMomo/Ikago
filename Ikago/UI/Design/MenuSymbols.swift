@@ -36,6 +36,8 @@ enum MenuSymbol {
     // Groups
     static let newGroup = "folder.badge.plus"
     static let group = "folder"
+    static let liveFolder = "dot.radiowaves.up.forward"
+    static let refresh = "arrow.clockwise"
     static let removeFromGroup = "folder.badge.minus"
     static let ungroup = "rectangle.stack.badge.minus"
     static let moveOutOfGroup = "arrow.turn.up.left"

@@ -75,6 +75,8 @@ final class BrowserState {
     var spaces: [SpaceProfile] = [.defaultSpace]
     var activeSpaceID = SpaceProfile.defaultSpace.id
     var folders: [TabFolder] = []
+    /// What the live folders are doing now: refreshing, failing, and the timer that refreshes them (`LiveFolderRuntime`).
+    let liveFolders = LiveFolderRuntime()
     /// Each Space's last active tab, restored when switching back to it.
     var lastActiveTab: [UUID: String] = [:]
     /// Recent selection order per Space, used when a tab closes so its opener is restored first.

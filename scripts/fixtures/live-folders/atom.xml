@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Fixture atom</title>
+  <entry><title>Atom two</title><id>tag:fixture,2024:2</id><link rel="self" href="self-2.xml"/><link href="atom-2.html"/><updated>2024-05-01T10:00:00.250+02:00</updated></entry>
+  <entry><title>Atom one</title><id>tag:fixture,2024:1</id><link rel="alternate" href="atom-1.html"/><published>2024-04-30T10:00:00Z</published><source><title>Elsewhere</title></source></entry>
+</feed>

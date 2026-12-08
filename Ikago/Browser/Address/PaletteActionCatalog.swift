@@ -20,6 +20,7 @@ extension PaletteAction {
         .init("chatsSection", "Show or Hide Chats Section", "bubble.left.and.bubble.right", "", "chats ai chat section sidebar show hide", "toggleChatsSection:"),
         .init("mute", "Mute or Unmute Tab", "speaker.slash", "", "sound audio mute", "toggleMuteTab:"),
         .init("group", "New Group with This Tab", "folder.badge.plus", "", "group folder organize", "newGroupWithActiveTab:"),
+        .init("liveFolder", "New Live Folder…", "dot.radiowaves.up.forward", "", "live folder feed rss atom github pull requests issues reviews", "newLiveFolderAction:"),
     ]
 
     private static let windows: [PaletteAction] = [

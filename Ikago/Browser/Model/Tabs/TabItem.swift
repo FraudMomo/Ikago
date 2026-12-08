@@ -28,7 +28,13 @@ final class TabItem: Identifiable {
     /// With essentials shown: this pinned row sits above the grid instead of in the list below it.
     var pinAboveGrid = false
     var spaceID: UUID
-    var folderID: String?
+    var folderID: String? {
+        // Taken out of its live folder (or moved to another group), an item is an ordinary tab from then on.
+        didSet { if folderID != oldValue { liveItem = nil } }
+    }
+    /// Set while this tab is an item of a live folder (`LiveSource`): its id in the source, whether it is unread, and
+    /// whether the person opened it (so it stays when the source drops it).
+    var liveItem: LiveItemMark?
 
     // Live state, except the unloaded marker and favicon URL saved below.
     var shouldStartInBackground = false
@@ -70,9 +76,17 @@ final class TabItem: Identifiable {
     /// launch is the new baseline.
     @ObservationIgnored private var watchedDigest: String?
     var attention: TabAttention {
-        titleAttention != .none ? titleAttention : hasNotification || hasChanged ? .dot : .none
+        titleAttention != .none ? titleAttention : hasNotification || hasChanged || liveItem?.unread == true ? .dot : .none
     }
 
+    /// An item of a live folder that was never opened is simply not loaded yet, not a sleeping page: it is drawn as it is.
+    var showsSleeping: Bool { isUnloaded && (liveItem == nil || liveItem?.kept == true) }
+
+    /// The tab was chosen: a live folder's item is read, and kept when its source drops it.
+    func markOpened() {
+        guard let mark = liveItem, mark.unread == true || mark.kept != true else { return }
+        liveItem = LiveItemMark(id: mark.id, unread: nil, kept: true)
+    }
     var loadError: String?
     /// WebKit's `hasOnlySecureContent`: false when an HTTPS page also loaded HTTP content.
     var hasOnlySecureContent = true
@@ -176,6 +190,8 @@ struct SavedTab: Codable, Equatable {
     var watch: Int? = nil
     /// Closed tabs only: when it closed (seconds since 1970), so ⌘⇧T can tell it from a window closed since.
     var closedAt: Double? = nil
+    /// An item of a live folder (`LiveItemMark`).
+    var live: LiveItemMark? = nil
     /// A pinned tab shown in the Chats section.
     var chat: Bool? = nil
     /// When the tab was last in front (seconds since 1970).

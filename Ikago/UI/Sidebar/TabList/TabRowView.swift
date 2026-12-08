@@ -125,7 +125,7 @@ struct TabRowView: View {
                 .fadeTruncated()
 
             Spacer(minLength: 4)
-            if tab.isUnloaded && marksSleep { SleepingTabIcon(colors: colors) }
+            if tab.showsSleeping && marksSleep { SleepingTabIcon(colors: colors) }
             TabMediaIndicators(tab: tab, colors: colors, commands: commands)
             if news != .none {
                 AttentionBadge(attention: news).recordLayout("attention-list-\(tab.id)")
@@ -167,7 +167,7 @@ struct TabRowView: View {
         .tabPeek(tab, commands: commands)
         .sidebarHover($hovering)
         .animation(.ikagoQuick, value: hovering)
-        .opacity(tab.isUnloaded && marksSleep ? 0.48 : 1)
+        .opacity(tab.showsSleeping && marksSleep ? 0.48 : 1)
     }
 }
 

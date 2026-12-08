@@ -62,6 +62,7 @@ cat > "$work/fixtures/app-frame.html" <<'HTML'
 <!doctype html><title>App frame fixture</title><iframe src="about:blank" style="display:none"></iframe>
 HTML
 cp -R scripts/fixtures/home-photo "$work/fixtures/home-photo"
+cp -R scripts/fixtures/live-folders "$work/fixtures/live-folders"
 for fixture in middle-target middle-blank popup.html; do
     print '<!doctype html><title>Target fixture</title><h1>Target</h1>' > "$work/fixtures/$fixture"
 done
@@ -94,7 +95,7 @@ run_checks() {
     fi
 }
 IKAGO_TEST_MODE=1 IKAGO_TEST_AUTO_APPROVE=1 IKAGO_TEST_PROFILE="$work/profile" \
-IKAGO_TEST_ACTIONS="open:http://127.0.0.1:$port/;wait:2;new:http://127.0.0.1:$port/?second;wait:2;chromechecks;featurechecks;importchecks;storebridgechecks;downloadchecks:http://127.0.0.1:$port;tabanimationchecks;securitychecks:http://127.0.0.1:$port;privacychecks:http://127.0.0.1:$port;defaultbrowserchecks;autocompletechecks;addresstypingchecks;safariscanchecks;shiftpeekchecks:http://127.0.0.1:$port;pagegrabchecks:http://127.0.0.1:$port;extensionaccesschecks:http://127.0.0.1:$port;tabplacementchecks;attentionchecks:http://127.0.0.1:$port;railhoverchecks;edgepeekchecks;permissionchecks;tabrowscrollchecks;findchecks:http://127.0.0.1:$port;sidebarmotionchecks:http://127.0.0.1:$port;spacemovechecks;chromiumremovalchecks;parserfuzzchecks;mediaparserchecks;importexportchecks;topbargroupchecks;startpagechecks;nestedgroupchecks;outlinechecks;outlinedragchecks;raildragchecks;outlinedropchecks;raildropchecks;outlinestresschecks;railstresschecks;pinsabovegridchecks;chromelayoutchecks;shortcutchecks;middleclickchecks:http://127.0.0.1:$port;passwordautofillchecks:http://127.0.0.1:$port;agentchecks:http://127.0.0.1:$port;agentgroupchecks:http://127.0.0.1:$port;passwordsavechecks:http://127.0.0.1:$port;passwordstrongchecks:http://127.0.0.1:$port;autofillchecks:http://127.0.0.1:$port;pagetoolchecks:http://127.0.0.1:$port;newtabfocuschecks:http://127.0.0.1:$port;applinkchecks:http://127.0.0.1:$port;homephotochecks:http://127.0.0.1:$port/home-photo;sizingchecks;hiddenreachchecks;transitionchecks;overlayhoverchecks;watchchecks:http://127.0.0.1:$port;chatschecks;pagekeychecks;quit" \
+IKAGO_TEST_ACTIONS="open:http://127.0.0.1:$port/;wait:2;new:http://127.0.0.1:$port/?second;wait:2;chromechecks;featurechecks;importchecks;storebridgechecks;downloadchecks:http://127.0.0.1:$port;tabanimationchecks;securitychecks:http://127.0.0.1:$port;privacychecks:http://127.0.0.1:$port;defaultbrowserchecks;autocompletechecks;addresstypingchecks;safariscanchecks;shiftpeekchecks:http://127.0.0.1:$port;pagegrabchecks:http://127.0.0.1:$port;extensionaccesschecks:http://127.0.0.1:$port;tabplacementchecks;attentionchecks:http://127.0.0.1:$port;railhoverchecks;edgepeekchecks;permissionchecks;tabrowscrollchecks;findchecks:http://127.0.0.1:$port;sidebarmotionchecks:http://127.0.0.1:$port;spacemovechecks;chromiumremovalchecks;parserfuzzchecks;mediaparserchecks;importexportchecks;topbargroupchecks;startpagechecks;nestedgroupchecks;outlinechecks;outlinedragchecks;raildragchecks;outlinedropchecks;raildropchecks;outlinestresschecks;railstresschecks;pinsabovegridchecks;chromelayoutchecks;shortcutchecks;middleclickchecks:http://127.0.0.1:$port;passwordautofillchecks:http://127.0.0.1:$port;agentchecks:http://127.0.0.1:$port;agentgroupchecks:http://127.0.0.1:$port;passwordsavechecks:http://127.0.0.1:$port;passwordstrongchecks:http://127.0.0.1:$port;autofillchecks:http://127.0.0.1:$port;pagetoolchecks:http://127.0.0.1:$port;newtabfocuschecks:http://127.0.0.1:$port;applinkchecks:http://127.0.0.1:$port;homephotochecks:http://127.0.0.1:$port/home-photo;sizingchecks;hiddenreachchecks;transitionchecks;overlayhoverchecks;livefolderchecks:http://127.0.0.1:$port/live-folders;watchchecks:http://127.0.0.1:$port;chatschecks;pagekeychecks;quit" \
     run_checks
 # Split fixtures exercise native pane controls in a separate window/profile so their
 # temporary tab/session state cannot influence the long-running chrome geometry fixtures.
@@ -164,6 +165,7 @@ if ! grep -q 'pinassistantchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'transitionchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'overlayhoverchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'watchchecks PASS failures=0' "$work/checks.log" \
+    || ! grep -q 'livefolderchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'chatschecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'pagekeychecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'applinkchecks PASS failures=0' "$work/checks.log" \
