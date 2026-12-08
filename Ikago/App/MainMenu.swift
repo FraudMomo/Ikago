@@ -87,7 +87,6 @@ enum MainMenu {
             $0.item("Show All History", #selector(BrowserWindowController.showHistory(_:)), "y")
             $0.item("Clear Browsing Data…", #selector(BrowserWindowController.clearBrowsingHistory(_:)), "\u{8}", [.command, .shift])
             $0.item("Downloads", #selector(BrowserWindowController.showDownloads(_:)), "j", [.command, .shift])
-            $0.item("Notes", #selector(BrowserWindowController.showNotes(_:)), "j", [.command, .option])
         }
         let bookmarks = main.addSubmenu("Bookmarks") {
             $0.item("Show Bookmarks Bar", #selector(BrowserWindowController.toggleBookmarksBar(_:)), "b", [.command, .shift])
@@ -96,6 +95,13 @@ enum MainMenu {
             $0.item("Show Bookmarks", #selector(BrowserWindowController.showBookmarks(_:)), "b", [.command, .option])
         }
         bookmarks.delegate = BookmarksMenu.shared  // the bookmarks themselves follow, rebuilt on update
+        // Notes have a menu of their own, beside Bookmarks: they are things kept, not pages visited.
+        main.addSubmenu("Notes") {
+            $0.item("Quick Note", #selector(BrowserWindowController.showQuickNote(_:)), "j", [.command, .control])
+            $0.item("Stick Note on This Site", #selector(BrowserWindowController.stickNoteOnSite(_:)), "j", [.command, .option, .shift])
+            $0.separator()
+            $0.item("Show All Notes", #selector(BrowserWindowController.showNotes(_:)), "j", [.command, .option])
+        }
         main.addSubmenu("Tab") {
             $0.item("Next Tab", #selector(BrowserWindowController.nextTab(_:)), "\t", [.control])
             $0.item("Previous Tab", #selector(BrowserWindowController.previousTab(_:)), "\t", [.control, .shift])

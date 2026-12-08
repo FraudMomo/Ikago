@@ -60,7 +60,7 @@ enum FeatureBatchChecks {
         let json = try? BrowserSecurity.trackerJSON(exceptions: ["youtube.com"])
         check(json?.contains("unless-top-url") == true && json?.contains("youtube") == true, "site recovery excludes top origin from built-in tracker rules")
         check(state.browserPreferences.pageIntelligence != true, "page AI remains opt-in")
-        for (label, passed) in NotesPage.storageChecksForTests(state) { check(passed, label) }
+        for (label, passed) in NotesChecks.storage(state) { check(passed, label) }
 
         state.sidebarVisible = true
         state.browserPreferences.sidebarCompact = false

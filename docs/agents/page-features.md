@@ -94,6 +94,39 @@ A map of the features around the page. Each one works on both engines unless it 
     build reads `IKAGO_HOME_PHOTO_BASE` to point everything at it. `parserfuzzchecks` covers the answer, the HTML and
     `Retry-After`.
 
+## Notes
+
+One model (`Note`, `Browser/Notes/`): a card on the board, a quick note and a post-it stuck on a site are the same note,
+told apart by optional fields (`space`, `url`/`title`, `sticky`). `NotesStore` (one per profile, a throwaway one per
+private window) holds them and saves `Notes.sealed` through `SealedStorage` 350 ms after a change; `NoteFile` is the
+format (JSON starting `{"notes":`, written sorted) and also reads the older file, which was one block of plain text:
+that loads as one note (`NoteFile.legacyID`) and the file stays as it was until something changes. A damaged file of
+the new format throws (the store shows Retry and stays read-only), never read as the old text. Every `Note` field
+decodes as optional, and sticky numbers are clamped (`StickyPlacement.checked`); `parserfuzzchecks` has a seed.
+
+- **Notes page** (`ikago://notes`, `UI/Pages/Notes/`): a normal tab (one per Space, `openPage`), not an overlay. It opens
+  on its tab's Space (`NoteFilter.space`: that Space's notes plus notes with no Space); "All Spaces" shows the rest.
+  `NoteFilter` is the whole filter (Space, site, `#tag`, search words) and is what the checks drive. Tags are words
+  starting `#` (`Note.tags`); links and tags in a card are links (`NoteText`, tags use the `ikago-note-tag` scheme).
+  Spaces' menus (`SpaceContextMenu`, `SpaceMenu`) have Notes in This Space (`openNotes(in:)`).
+- **Sticky notes** (`StickyNotesLayer` overlays the page card in `BrowserRootView.pageView`, above both engines; never in
+  the page's DOM): matched per origin, or per exact page (`StickyPlacement.wholeSite`, `Note.isStuck`). The place is two
+  fractions of the room the page area leaves the note (`StickyLayout`), so it survives resizes; collapsed, it is a tab on
+  the nearer edge. The layer draws and catches nothing itself: only a note's own shape (`contentShape`) takes the pointer
+  (`noteschecks` hit-tests beside and inside it). ⌥⇧⌘J (Stick Note on This Site) makes one and gives it the keyboard
+  (`ChromeModel.focusStickyID`).
+- **Quick note** (⌃⌘J, `QuickNoteCard`, `ChromeModel.quickNote`): a post-it like the stuck notes (their paper, colored
+  top strip and buttons), never a card. Dragged by its strip within the window; where it was left
+  (`ChromeModel.quickNoteOffset`) is where it opens next. Its whole shape takes the pointer (`overlayhoverchecks` covers
+  it and a stuck note). Nothing is saved until something is typed; it then follows every edit; Esc (`onKeyPress`)
+  closes it and an empty one is dropped. It records the page's address without its fragment, the title and the Space. Its foot shows the linked page and
+  Unlink / Link to Page; unlinked, it keeps no address (the saved note follows). Its placeholder sits where a
+  `TextEditor` draws its first line (`NoteColor.editorInset`).
+- **The Notes menu** (beside Bookmarks): Quick Note, Stick Note on This Site, Show All Notes. They were in History,
+  where nobody looked for things they keep.
+- Notes in a private window stay in memory (`NotesStore.closePrivate`), stuck notes included.
+- Known limit: in split view a sticky note is placed over the whole page area, not over one pane.
+
 ## Agent tools
 
 How the agent tools (`Agent/AgentTools`, the page script in `AgentPage*.swift`) answer, built for the fewest turns and

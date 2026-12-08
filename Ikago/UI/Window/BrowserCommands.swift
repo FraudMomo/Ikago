@@ -38,8 +38,13 @@ protocol BrowserCommands: AnyObject {
     func stopCapture(_ id: String, microphone: Bool)
     func splitWith(_ id: String)
     func togglePageAssistant()
+    /// Gives the keyboard back to the page in front.
+    func focusPage()
+    func closeQuickNote()
     func showSettings()
     func openPage(_ page: InternalPage)
+    /// The Notes page of a Space (its notes first), opened in that Space.
+    func openNotes(in space: UUID)
     func showTabHover(_ id: String, anchor: CGRect)
     func hideTabHover(_ id: String)
     var peekContent: NSView? { get }

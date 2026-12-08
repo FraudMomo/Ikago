@@ -82,7 +82,9 @@ extension PaletteAction {
         .init("clearData", "Clear Website Data…", "xmark.bin", "", "delete remove erase clear cookies cache website data sign out", "openSettingsCategory:", argument: "security"),
         .init("downloads", "Downloads", "arrow.down.circle", "⌥⌘L", "downloads files", "showDownloads:"),
         .init("bookmarks", "Bookmarks", "book", "", "bookmarks saved", "showBookmarks:"),
-        .init("notes", "Notes", "note.text", "", "notes write", "showNotes:"),
+        .init("notes", "Notes", "note.text", "⌥⌘J", "notes write", "showNotes:"),
+        .init("quickNote", "Quick Note", "square.and.pencil", "⌃⌘J", "note jot write quick scratch", "showQuickNote:"),
+        .init("stickyNote", "Stick Note on This Site", "pin", "⌥⇧⌘J", "note sticky post-it pin site page write", "stickNoteOnSite:"),
         .init("performance", "Performance", "gauge.with.dots.needle.33percent", "", "memory cpu performance task manager", "showPerformance:"),
         .init("settings", "Settings", "gearshape", "⌘,", "preferences settings options", "showIkagoSettings:"),
     ]

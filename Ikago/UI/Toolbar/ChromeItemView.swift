@@ -41,7 +41,7 @@ struct ChromeItemView: View {
         case .menu: BrowserMenuButton(state: state, colors: colors, size: size, commands: commands)
         case .assistant:
             if state.browserPreferences.pageIntelligence == true { button(help: "Ask this page") { commands?.togglePageAssistant() } }
-        case .notes: button(help: "Notes") { commands?.openPage(.notes) }
+        case .notes: button(help: "Notes (⌥⌘J)") { commands?.openPage(.notes) }
         case .share:
             if let tab, AddressResolver.isWebURL(tab.url), let url = URL(string: tab.url) {
                 ShareLink(item: url) {
@@ -130,6 +130,7 @@ struct SpaceMenu: View {
             }
             Divider()
             MenuButton("New Space…", MenuSymbol.newSpace) { commands?.newSpace() }
+            MenuButton("Notes in “\(state.activeSpace.name)”", MenuSymbol.notes) { commands?.openNotes(in: state.activeSpaceID) }
             MenuButton("Edit “\(state.activeSpace.name)”…", MenuSymbol.rename) { commands?.editSpace(state.activeSpaceID) }
             MenuButton("Manage Spaces…", MenuSymbol.manageSpaces) { commands?.manageSpaces() }
         } label: {

@@ -311,6 +311,7 @@ extension BrowserWindowController: BrowserCommands, NSMenuItemValidation {
         case #selector(translatePage(_:)):
             item.title = activeController?.translation != nil ? "Show Original" : "Translate Page"
             return activeController?.isStarted == true && AddressResolver.isWebURL(activeController?.page?.currentURL ?? "")
+        case #selector(stickNoteOnSite(_:)): return tab.map { Note.origin(of: $0.url) != nil } == true
         case #selector(askThisPage(_:)): return state.browserPreferences.pageIntelligence == true
         case #selector(showWhatsNew(_:)): return WhatsNew.shared.notes != nil
         case #selector(togglePerformanceStats(_:)):

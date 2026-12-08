@@ -14,14 +14,15 @@ enum InteractionRefinementChecks {
         func settle() async { try? await Task.sleep(for: .milliseconds(450)) }
         defer {
             browser.closePeek(); browser.chrome.textPrompt?.finish(nil)
-            browser.chrome.showNotes = false; browser.chrome.showPageAssistant = false
+            browser.chrome.showPageAssistant = false
             state.apply(saved)
         }
         browser.dismissCommandPalette()
         let count = state.tabs.count
         browser.openPage(.notes)
-        check(browser.chrome.showNotes && state.tabs.count == count, "Notes opens as an overlay without creating a tab")
-        browser.chrome.showNotes = false
+        check(state.tabs.count == count + 1 && state.activeTab?.url == InternalPage.notes.url, "Notes opens as a page in a tab of its own")
+        browser.openPage(.notes)
+        check(state.tabs.count == count + 1, "opening Notes again shows the tab it has")
         state.createFolder(named: "Rename fixture", with: nil)
         if let folder = state.spaceFolders.last {
             browser.renameFolder(folder.id); await settle()

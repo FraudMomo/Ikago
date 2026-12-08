@@ -160,6 +160,7 @@ struct SpaceContextMenu: View {
     var body: some View {
         MenuButton("New Space…", MenuSymbol.newSpace) { commands?.newSpace() }
         Divider()
+        MenuButton("Notes in This Space", MenuSymbol.notes) { commands?.openNotes(in: space.id) }
         MenuButton("Edit Space…", MenuSymbol.rename) { commands?.editSpace(space.id) }
         if !managing { MenuButton("Manage Spaces…", MenuSymbol.manageSpaces) { commands?.manageSpaces() } }
         Section("Logins and Cookies") {

@@ -51,6 +51,12 @@ enum ParserFuzzChecks {
         _ = HomePhotoBackoff.retryAfter("99999999999999999999999")
         print("IKTEST parserfuzz PASS photo answer numbers past every integer type don't end Ikago")
 
+        // The notes file: sealed notes with stuck places, and its numbers past what a page area can hold.
+        let notesFile = Data(#"{"notes":[{"color":"pink","created":1700000000,"id":"a","modified":1700000001,"space":"S","sticky":{"collapsed":false,"wholeSite":true,"x":0.5,"y":0.25},"text":"Note #tag https://a.test","title":"A","url":"https://a.test/x"}],"version":2}"#.utf8)
+        let notesHuge = Data(#"{"notes":[{"created":1e300,"id":"a","modified":-1e300,"sticky":{"x":1e300,"y":-1e300},"text":"x"}],"version":2}"#.utf8)
+        _ = try? NoteFile.decode(notesHuge)
+        print("IKTEST parserfuzz PASS notes file numbers past what a page holds don't end Ikago")
+
         // The live folders' readers: a feed, an Atom feed, GitHub's answer, a page naming a feed, and dates, past every limit.
         let feed = Data(#"<?xml version="1.0"?><rss version="2.0"><channel><title>T</title><item><title>A &amp; B</title><link>/a</link><guid>g</guid><pubDate>Wed, 01 May 2024 12:30:00 +0200</pubDate></item><item><title><![CDATA[C]]></title><link>https://a.test/c</link></item></channel></rss>"#.utf8)
         let atom = Data(#"<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>E</title><id>i</id><link rel="alternate" href="/e"/><updated>2024-05-01T10:30:00.5+02:00</updated></entry></feed>"#.utf8)
@@ -76,6 +82,7 @@ enum ParserFuzzChecks {
             _ = try? ZipArchive.read(mutate(zip, &rng))
             _ = try? PasswordImport.parse(String(decoding: mutate(Data(csvText.utf8), &rng), as: UTF8.self))
             _ = HomePhotoSource.parse(mutate(photoAnswer, &rng), endpoints: photoEndpoints)
+            _ = try? NoteFile.decode(mutate(notesFile, &rng))
             _ = LiveFeedParser.parse(mutate(feed, &rng), base: feedBase)
             _ = LiveFeedParser.parse(mutate(atom, &rng), base: feedBase)
             _ = GitHubSearch.parse(mutate(search, &rng))
@@ -86,7 +93,6 @@ enum ParserFuzzChecks {
             _ = HomePhotoBackoff.retryAfter(String(decoding: mutate(Data("Wed, 21 Oct 2015 07:28:00 GMT".utf8), &rng), as: UTF8.self))
             alive += 1
         }
-        print("IKTEST parserfuzz PASS \(alive) rounds of corrupted session, archive, bookmark, history, cookie, password, extension and photo-answer files")
         print("IKTEST parserfuzz PASS \(alive) rounds of corrupted session, archive, bookmark, history, cookie, password, extension, photo-answer, notes and live folder feed files")
         // The seeds themselves must still parse, or the fuzz would only be testing the first check.
         let seedsParse = files.allSatisfy { name, data in
@@ -95,6 +101,7 @@ enum ParserFuzzChecks {
             return (try? ImportFileParser.read(url, chromiumGroupNamespace: "fuzz")) != nil
         } && ((try? ImportFileParser.safariCookies(cookieFile))?.isEmpty == false)
           && (try? CRXVerifier.verifiedArchive(crx.data, id: crx.id, requirePublisher: false)) != nil
+          && (try? NoteFile.decode(notesFile))?.first?.sticky?.y == 0.25
           && (try? HomePhotoSource.parse(photoAnswer, endpoints: photoEndpoints).get())?.candidates.count == 1
           && LiveFeedParser.parse(feed, base: feedBase)?.count == 2 && LiveFeedParser.parse(atom, base: feedBase)?.count == 1
           && GitHubSearch.parse(search)?.count == 1 && LiveFeedDiscovery.feedURL(inHTML: linkPage, page: feedBase) != nil

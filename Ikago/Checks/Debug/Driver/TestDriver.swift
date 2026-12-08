@@ -476,6 +476,8 @@ enum TestDriver {
                 print("IKTEST popovershot none")
             }
         case "closeagents": if let id = state.agentsFolder?.id { c.hideGroup(id) }
+        case "quicknote": c.showQuickNote(nil)  // opens the quick note, or closes it
+        case "typefocused": (c.window?.firstResponder as? NSTextView)?.insertText(arg, replacementRange: NSRange(location: NSNotFound, length: 0))  // <text>: typed into the focused text view (a note, a field)
         case "windowshot":  // <png>: the window as it appears on screen, glass and pages included
             if let window = c.window, let content = window.contentView { _ = PeekShot.measure(content, window: window, save: arg) }
         case "viewshot":  // <png>: the window's views drawn into an image by AppKit itself, so it works on a locked screen (no glass, no web content)

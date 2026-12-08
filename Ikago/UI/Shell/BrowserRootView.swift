@@ -24,14 +24,6 @@ struct BrowserRootView: View {
             RailWideLayers(state: state, chrome: chrome, palette: palette, commands: commands)
             overlays
             IntegratedEditors(state: state, chrome: chrome, commands: commands)
-            if chrome.showNotes {
-                Color.black.opacity(0.1).onTapGesture { chrome.showNotes = false }
-                NotesPage(state: state).frame(maxWidth: 640, maxHeight: 540)
-                    .modalSurface(state.palette)
-                    .overlay(alignment: .topTrailing) { ModalCloseButton(colors: state.palette, action: { chrome.showNotes = false }).padding(18) }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity).transition(.opacity.combined(with: .scale(scale: 0.98)))
-                    .onExitCommand { chrome.showNotes = false }
-            }
             if chrome.showSiteInfo { SiteInfoOverlay(state: state, chrome: chrome, commands: commands) }
             if chrome.showSavePage {
                 ModalBackdrop(isDark: state.isDark).onTapGesture { chrome.showSavePage = false }
@@ -186,7 +178,7 @@ struct BrowserRootView: View {
         // The update went (installed, cancelled, or Sparkle put it away): its notes go with it.
         .onChange(of: AppUpdates.shared.prompt.phase == nil) { _, gone in if gone { chrome.showsUpdateNotes = false } }
         .animation(reduceMotion ? nil : .ikago, value: chrome.showsUpdateNotes)
-        .animation(reduceMotion ? nil : .ikago, value: chrome.showNotes)
+        .animation(reduceMotion ? nil : .ikago, value: chrome.quickNote?.id)
         .animation(reduceMotion ? nil : .ikago, value: chrome.showClearData)
         .animation(reduceMotion ? nil : .ikago, value: chrome.showSavePage)
         .animation(reduceMotion ? nil : .ikagoQuick, value: chrome.showSiteInfo)
@@ -279,6 +271,7 @@ struct BrowserRootView: View {
             .anchorPreference(key: DownloadsAnchorKey.self, value: .bounds) { DownloadAnchors(page: $0) }
             .recordLayout("content")
             .overlay { SplitDropOverlay(state: state, chrome: chrome) }
+            .overlay { StickyNotesLayer(state: state, chrome: chrome, commands: commands) }
             .overlay(alignment: .bottom) { agentBar }
     }
 
@@ -318,6 +311,17 @@ struct BrowserRootView: View {
                 .padding(.top, 64)
                 .padding(.leading, pageLeadingOffset)
                 .transition(.scale(scale: 0.96, anchor: .top).combined(with: .opacity))
+        }
+        // The quick note, opening centred on the page under the bars, where it may be dragged within the window.
+        if let session = chrome.quickNote {
+            GeometryReader { room in
+                QuickNoteCard(session: session, state: state, chrome: chrome, area: room.size, commands: commands)
+                    .id(session.id)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .padding(.top, QuickNoteCard.top)
+            }
+            .padding(.leading, pageLeadingOffset)
+            .transition(.scale(scale: 0.96, anchor: .top).combined(with: .opacity))
         }
         // Over Ikago Home the command bar is the page's own search field (`HomePage`).
         if chrome.showPalette && !(state.activeTabIsHome && palette.docksInHome) {

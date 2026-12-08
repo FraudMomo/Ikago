@@ -26,6 +26,7 @@ enum MenuSymbol {
     static let moveDown = "arrow.down"
     static let newSpace = "plus.square.on.square"
     static let manageSpaces = "square.stack"
+    static let notes = "note.text"
     static let collapseSpaces = "ellipsis"
     static let showSpaces = "circle.grid.3x3"
     // Split view

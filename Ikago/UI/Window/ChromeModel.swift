@@ -23,7 +23,11 @@ final class ChromeModel {
     var spaceSubmitRequest = 0
     /// Manage Spaces (`ManageSpacesCard`). It steps aside while a Space's own sheet is open over it, and comes back after.
     var showManageSpaces = false
-    var showNotes = false
+    /// The quick note over the page (`QuickNoteCard`), and the sticky note that should take the keyboard next.
+    var quickNote: QuickNoteSession?
+    /// Where the quick note was dragged to, from its place centred under the bars; it opens there again.
+    var quickNoteOffset = CGSize.zero
+    var focusStickyID: String?
     /// Clear Browsing Data (`ClearDataSheet`), over the window.
     var showClearData = false
     /// Save Page's choices (`SavePageSheet`).

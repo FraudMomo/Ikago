@@ -17,7 +17,7 @@ struct InternalPageView: View {
             case .settings: SettingsPage(state: state, commands: commands)
             case .history: HistoryPage(state: state, commands: commands)
             case .downloads: DownloadsPage(colors: colors)
-            case .notes: NotesPage(state: state)
+            case .notes: NotesPage(state: state, commands: commands, tabID: tabID)
             case .welcome: WelcomePage(state: state, commands: commands, tabID: tabID)
             case .home: HomePage(state: state, commands: commands, tabID: tabID)
             }
@@ -38,6 +38,8 @@ struct PageScaffold<Content: View>: View {
     /// A `PageSection` title to scroll to, such as a Settings search result.
     var scrollTarget: String? = nil
     var settingsCategory: SettingsCategory? = nil
+    /// A wider column than the reading width, for a page that lays out a board.
+    var maxWidth: CGFloat? = nil
     /// Behind the page; the palette's page color when nil.
     var background: Color? = nil
     /// Scrolls the page while something is dragged near its top or bottom.
@@ -47,7 +49,7 @@ struct PageScaffold<Content: View>: View {
     var body: some View {
         GeometryReader { geometry in
             let inset: CGFloat = geometry.size.width < 480 ? 16 : 32
-            let width = max(0, min(settingsCategory == nil ? 680 : 700, geometry.size.width - inset * 2))
+            let width = max(0, min(maxWidth ?? (settingsCategory == nil ? 680 : 700), geometry.size.width - inset * 2))
             ScrollViewReader { proxy in
                 ScrollView(.vertical) {
                     VStack(alignment: .leading, spacing: settingsCategory == nil ? 28 : 18) {

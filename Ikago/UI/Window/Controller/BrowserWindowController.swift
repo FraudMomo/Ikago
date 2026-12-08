@@ -343,12 +343,12 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
         }
     }
 
-    /// Settings, History, Downloads: one tab per Space, reused when already open.
+    /// Settings, History, Downloads, Notes: one tab per Space, reused when already open (pinned or not).
     func openPage(_ page: InternalPage) {
-        if page == .notes { chrome.showNotes.toggle(); return }
+        let existing = state.spaceTabs.first { $0.url == page.url }
         chrome.showDownloads = false
         withAnimation(.ikago) {
-            if let existing = state.spaceTabs.first(where: { $0.url == page.url }) {
+            if let existing {
                 state.select(existing.id)
             } else {
                 state.newTab(url: page.url)
@@ -417,7 +417,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
         content.shutdown()
         pageWindowGrab?.stop()
         if state.isPrivate {
-            NotesPage.closePrivateNotes(state.privateProfileID)
+            NotesStore.closePrivate(state.privateProfileID)
             WebProfiles.forget(state.privateProfileID)
             (NSApp.delegate as? AppDelegate)?.privateWindowClosed(self)
         }

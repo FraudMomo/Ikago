@@ -44,6 +44,11 @@ enum OverlayHoverChecks {
                 browser.chrome.showWhatsNew = false
                 WhatsNew.shared.showSample(nil)
             }),
+            ("the quick note", { browser.showQuickNote(nil) }, { browser.closeQuickNote() }),
+            ("a note stuck on the site", { browser.stickNoteOnSite(nil) }, {
+                let store = NotesStore.store(for: browser.state)
+                for note in browser.state.activeTab.map({ store.stickies(on: $0.url) }) ?? [] { store.remove(note.id) }
+            }),
         ]
         for overlay in overlays {
             overlay.show()

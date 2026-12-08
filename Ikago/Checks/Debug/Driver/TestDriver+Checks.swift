@@ -17,6 +17,9 @@ extension TestDriver {
         case "livefolderchecks": await LiveFolderChecks.run(c, base: arg)  // <fixture server address>/live-folders
         case "livefolderdemo": await LiveFolderChecks.demo(c, base: arg)  // <fixture server address>/live-folders: a feed folder, a GitHub one and a failing one, for windowshots
         case "livefoldersheet": LiveFolderChecks.sheet(c, edit: arg == "edit")  // the Live Folder sheet: new, or Edit Source of the GitHub folder
+        case "noteschecks": await NotesChecks.run(c, base: arg)  // <fixture server address>
+        case "notesdemo": NotesChecks.seed(c)  // notes on a board, and two stuck on the page in front, for screenshots
+        case "quicknotedemo": await NotesChecks.quickDemo(c, text: arg)  // <text>: the quick note, written in
         case "outlinechecks": OutlineChecks.run(c)
         case "outlinedragchecks": await OutlineDragChecks.run(c)
         case "raildragchecks": await OutlineDragChecks.run(c, rail: true)
