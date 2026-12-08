@@ -19,6 +19,9 @@ SVG
 cat > "$work/fixtures/find.html" <<'HTML'
 <!doctype html><title>Find fixture</title><p>apple banana Apple</p><p>pineapple</p><div style="height:3000px"></div><p>apple at the end</p>
 HTML
+cat > "$work/fixtures/unread.html" <<'HTML'
+<!doctype html><title>Test</title><p>Unread badge fixture</p>
+HTML
 cat > "$work/fixtures/focus.html" <<'HTML'
 <!doctype html><title>New tab focus fixture</title><input id="site-focus" autofocus><script>addEventListener('load', () => setTimeout(() => document.getElementById('site-focus').focus(), 100));</script>
 HTML
@@ -84,7 +87,7 @@ run_checks() {
     fi
 }
 IKAGO_TEST_MODE=1 IKAGO_TEST_AUTO_APPROVE=1 IKAGO_TEST_PROFILE="$work/profile" \
-IKAGO_TEST_ACTIONS="open:http://127.0.0.1:$port/;wait:2;new:http://127.0.0.1:$port/?second;wait:2;chromechecks;featurechecks;importchecks;storebridgechecks;downloadchecks:http://127.0.0.1:$port;tabanimationchecks;securitychecks:http://127.0.0.1:$port;privacychecks:http://127.0.0.1:$port;defaultbrowserchecks;autocompletechecks;addresstypingchecks;safariscanchecks;shiftpeekchecks:http://127.0.0.1:$port;pagegrabchecks:http://127.0.0.1:$port;extensionaccesschecks:http://127.0.0.1:$port;tabplacementchecks;railhoverchecks;edgepeekchecks;permissionchecks;tabrowscrollchecks;findchecks:http://127.0.0.1:$port;sidebarmotionchecks:http://127.0.0.1:$port;spacemovechecks;chromiumremovalchecks;parserfuzzchecks;mediaparserchecks;importexportchecks;topbargroupchecks;startpagechecks;nestedgroupchecks;outlinechecks;outlinedragchecks;raildragchecks;outlinedropchecks;raildropchecks;outlinestresschecks;railstresschecks;pinsabovegridchecks;chromelayoutchecks;shortcutchecks;middleclickchecks:http://127.0.0.1:$port;passwordautofillchecks:http://127.0.0.1:$port;agentchecks:http://127.0.0.1:$port;agentgroupchecks:http://127.0.0.1:$port;passwordsavechecks:http://127.0.0.1:$port;passwordstrongchecks:http://127.0.0.1:$port;autofillchecks:http://127.0.0.1:$port;pagetoolchecks:http://127.0.0.1:$port;newtabfocuschecks:http://127.0.0.1:$port;applinkchecks:http://127.0.0.1:$port;homephotochecks:http://127.0.0.1:$port/home-photo;sizingchecks;hiddenreachchecks;transitionchecks;overlayhoverchecks;pagekeychecks;quit" \
+IKAGO_TEST_ACTIONS="open:http://127.0.0.1:$port/;wait:2;new:http://127.0.0.1:$port/?second;wait:2;chromechecks;featurechecks;importchecks;storebridgechecks;downloadchecks:http://127.0.0.1:$port;tabanimationchecks;securitychecks:http://127.0.0.1:$port;privacychecks:http://127.0.0.1:$port;defaultbrowserchecks;autocompletechecks;addresstypingchecks;safariscanchecks;shiftpeekchecks:http://127.0.0.1:$port;pagegrabchecks:http://127.0.0.1:$port;extensionaccesschecks:http://127.0.0.1:$port;tabplacementchecks;attentionchecks:http://127.0.0.1:$port;railhoverchecks;edgepeekchecks;permissionchecks;tabrowscrollchecks;findchecks:http://127.0.0.1:$port;sidebarmotionchecks:http://127.0.0.1:$port;spacemovechecks;chromiumremovalchecks;parserfuzzchecks;mediaparserchecks;importexportchecks;topbargroupchecks;startpagechecks;nestedgroupchecks;outlinechecks;outlinedragchecks;raildragchecks;outlinedropchecks;raildropchecks;outlinestresschecks;railstresschecks;pinsabovegridchecks;chromelayoutchecks;shortcutchecks;middleclickchecks:http://127.0.0.1:$port;passwordautofillchecks:http://127.0.0.1:$port;agentchecks:http://127.0.0.1:$port;agentgroupchecks:http://127.0.0.1:$port;passwordsavechecks:http://127.0.0.1:$port;passwordstrongchecks:http://127.0.0.1:$port;autofillchecks:http://127.0.0.1:$port;pagetoolchecks:http://127.0.0.1:$port;newtabfocuschecks:http://127.0.0.1:$port;applinkchecks:http://127.0.0.1:$port;homephotochecks:http://127.0.0.1:$port/home-photo;sizingchecks;hiddenreachchecks;transitionchecks;overlayhoverchecks;pagekeychecks;quit" \
     run_checks
 # Split fixtures exercise native pane controls in a separate window/profile so their
 # temporary tab/session state cannot influence the long-running chrome geometry fixtures.
@@ -143,6 +146,7 @@ if ! grep -q 'pinassistantchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'autocompletechecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'tabplacementchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'middleclickchecks PASS failures=0' "$work/checks.log" \
+    || ! grep -q 'attentionchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'passwordautofillchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'pagegrabchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'passwordsavechecks PASS failures=0' "$work/checks.log" \

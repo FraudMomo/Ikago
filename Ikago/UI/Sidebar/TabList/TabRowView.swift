@@ -100,9 +100,11 @@ struct TabRowView: View {
     weak var commands: BrowserCommands?
     var namedRail = false
     @State private var hovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let _ = RenderProbe.hit("TabRowView")
+        let news = tab.attention.visible(whileActive: isActive)
         HStack(spacing: 9) {
             ZStack {
                 FaviconView(tab: tab)
@@ -119,6 +121,10 @@ struct TabRowView: View {
             Spacer(minLength: 4)
             if tab.isUnloaded { SleepingTabIcon(colors: colors) }
             TabMediaIndicators(tab: tab, colors: colors, commands: commands)
+            if news != .none {
+                AttentionBadge(attention: news).recordLayout("attention-list-\(tab.id)")
+                    .transition(reduceMotion ? .opacity : .scale(scale: 0.4).combined(with: .opacity))
+            }
             if hovering {
                 Button { withAnimation(.ikago) { commands?.closeTab(tab.id) } } label: {
                     Image(systemName: "xmark")
@@ -133,6 +139,7 @@ struct TabRowView: View {
                 .transition(.opacity.combined(with: .scale(scale: 0.7)))
             }
         }
+        .animation(reduceMotion ? nil : .ikagoQuick, value: news)
         .font(.system(size: 13, weight: isActive ? .medium : .regular))
         .padding(.leading, namedRail ? 0 : 10)
         .padding(.trailing, 10)

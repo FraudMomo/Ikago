@@ -183,6 +183,7 @@ struct SidebarTopTabs: View {
         let active = tab.id == state.activeTabID
         return AttachedTab(width: Self.pinnedWidth, active: active, colors: colors, style: TabRowStyle(state)) { _ in
             FaviconView(tab: tab, size: 15).opacity(tab.isUnloaded && !active ? 0.6 : 1)
+                .attentionCorner(tab, active: active, surface: "top")
         }
         .tabSelectionTint(chrome.selectedTabIDs.contains(tab.id), colors: colors)
         .tabNumber(tab.id, state: state, chrome: chrome, colors: colors, alignment: .topTrailing,
@@ -328,8 +329,10 @@ private struct AttachedTabLabel: View {
     let colors: Palette
     weak var commands: BrowserCommands?
     let close: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        let news = tab.attention.visible(whileActive: active)
         HStack(spacing: 8) {
             ZStack {
                 FaviconView(tab: tab, size: 14).opacity(tab.isLoading ? 0.35 : 1)
@@ -340,6 +343,10 @@ private struct AttachedTabLabel: View {
                 .fadeTruncated()
                 .frame(maxWidth: .infinity, alignment: .leading)
             TabMediaIndicators(tab: tab, colors: colors, commands: commands)
+            if news != .none {
+                AttentionBadge(attention: news).recordLayout("attention-top-\(tab.id)")
+                    .transition(reduceMotion ? .opacity : .scale(scale: 0.4).combined(with: .opacity))
+            }
             // Resting tabs give the close button's room to their titles.
             if active || hovering {
                 Button(action: close) {
@@ -350,6 +357,7 @@ private struct AttachedTabLabel: View {
                 .help("Close Tab (⌘W)")
             }
         }
+        .animation(reduceMotion ? nil : .ikagoQuick, value: news)
         .foregroundStyle(active ? colors.text : colors.secondary)
         .padding(.leading, 12).padding(.trailing, active || hovering ? 7 : 12)
         .opacity(tab.isUnloaded && !active ? 0.6 : 1)

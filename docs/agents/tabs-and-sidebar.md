@@ -10,6 +10,18 @@
   front removes it for real, into `closed`, so ⌘⇧T restores it with its pin. Lists of groups read `listedFolders`; tab order for ⌃Tab is
   `orderedSidebarTabs` (the pin grid, then the sidebar's rows). Moves go through the model (`move`,
   `moveSidebarRows`, `placeFolder`), never by editing arrays in views.
+- **Attention (unread badges).** `TabItem.attention` is a `TabAttention`: none, a dot, or a count. It is runtime state,
+  never saved (except a live folder item's unread dot, below), and has two sources. The page's title (`TabAttention(title:)`, read in `BrowserState.updateTitle`) gives
+  a count from a leading "(3)" or "[3]", from "Inbox (12) - …" in a short table of mailbox words (so "Dune (2021) - …"
+  isn't mail), or a dot from a leading "* ", "! ", "• ". Only the first 160 characters are read and counts are capped
+  at 999, drawn "99+" past 99. A shown page's notification (`WebNotifications.deliver`, both engines) sets
+  `hasNotification` on a tab that isn't active: a dot only when the title gives nothing. The dot clears when the tab
+  becomes active (`activeTabID`'s `didSet`, so every way of selecting counts), or when a title count drops to zero.
+  Hibernating clears all of it (a stale title would lie). Views ask `attention.visible(whileActive:)`: counts always
+  show, a dot never on the tab being looked at. `AttentionBadge` (UI/Design) is the capsule or dot; rows draw it at
+  their trailing edge (`TabRowView`, Top Tabs' `AttachedTabLabel`), icon tiles at the favicon's corner
+  (`attentionCorner`: pinned grid, rail, pinned Top Tabs). Later features should read
+  `attention`, not the title (live folders' unread items are a third source). `attentionchecks` covers parsing and each layout.
 - **Sidebar rows.** `SidebarOutline` (`state.sidebarOutline`) is every row the sidebar can list, as a tree: the pinned
   rows above the essentials (`TabItem.pinAboveGrid`), the essentials' own row (`.essentials`: the grid, never moved), the block (pinned rows, and groups with the pins placed after them), the divider (the New Tab
   line), then loose tabs with groups among them. A group's rows are its groups, then its tabs; split tabs are one row.

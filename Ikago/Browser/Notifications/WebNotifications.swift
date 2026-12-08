@@ -3,8 +3,9 @@ import UserNotifications
 import WebKit
 
 /// Website notifications. A page's `Notification` (`NotificationShim`) asks; the site's saved choice decides (Ask,
-/// Allow or Block, in the site card and Settings). Allowed ones are delivered by macOS under the site's name, and
-/// clicking one brings its tab forward. Private windows never get any; Settings ▸ Notifications turns all of it off.
+/// Allow or Block, in the site card and Settings). Allowed ones are delivered by macOS under the site's name, mark a
+/// tab that isn't shown with a dot (`TabAttention`), and clicking one brings its tab forward. Private windows never
+/// get any; Settings ▸ Notifications turns all of it off.
 @MainActor
 final class WebNotifications: NSObject, UNUserNotificationCenterDelegate {
     static let shared = WebNotifications()
@@ -77,6 +78,7 @@ final class WebNotifications: NSObject, UNUserNotificationCenterDelegate {
     private func deliver(_ message: [String: Any], id: Int, host: String, controller: TabController) {
         let title = String((message["title"] as? String ?? "").prefix(256))
         guard !title.isEmpty || message["body"] != nil else { return }
+        controller.tab.noteNotification(whileActive: controller.browserState?.activeTabID == controller.tab.id)
         let content = UNMutableNotificationContent()
         content.title = title.isEmpty ? host : title
         content.subtitle = title.isEmpty ? "" : host

@@ -21,11 +21,13 @@ struct PinnedTabsGrid: View {
                     let active = tab.id == state.activeTabID
                     Button { TabClick.handle(tab, state: state, chrome: chrome, commands: commands) { withAnimation(.ikago) { state.select(tab.id) }; onSelection?() } } label: {
                         FaviconView(tab: tab, size: 18)
+                            .attentionCorner(tab, active: active, surface: "grid")
                             .frame(maxWidth: .infinity)
                             .frame(height: 42)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(tab.spokenTitle)
                     .recordLayout("grid-tab-\(tab.id)")
                     .overlay(alignment: .bottomTrailing) {
                         TabAudioButton(tab: tab, colors: colors, commands: commands)

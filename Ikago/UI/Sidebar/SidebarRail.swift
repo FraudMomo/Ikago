@@ -375,6 +375,7 @@ struct SidebarRail: View {
                             weight: active ? .medium : .regular, dimmed: tab.isUnloaded && !active) {
             RailMagnifyIcon(kind: .tab(tab.id), iconSize: essential ? 18 : 16) { size in FaviconView(tab: tab, size: size) }
                 .opacity(tab.isUnloaded && !active ? 0.55 : 1)
+                .attentionCorner(tab, active: active, surface: "rail")
                 .frame(width: 36, height: 36)
         }
             .frame(height: 36)
@@ -401,7 +402,7 @@ struct SidebarRail: View {
                 .modifier(RailTileHover(colors: colors, quiet: quietHover))
                 .modifier(RailTileExtras(tab: tab, colors: colors, magnified: magnified, named: namedWidth != nil, state: state, commands: commands))
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel(tab.displayTitle)
+                .accessibilityLabel(tab.spokenTitle)
                 .accessibilityAddTraits(.isButton)
         } else {
             Button { if NSEvent.modifierFlags.contains(.option) { commands?.peekTab(tab.id) } else { state.select(tab.id) } } label: { face }

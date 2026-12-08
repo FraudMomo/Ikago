@@ -10,7 +10,16 @@ final class BrowserState {
     /// `tabs` by ID (the first tab with each ID, like a linear search), rebuilt whenever `tabs` changes.
     @ObservationIgnored private var tabsByID: [String: TabItem] = [:]
     var themeEditingSpaceID: UUID?
-    var activeTabID: String?
+    /// Looking at a tab answers its notification dot.
+    var activeTabID: String? {
+        didSet {
+            guard !isPreview, activeTabID != oldValue else { return }
+            // Leaving a tab is using it until now, like arriving at one.
+            oldValue.flatMap { tab($0) }?.lastUsed = Date()
+            guard let id = activeTabID, let tab = tab(id) else { return }
+            tab.markSeen(); tab.markOpened(); tab.lastUsed = Date()
+        }
+    }
     var closed: [SavedTab] = []
     var history: [Visit] = [] { didSet { knownSitesGeneration &+= 1 } }
     /// Tabs whose next committed visit was typed (or chosen) in the address field.
@@ -307,7 +316,9 @@ final class BrowserState {
     func updateTitle(tabID: String, title: String) {
         let title = String(title.prefix(2048))
         // Pages report their title often; an unchanged one rewrites nothing and saves nothing.
-        guard let tab = tab(tabID), tab.title != title else { return }
+        guard let tab = tab(tabID) else { return }
+        tab.readTitleAttention(title)
+        guard tab.title != title else { return }
         tab.title = title
         if let i = history.firstIndex(where: { $0.url == tab.url }) { history[i].title = tab.title }
         scheduleSave()

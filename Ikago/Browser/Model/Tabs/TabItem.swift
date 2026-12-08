@@ -35,7 +35,8 @@ final class TabItem: Identifiable {
     var themeColor: NSColor?
     var hasLivePage = false
     var isUnloaded: Bool { isHibernating || (!hasLivePage && InternalPage(url: url) == nil) }
-    var isHibernating = false
+    /// A page that is gone says nothing new: its last title's count would be stale.
+    var isHibernating = false { didSet { if isHibernating { clearAttention() } } }
     /// The engine showing this tab's page now (per-site engines can differ from the default).
     var engine: BrowserEngine?
     var isLoading = false
@@ -50,7 +51,14 @@ final class TabItem: Identifiable {
     var microphoneActive = false
     var cameraMuted = false
     var microphoneMuted = false
-    /// A pinned tab's page changed its title while in the background (a new message, a finished job):
+    /// What the page's title says is new (`TabAttention(title:)`) and whether a notification came while another tab
+    /// was shown. Runtime only. `attention` is what the tab's views draw.
+    private(set) var titleAttention = TabAttention.none
+    private(set) var hasNotification = false
+    var attention: TabAttention {
+        titleAttention != .none ? titleAttention : hasNotification ? .dot : .none
+    }
+
     var loadError: String?
     /// WebKit's `hasOnlySecureContent`: false when an HTTPS page also loaded HTTP content.
     var hasOnlySecureContent = true
@@ -65,12 +73,39 @@ final class TabItem: Identifiable {
         self.folderID = folderID
     }
 
+    /// The page reported `title`. A count that drops to zero means it was read, which ends a notification's dot too.
+    func readTitleAttention(_ title: String) {
+        let next = TabAttention(title: title)
+        guard next != titleAttention else { return }
+        if next == .none { hasNotification = false }
+        titleAttention = next
+    }
+
+    /// The page posted a notification: a dot if this tab isn't the one being looked at. Selecting the tab clears it.
+    func noteNotification(whileActive active: Bool) {
+        if !active && !hasNotification { hasNotification = true }
+    }
+
+    /// The tab was selected: what its dot said has been seen.
+    func markSeen() {
+        if hasNotification { hasNotification = false }
+    }
+
+    /// Hibernating: a stale title or notification would lie. A watched page's change doesn't go stale, so it stays.
+    func clearAttention() {
+        titleAttention = .none
+        if hasNotification { hasNotification = false }
+    }
+
     var displayTitle: String {
         if let page = InternalPage(url: url) { return page.title }
         if !title.isEmpty { return title }
         if AddressResolver.isLocalFileURL(url), let file = URL(string: url) { return file.lastPathComponent }
         return AddressResolver.hostname(url).isEmpty ? "New Tab" : AddressResolver.hostname(url)
     }
+
+    /// The title as VoiceOver reads it, with what is new ("Inbox, 3 unread").
+    var spokenTitle: String { attention.spokenLabel.map { "\(displayTitle), \($0)" } ?? displayTitle }
 
     /// What the address field shows: the site, or the title for Ikago and extension pages.
     var addressLabel: String {
