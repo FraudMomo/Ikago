@@ -122,15 +122,17 @@ struct ExtensionAccessCard: View {
                 if let only { ExtensionIcon(image: only.icon, size: 20) } else { CardSymbol(name: "puzzlepiece.extension", colors: colors) }
             }
             if let only {
-                CardActions {
-                    Button("Don’t Allow") { choose(.never, only) }.buttonStyle(InkButtonStyle(colors: colors))
-                    Button("For One Day") { choose(.oneDay, only) }.buttonStyle(InkButtonStyle(colors: colors))
-                        .help("Allow it on this website until tomorrow")
-                    Button("Always Allow") { choose(.always, only) }.buttonStyle(InkButtonStyle(colors: colors, prominent: true))
+                // Four choices in two even rows, so none is cut short; Always Allow sits where the default goes.
+                Grid(horizontalSpacing: 8, verticalSpacing: 8) {
+                    GridRow {
+                        choice("Don’t Allow", help: "Never run it on this website") { choose(.never, only) }
+                        choice("For One Day", help: "Allow it on this website until tomorrow") { choose(.oneDay, only) }
+                    }
+                    GridRow {
+                        choice("Every Website", help: "Allow it on every website, now and later") { choose(.everySite, only) }
+                        choice("Always Allow", help: "Always allow it on \(offer.site)", prominent: true) { choose(.always, only) }
+                    }
                 }
-                CardActions {
-                    Button("Allow on every website") { choose(.everySite, only) }.buttonStyle(CardLinkButtonStyle(colors: colors))
-                } trailing: { EmptyView() }
             } else {
                 VStack(spacing: 0) {
                     ForEach(Array(offer.extensions.enumerated()), id: \.element.id) { index, ext in
@@ -166,7 +168,14 @@ struct ExtensionAccessCard: View {
 
     private var subtitle: String {
         guard only != nil else { return "Choose for each one. Until you do, they don’t run on this website." }
-        return "It wants to read and change this website. It won’t run here until you allow it."
+        return "It can read and change this website once you allow it."
+    }
+
+    /// One of the four choices, filling its half of the row.
+    private func choice(_ title: String, help: String, prominent: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Text(title).frame(maxWidth: .infinity) }
+            .buttonStyle(InkButtonStyle(colors: colors, prominent: prominent))
+            .help(help)
     }
 
     private func choose(_ choice: ExtensionAccess.Choice, _ ext: ExtensionDescriptor) {

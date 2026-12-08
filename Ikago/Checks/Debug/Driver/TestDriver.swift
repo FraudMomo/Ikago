@@ -652,6 +652,16 @@ enum TestDriver {
                                                     charactersIgnoringModifiers: "\t", isARepeat: false, keyCode: 48) { window.sendEvent(event) }
                 }
             }
+        case "extensionaccesscard":  // <png>: the card an extension's first visit shows (one extension), captured with the window
+            if let content = c.window?.contentView {
+                let ext = ExtensionDescriptor(key: "check", name: "uBlock Origin Lite", engine: .webkit,
+                                              icon: NSImage(systemSymbolName: "shield.lefthalf.filled", accessibilityDescription: nil),
+                                              patterns: ["<all_urls>"], abilities: [])
+                c.chrome.extensionAccessOffer = ExtensionAccessOffer(site: "chatgpt.com", extensions: [ext])
+                try? await Task.sleep(for: .milliseconds(800))
+                print("IKTEST extensionaccesscard \(PeekShot.measure(content, window: c.window, save: arg))")
+                c.chrome.extensionAccessOffer = nil
+            }
         case "passwordlist":  // <png>: the login list under a sample field over the current page, captured with the window
             if let window = c.window, let content = window.contentView {
                 let logins = ["sam@example.com", "work@example.com", "test.account"].map {
