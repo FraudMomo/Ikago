@@ -2,13 +2,15 @@ import Foundation
 
 // MARK: - Favicon
 extension TabController {
-    func webTab(_ page: WebTab, didFindFavicon url: URL?) {
+    func webTab(_ page: WebTab, didFindFavicon url: URL?, otherMode: URL?) {
         guard let url else { return }
-        let pageURL = tab.url, persist = !isPrivate
+        let pageURL = tab.url, persist = !isPrivate, dark = FaviconCache.shared.dark
         Task { [weak self, weak page] in
-            guard await FaviconCache.shared.image(for: url, persist: persist) != nil,
+            guard await FaviconCache.shared.image(for: url, persist: persist, dark: dark) != nil,
                   let self, let page, self.page === page, self.tab.url == pageURL else { return }
-            _ = await FaviconCache.shared.image(pageURL: pageURL, iconURL: url, persist: persist)
+            _ = await FaviconCache.shared.image(pageURL: pageURL, iconURL: url, persist: persist, dark: dark)
+            // The other mode's icon too, so a switch to light or dark shows it on tabs asleep by then.
+            if let otherMode { _ = await FaviconCache.shared.image(pageURL: pageURL, iconURL: otherMode, persist: persist, dark: !dark) }
             // Unchanged icon: nothing new for the tab, its bookmarks or the session.
             guard self.tab.faviconURL != url else { return }
             self.tab.faviconURL = url

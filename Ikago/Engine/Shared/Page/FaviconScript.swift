@@ -2,11 +2,12 @@ import Foundation
 
 /// Picks the page's icon for Ikago's light or dark appearance. Sites can offer one per mode with
 /// `<link rel="icon" media="(prefers-color-scheme: dark)">`; the icon sits on Ikago's sidebar, so Ikago's mode
-/// decides, not the page's. Runs in the engine's isolated world.
+/// decides, not the page's. Runs in the engine's isolated world. It answers with both: the icon for Ikago's mode now,
+/// then the other mode's, so a tab that sleeps through a switch to light or dark still has its icon for it.
 enum FaviconScript {
     static func pick(dark: Bool) -> String {
         """
-        ((dark) => {
+        [\(dark), !\(dark)].map((dark) => {
           const links = [...document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]')];
           const isIcon = l => /(^|\\s)icon(\\s|$)/i.test(l.rel);
           const fits = l => {
@@ -26,7 +27,7 @@ enum FaviconScript {
           const link = best(links.filter(l => isIcon(l) && l.media && fits(l))) || best(links.filter(l => isIcon(l) && fits(l)))
             || links.find(fits);
           return link ? link.href : null;
-        })(\(dark))
+        })
         """
     }
 }

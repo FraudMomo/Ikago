@@ -122,6 +122,11 @@ extension FaviconCache {
             ?? readCached(key: "page:" + pageURL, dark: dark) ?? readCached(key: "site:" + site, dark: dark)
     }
 
+    /// The icon the page itself reported for this mode, if it did.
+    func modeImage(pageURL: String, dark: Bool) -> NSImage? {
+        Self.hasOwnIcon(pageURL) ? readCached(key: Self.modeKey("page:" + pageURL, dark: dark), dark: dark) : nil
+    }
+
     func image(pageURL: String, iconURL: URL, persist: Bool = true, dark: Bool? = nil) async -> NSImage? {
         let dark = dark ?? self.dark
         let pageKey = Self.modeKey("page:" + pageURL, dark: dark), icon = iconURL.absoluteString

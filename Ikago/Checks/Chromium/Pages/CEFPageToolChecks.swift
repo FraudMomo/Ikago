@@ -28,7 +28,7 @@ enum CEFPageToolChecks {
         func webTab(_ page: WebTab, peeks url: URL, trigger: PeekTrigger) -> Bool { false }
         func webTab(_ page: WebTab, willUpgradeToHTTPS url: URL) {}
         func webTab(_ page: WebTab, mayDownload url: URL?) async -> Bool { false }
-        func webTab(_ page: WebTab, didFindFavicon url: URL?) {}
+        func webTab(_ page: WebTab, didFindFavicon url: URL?, otherMode: URL?) {}
         func webTab(_ page: WebTab, didChangeThemeColor color: NSColor?) {}
         func webTab(_ page: WebTab, didChangeSecureContent secure: Bool) {}
         func webTab(_ page: WebTab, popupWith configuration: WKWebViewConfiguration, url: String, background: Bool) -> WKWebView? { nil }

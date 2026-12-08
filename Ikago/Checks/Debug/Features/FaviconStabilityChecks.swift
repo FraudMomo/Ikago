@@ -56,7 +56,7 @@ enum FaviconStabilityChecks {
         let controller = browser.content.ensureController(for: tab)!
         controller.startIfNeeded()
         if let web = controller.page {
-            controller.webTab(web, didFindFavicon: broken)
+            controller.webTab(web, didFindFavicon: broken, otherMode: nil)
             try? await Task.sleep(for: .milliseconds(100))
             check(tab.faviconURL == old, "failed page-reported favicon cannot overwrite the tab's saved icon URL")
         } else { check(false, "missing fixture web view") }

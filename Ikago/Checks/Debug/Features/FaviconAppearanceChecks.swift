@@ -42,10 +42,11 @@ enum FaviconAppearanceChecks {
         browser.open(file.absoluteString, inNewTab: true)
         try? await Task.sleep(for: .milliseconds(700))
         if let page = browser.activeController?.page {
-            let darkPick = try? await page.evaluate(FaviconScript.pick(dark: true)) as? String
-            let lightPick = try? await page.evaluate(FaviconScript.pick(dark: false)) as? String
-            check(darkPick == "https://modes.invalid/dark.png", "dark mode picks the site's dark icon")
-            check(lightPick == "https://modes.invalid/light.png", "light mode picks the site's light icon")
+            let darkPick = try? await page.evaluate(FaviconScript.pick(dark: true)) as? [String]
+            let lightPick = try? await page.evaluate(FaviconScript.pick(dark: false)) as? [String]
+            check(darkPick?.first == "https://modes.invalid/dark.png", "dark mode picks the site's dark icon")
+            check(lightPick?.first == "https://modes.invalid/light.png", "light mode picks the site's light icon")
+            check(lightPick?.last == "https://modes.invalid/dark.png", "the page names the other mode's icon too")
             if let id = browser.state.activeTabID { browser.closeTab(id) }
         } else { check(false, "fixture page opens") }
 
@@ -61,8 +62,8 @@ enum FaviconAppearanceChecks {
         browser.open(sizesFile.absoluteString, inNewTab: true)
         try? await Task.sleep(for: .milliseconds(700))
         if let page = browser.activeController?.page {
-            let pick = try? await page.evaluate(FaviconScript.pick(dark: false)) as? String
-            check(pick == "https://sizes.invalid/192.png", "the page's largest icon is picked")
+            let pick = try? await page.evaluate(FaviconScript.pick(dark: false)) as? [String]
+            check(pick?.first == "https://sizes.invalid/192.png", "the page's largest icon is picked")
             if let id = browser.state.activeTabID { browser.closeTab(id) }
         } else { check(false, "sizes fixture page opens") }
 
@@ -83,6 +84,22 @@ enum FaviconAppearanceChecks {
               "dark mode shows the page's dark icon even when the tab last reported its light one")
         check(green(cache.cachedImage(pageURL: page, iconURL: dark, dark: false)) == false,
               "light mode shows the page's light icon even when the tab last reported its dark one")
+
+        // A page reports both icons: the other mode's is kept for it, so a tab asleep through a switch shows it.
+        let sleeper = "https://mode-sleep.invalid/\(UUID().uuidString)"
+        let lightIcon = URL(string: sleeper + "/light.png")!, darkIcon = URL(string: sleeper + "/dark.png")!
+        cache.storeCached(lightImage, data: lightData, key: lightIcon.absoluteString, dark: false)
+        cache.storeCached(darkImage, data: darkData, key: darkIcon.absoluteString, dark: true)
+        cache.dark = false
+        browser.open(sleeper, inNewTab: true)
+        try? await Task.sleep(for: .milliseconds(500))
+        if let controller = browser.activeController, let web = controller.page, controller.tab.url == sleeper {
+            controller.webTab(web, didFindFavicon: lightIcon, otherMode: darkIcon)
+            try? await Task.sleep(for: .milliseconds(500))
+            check(green(cache.modeImage(pageURL: sleeper, dark: true)) == true && green(cache.modeImage(pageURL: sleeper, dark: false)) == false,
+                  "both modes' icons are kept from one visit, so switching needs no page")
+            if let id = browser.state.activeTabID { browser.closeTab(id) }
+        } else { check(false, "the sleeping-tab fixture opens") }
         print("IKTEST faviconappearancechecks \(failures == 0 ? "PASS" : "FAIL") failures=\(failures)")
     }
 }

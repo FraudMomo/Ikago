@@ -69,7 +69,9 @@ struct FaviconView: View {
             let dark = colorScheme == .dark
             let site = FaviconCache.siteKey(pageURL)
             if let own = ExtensionPageIcon.image(for: pageURL) { cachedImage = own; displayedSite = site; return }
-            let remembered = guessed ? FaviconCache.shared.cachedImage(pageURL: pageURL, iconURL: nil, dark: dark) : nil
+            // What the page reported for this mode (both modes are kept), so a sleeping tab needn't wake to switch.
+            let remembered = FaviconCache.shared.modeImage(pageURL: pageURL, dark: dark)
+                ?? (guessed ? FaviconCache.shared.cachedImage(pageURL: pageURL, iconURL: nil, dark: dark) : nil)
             let saved = remembered ?? FaviconCache.shared.cachedImage(pageURL: pageURL, iconURL: url, dark: dark)
             if site != displayedSite { cachedImage = saved; displayedSite = site }
             else if let saved { cachedImage = saved }

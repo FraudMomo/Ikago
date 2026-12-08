@@ -62,6 +62,9 @@ A map of the features around the page. Each one works on both engines unless it 
   `placeBookmark`/`placeBookmarkFolder` order `bookmarks`/`bookmarkFolders` in place, the order every list shows, and
   never move a folder into itself. Tiles ask `FaviconView` without an icon
   address: the site's remembered icon wins over the guessed `/favicon.ico`, which is fetched only when none is saved.
+- **Light and dark icons.** `FaviconScript` answers with the icon for Ikago's mode and the other mode's; the tab keeps
+  both under per-mode page keys (`FaviconCache.modeImage`), so a sleeping or pinned tab switches with the mode without
+  waking. `FaviconView` uses the page's own icon for the mode before fetching. `faviconappearancechecks`.
 - **Bookmarks page** (`ikago://bookmarks`, `UI/Pages/Bookmarks/`). Rows are folders then bookmarks (`BookmarkListRow`: a
   pick mark while selecting, a ⋯ menu on hover that is the right-click menu, a folder's contents counted under its name).
   Inside a folder a breadcrumb (`BookmarkBreadcrumb`) leads back to any level; Back stays the drop target for moving up.

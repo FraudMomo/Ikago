@@ -17,17 +17,19 @@ extension CEFWebTab {
         let generation = documentGeneration, dark = FaviconCache.shared.dark
         Task { @MainActor [weak self] in
             guard let self else { return }
-            var picked: URL?
+            var picked: URL?, other: URL?
             if let tree = try? await devTools("Page.getFrameTree", [:], generation: generation),
                let id = ((tree["frameTree"] as? [String: Any])?["frame"] as? [String: Any])?["id"] as? String,
                let world = try? await devTools("Page.createIsolatedWorld", ["frameId": id, "worldName": "ikago-browser"], generation: generation),
                let context = world["executionContextId"] as? Int,
                let result = try? await devTools("Runtime.evaluate", ["expression": FaviconScript.pick(dark: dark),
                                                                     "contextId": context, "returnByValue": true], generation: generation) {
-                picked = ((result["result"] as? [String: Any])?["value"] as? String).flatMap(URL.init(string:))
+                let urls = ((result["result"] as? [String: Any])?["value"] as? [Any] ?? []).prefix(2).map { ($0 as? String).flatMap(URL.init(string:)) }
+                picked = urls.first ?? nil
+                other = urls.dropFirst().first ?? nil
             }
             guard !self.isTornDown, generation == self.documentGeneration, let url = picked ?? fallback else { return }
-            self.delegate?.webTab(self, didFindFavicon: url)
+            self.delegate?.webTab(self, didFindFavicon: url, otherMode: picked == nil ? nil : other)
         }
     }
 

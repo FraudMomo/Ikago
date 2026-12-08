@@ -133,8 +133,9 @@ extension WebKitTab: WKNavigationDelegate {
         let documentURL = currentURL
         webView.evaluateJavaScript(FaviconScript.pick(dark: FaviconCache.shared.dark), in: nil, in: .defaultClient) { [weak self] result in
             guard let self, self.currentURL == documentURL else { return }
-            let href = (try? result.get()) as? String
-            self.delegate?.webTab(self, didFindFavicon: href.flatMap(URL.init(string:)))
+            let hrefs = (try? result.get()) as? [Any] ?? []
+            let urls = hrefs.prefix(2).map { ($0 as? String).flatMap(URL.init(string:)) }
+            self.delegate?.webTab(self, didFindFavicon: urls.first ?? nil, otherMode: urls.dropFirst().first ?? nil)
         }
     }
 

@@ -26,7 +26,8 @@ protocol WebTabDelegate: AnyObject {
     func webTab(_ page: WebTab, willUpgradeToHTTPS url: URL)
     /// A site wants to save a file. Asks the person the first time.
     func webTab(_ page: WebTab, mayDownload url: URL?) async -> Bool
-    func webTab(_ page: WebTab, didFindFavicon url: URL?)
+    /// The page's icon for Ikago's mode now, and the one for the other mode (the same when the page has one icon).
+    func webTab(_ page: WebTab, didFindFavicon url: URL?, otherMode: URL?)
     /// The page's theme-color metadata changed (nil when it has none).
     func webTab(_ page: WebTab, didChangeThemeColor color: NSColor?)
     /// WebKit's `hasOnlySecureContent` changed (mixed content loaded, or a new page committed).
