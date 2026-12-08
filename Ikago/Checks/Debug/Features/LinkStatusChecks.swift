@@ -30,7 +30,7 @@ enum LinkStatusChecks {
         let narrow = LinkStatusView.elided(address, to: 90)
         check(narrow.contains("…") && LinkStatusView.width(of: narrow) <= 90, "where the site doesn't fit, both ends show")
 
-        let host = NSView(frame: NSRect(x: 0, y: 0, width: 900, height: 500))
+        let host = NSView(frame: NSRect(x: 0, y: 0, width: 1500, height: 500))
         content.addSubview(host)
         defer { host.removeFromSuperview() }
         let pill = LinkStatusView()
@@ -42,18 +42,24 @@ enum LinkStatusChecks {
         check(!pill.isShowing, "it waits a moment before showing")
         await pause(LinkStatusView.showDelay + 0.3)
         check(pill.isShowing && pill.corner == .leading && pill.frame.minX < 20, "it shows at the bottom-left corner")
-        check(pill.frame.width <= 300 + 0.5, "it starts at a third of the page's width")
+        check(pill.frame.width <= 500 + 0.5, "on a wide page it starts at a third of the page's width")
 
         pointer = NSPoint(x: 40, y: 20)
         pill.place(animated: false)
-        check(pill.corner == .trailing && pill.frame.maxX > 880 && !pill.frame.contains(pointer!),
+        check(pill.corner == .trailing && pill.frame.maxX > 1480 && !pill.frame.contains(pointer!),
               "the pointer near it moves it to the other corner")
         pointer = NSPoint(x: 450, y: 300)
         pill.place(animated: false)
         check(pill.corner == .leading, "it comes back when the pointer leaves")
 
+        let before = pill.frame.width
         await pause(LinkStatusView.expandDelay + 0.4)
-        check(pill.frame.width > 320, "kept on one link, it widens to the whole address")
+        check(pill.frame.width > before + 20 && pill.label(fits: address), "kept on one link, it widens to the whole address")
+
+        host.setFrameSize(NSSize(width: 700, height: 500))
+        pill.show(address + "&other=1", in: host)
+        pill.place(animated: false)
+        check(pill.frame.width > 400, "on a narrow page (a split pane) it starts wider, up to 480 points")
 
         host.setFrameSize(NSSize(width: 340, height: 500))
         pointer = NSPoint(x: 170, y: 18)

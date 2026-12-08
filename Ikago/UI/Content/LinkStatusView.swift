@@ -120,7 +120,8 @@ final class LinkStatusView: NSVisualEffectView {
         guard let host else { return }
         let page = host.bounds
         let full = ceil(Self.width(of: text)) + Self.padding * 2
-        let standard = max(160, (page.width / 3).rounded())
+        // A third of a wide page; a narrower page (a split pane) gives it more of its width, up to 480 points.
+        let standard = max((page.width / 3).rounded(), min(480, (page.width * 0.6).rounded()))
         let widest = max(80, page.width - Self.margin * 2)
         let width = min(full, expanded ? widest : min(standard, widest))
         // The corner away from the pointer, and where both are in its way, low enough to clear it.
@@ -202,6 +203,11 @@ final class LinkStatusView: NSVisualEffectView {
     }
 
     // MARK: Shortening
+
+    #if DEBUG
+    /// Whether the pill shows `text` whole, for checks.
+    func label(fits text: String) -> Bool { label.stringValue == text }
+    #endif
 
     static func width(of text: String) -> CGFloat {
         (text as NSString).size(withAttributes: [.font: font]).width

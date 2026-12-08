@@ -18,7 +18,7 @@ A map of the features around the page. Each one works on both engines unless it 
   task.
 - **Link status** (`LinkStatusView`, on each pane's host, from `LinkHoverMonitor` on WebKit and `OnStatusMessage` on
   Chromium): the hovered link's address in a pill at a bottom corner. It waits 80 ms before showing and 0.25 s after the
-  link is left, starts at a third of the page and widens to the whole address after 1.6 s on one link, keeps the site
+  link is left, starts at a third of a wide page (60 % of a narrow one such as a split pane, up to 480 pt) and widens to the whole address after 1.6 s on one link, keeps the site
   whole when shortening, and moves to the other corner (or sinks below the page's edge) when the pointer comes within
   20 pt. It follows the pointer through a local mouse-moved monitor only while shown. The address is never decoded.
 - **Save Page** (`SavePageSheet`, `WebTab.exportPage`): document, PDF or image, from each engine's own export.
