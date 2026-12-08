@@ -160,8 +160,8 @@
   spring. Top Tabs and web app windows don't glide; in full screen the lights are macOS's, in its titlebar, and the
   first placement after it is shown as is (`TrafficLightsMotion.reset`). Reduce Motion: no slide, a short cross-fade of the panel and the lights, and the page takes its
   place at once. Icons ↔ Full swaps the lights between Ikago's and the system's without a glide.
-  AppKit ignores `miniaturize` while the window's own Minimize button is hidden or clear, as it is on the rail: the
-  drawn Minimize shows it for the call (`minimizeBehindDrawnLights`). The drawn lights take a window's first click,
+  AppKit ignores `miniaturize` and `performClose` while the window's own button is hidden or clear, as it is on the
+  rail: the drawn Minimize and Close show it for the call (`minimizeBehindDrawnLights`, `closeBehindDrawnLights`). The drawn lights take a window's first click,
   like the system's. One hover region spans the whole control group, including the gaps between buttons.
 - **The hover sidebar backdrop** (`RailExpandBackdrop`) uses the docked sidebar's frost when translucent, Liquid
   Glass over the Space's color when glass covers the window, or the Space's color alone. Full Sidebar Expand and Show

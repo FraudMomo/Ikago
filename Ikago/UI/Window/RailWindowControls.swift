@@ -207,7 +207,7 @@ struct RailControlsView: View {
     var body: some View {
         // Each light at its own place (`offset`), so the rail's lights can glide between column and row.
         ZStack(alignment: .topLeading) {
-            light(.close, color: Color(red: 1, green: 0.373, blue: 0.341), symbol: "xmark", label: "Close") { window?.performClose(nil) }
+            light(.close, color: Color(red: 1, green: 0.373, blue: 0.341), symbol: "xmark", label: "Close") { window?.closeBehindDrawnLights() }
                 .offset(at(0))
             light(.minimize, color: Color(red: 0.996, green: 0.737, blue: 0.180), symbol: "minus", label: "Minimize") { window?.minimizeBehindDrawnLights() }
                 .offset(at(1))
@@ -248,15 +248,21 @@ struct RailControlsView: View {
 }
 
 extension NSWindow {
-    /// Minimizes the window while Ikago's own lights stand in for the system's. AppKit ignores `miniaturize` while the
-    /// window's own Minimize button is hidden or clear (as on the rail), so it is shown for the call and hidden again
-    /// before anything draws.
-    func minimizeBehindDrawnLights() {
-        guard let button = standardWindowButton(.miniaturizeButton) else { return miniaturize(nil) }
+    /// Closes the window while Ikago's own lights stand in for the system's (`performClose`, so it asks first as the
+    /// system's Close does).
+    func closeBehindDrawnLights() { withWindowButton(.closeButton) { performClose(nil) } }
+
+    /// Minimizes the window while Ikago's own lights stand in for the system's.
+    func minimizeBehindDrawnLights() { withWindowButton(.miniaturizeButton) { miniaturize(nil) } }
+
+    /// AppKit ignores `performClose` and `miniaturize` while the window's own button is hidden or clear (as on the rail),
+    /// so it is shown for the call and hidden again before anything draws.
+    private func withWindowButton(_ type: NSWindow.ButtonType, _ action: () -> Void) {
+        guard let button = standardWindowButton(type) else { return action() }
         let hidden = button.isHidden, alpha = button.alphaValue
         button.isHidden = false
         button.alphaValue = 1
-        miniaturize(nil)
+        action()
         button.isHidden = hidden
         button.alphaValue = alpha
     }

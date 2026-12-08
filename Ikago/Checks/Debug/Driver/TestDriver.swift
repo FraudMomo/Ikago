@@ -748,6 +748,23 @@ enum TestDriver {
                     print("IKTEST railhit minimized=\(window.isMiniaturized)")
                     window.deminiaturize(nil)
                 }
+                if arg == "zoom" || arg == "close", lights.count == 3 {
+                    // A real click on Full Screen (the third light) or Close (the first). Closing the last window quits
+                    // the app, so the result is read straight after the click.
+                    let light = arg == "zoom" ? lights[2] : lights[0]
+                    let point = NSPoint(x: light.midX, y: light.midY)
+                    for type: NSEvent.EventType in [.mouseMoved, .leftMouseDown, .leftMouseUp] {
+                        if let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                          windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) {
+                            window.sendEvent(event)
+                        }
+                        if type != .leftMouseUp { try? await Task.sleep(for: .milliseconds(150)) }
+                    }
+                    for _ in 0..<40 where arg == "zoom" ? !window.styleMask.contains(.fullScreen) : window.isVisible {
+                        try? await Task.sleep(for: .milliseconds(100))
+                    }
+                    print("IKTEST railhit \(arg) fullscreen=\(window.styleMask.contains(.fullScreen)) visible=\(window.isVisible)")
+                }
                 print("IKTEST railhit subviews=\(c.window?.contentView?.subviews.map { "\(type(of: $0))" } ?? [])")
             } else { print("IKTEST railhit none") }
         case "siteinfoshot":  // <png>: the site popover's content, drawn on the page color

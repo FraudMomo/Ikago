@@ -116,9 +116,13 @@ IKAGO_TEST_ACTIONS="glass:off;page:settings;wait:1;engine:chromium;wait:1;engine
 IKAGO_TEST_MODE=1 IKAGO_TEST_PROFILE="$work/background-profile" \
 IKAGO_TEST_ACTIONS="backgroundtabchecks:http://127.0.0.1:$port;quit" \
     run_checks
-# Typing straight after ⌘T/⌘L keeps every letter, in both address styles; the rail's drawn traffic lights take clicks.
+# Typing straight after ⌘T/⌘L keeps every letter, in both address styles; each of the rail's drawn traffic lights
+# works: Minimize, Full Screen, then (in its own run, as it quits the app) Close.
 IKAGO_TEST_MODE=1 IKAGO_TEST_PROFILE="$work/typing-profile" \
-IKAGO_TEST_ACTIONS="open:http://127.0.0.1:$port/;wait:2;addressstyle:floating;wait:1;typefast:new,0;addressstyle:integrated;wait:1;typefast:current,0;layout:sidebar;rail;wait:1;railhit:click;quit" \
+IKAGO_TEST_ACTIONS="open:http://127.0.0.1:$port/;wait:2;addressstyle:floating;wait:1;typefast:new,0;addressstyle:integrated;wait:1;typefast:current,0;layout:sidebar;rail;wait:1;railhit:click;wait:1;railhit:zoom;quit" \
+    run_checks
+IKAGO_TEST_MODE=1 IKAGO_TEST_PROFILE="$work/close-profile" \
+IKAGO_TEST_ACTIONS="wait:2;layout:sidebar;rail;wait:1;railhit:close;wait:2;quit" \
     run_checks
 # Feature batch: encrypted notes, manual unloading, layout placement and fullscreen restores.
 IKAGO_TEST_MODE=1 IKAGO_TEST_PROFILE="$work/feature-batch-profile" \
@@ -148,6 +152,8 @@ if ! grep -q 'pinassistantchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'downloadpopupchecks PASS failures=0' "$work/checks.log" \
     || [[ $(grep -c 'typefast .* query=google' "$work/checks.log") -ne 2 ]] \
     || ! grep -q 'railhit minimized=true' "$work/checks.log" \
+    || ! grep -q 'railhit zoom fullscreen=true' "$work/checks.log" \
+    || ! grep -q 'railhit close .*visible=false' "$work/checks.log" \
     || ! grep -q 'extensionstoragechecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'faviconstabilitychecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'sidebarinteractionchecks PASS failures=0' "$work/checks.log" \
