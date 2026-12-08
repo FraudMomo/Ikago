@@ -13,8 +13,8 @@ struct TabsToolbar: View {
     var addressOnly = false
 
     var body: some View {
-        // Above the page the bar is the page's own color, when it has one, and its ink follows.
-        let colors = addressOnly ? state.pageBarPalette : state.palette
+        // The bar is the page's own color, when it has one, and its ink follows.
+        let colors = state.usesTabsLayout ? state.topTabsBarPalette : state.pageBarPalette
         let layout = state.chromeLayout
         // Above the page in the Sidebar layout the bar has its own places beside the address.
         let leading = state.visibleChromeItems(addressOnly ? layout.abovePageLeading : layout.toolbarLeading)
@@ -113,7 +113,7 @@ private struct TabsAddressField: View {
         .background {
             if editing {
                 // On a page-colored bar the field is light or dark by the bar, so its ink (which follows the bar) reads.
-                shape.fill(!onCard && state.pageThemeColor != nil ? (colors.surfaceIsDark ? Color(hex: 0x1C1C1E) : .white) : colors.pageBackground)
+                shape.fill(state.pageThemeColor != nil ? (colors.surfaceIsDark ? Color(hex: 0x1C1C1E) : .white) : colors.pageBackground)
             } else if style == .title {
                 // Page Title: no field at rest, just the words on the bar; a soft fill shows it can be clicked.
                 shape.fill(colors.text.opacity(hovering ? 0.06 : 0))

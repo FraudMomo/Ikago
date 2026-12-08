@@ -93,6 +93,7 @@ struct TopBarGroupChip: View {
     let chrome: ChromeModel
     let colors: Palette
     weak var commands: BrowserCommands?
+    var onToggle: ((Bool) -> Void)? = nil
     @State private var hovering = false
     /// The pointer on New Tab in Group, which sits over the chip and takes the hover from it.
     @State private var plusHovered = false
@@ -121,7 +122,11 @@ struct TopBarGroupChip: View {
     }
 
     var body: some View {
-        Button { withAnimation(reduceMotion ? nil : .ikagoQuick) { state.toggleFolder(folder.id) } } label: {
+        Button {
+            let opening = !folder.isOpen
+            withAnimation(reduceMotion ? nil : .ikagoQuick) { state.toggleFolder(folder.id) }
+            onToggle?(opening)
+        } label: {
             HStack(spacing: 4) {
                 if agents {
                     AgentsGroupGlyph(members: members, colors: colors)

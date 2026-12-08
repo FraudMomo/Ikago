@@ -105,18 +105,25 @@ struct SplitChip: View {
     let colors: Palette
     var compact = false
     weak var commands: BrowserCommands?
+    var onClose: (() -> Void)? = nil
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 5) {
             FaviconView(tab: tab, size: 14)
             if !compact || focused {
                 Text(tab.displayTitle).font(.system(size: 12, weight: focused ? .semibold : .regular))
                     .foregroundStyle(focused ? colors.text : colors.secondary)
                     .fadeTruncated(fade: 14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             if focused && tab.isLoading { PageLoadButton(tab: tab, colors: colors, commands: commands) }
+            if let onClose {
+                SplitTabButton(symbol: "xmark", label: "Close Tab", colors: colors, action: onClose)
+                    .transition(.opacity)
+            }
         }
-        .padding(.horizontal, 7)
+        .padding(.leading, 7)
+        .padding(.trailing, onClose == nil ? 7 : 4)
         .frame(maxWidth: compact && !focused ? 30 : .infinity, minHeight: 26)
         .background(RoundedRectangle(cornerRadius: Radius.row, style: .continuous).fill(focused ? colors.hover.opacity(1.6) : .clear))
         .overlay(alignment: .bottom) { PageLoadProgress(tab: tab, colors: colors).padding(.horizontal, 7) }

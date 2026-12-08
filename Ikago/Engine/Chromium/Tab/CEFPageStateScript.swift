@@ -7,12 +7,21 @@ enum CEFPageStateScript {
     (() => {
       if (window.__ikagoPageState) return;
       let last = '', queued = false, theme = '', color = null, canvas, pip = 0;
+      const themeColor = () => {
+        for (const meta of document.querySelectorAll('meta[name="theme-color" i]')) {
+          const media = meta.getAttribute('media');
+          if (media && !window.matchMedia(media).matches) continue;
+          const content = (meta.content || '').trim();
+          if (content && CSS.supports('color', content)) return content;
+        }
+        return '';
+      };
       const report = () => {
         queued = false;
-        const value = document.querySelector('meta[name="theme-color"]')?.content || '';
+        const value = themeColor();
         if (value !== theme) {
           theme = value; color = null;
-          if (value && CSS.supports('color', value)) {
+          if (value) {
             canvas ||= document.createElement('canvas'); canvas.width = canvas.height = 1;
             const context = canvas.getContext('2d');
             context.clearRect(0, 0, 1, 1); context.fillStyle = value; context.fillRect(0, 0, 1, 1);
@@ -39,11 +48,12 @@ enum CEFPageStateScript {
       document.addEventListener('enterpictureinpicture', () => { pip += 1; changed(); }, true);
       const observeHead = () => {
         if (document.head) new MutationObserver(changed).observe(document.head,
-          {subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['content', 'href']});
+          {subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['content', 'href', 'media']});
         changed();
       };
       if (document.head) observeHead();
       else document.addEventListener('DOMContentLoaded', observeHead, {once: true});
+      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', changed);
       // The page's Notification shim (page world) raises this event; relay it through the binding.
       window.addEventListener('\(NotificationShim.event)', event => {
         try { window.__ikagoStateChanged(JSON.stringify({notify: String(event.detail)})); } catch (error) {}

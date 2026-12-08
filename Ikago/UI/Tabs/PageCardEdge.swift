@@ -9,35 +9,40 @@ enum PageCardEdge {
 }
 
 /// The card's top edge as seen from the tab row: a hairline along the row's bottom, across its whole width.
-/// It starts after the card's rounded top-left corner (`leadingCorner`), where `PageCardCornerEdge` takes over.
+/// It starts and ends after the card's rounded top corners (`leadingCorner`, `trailingCorner`), where
+/// `PageCardCornerEdge` takes over.
 struct PageCardTopEdge: View {
     let color: Color
     var leadingCorner: CGFloat = 0
+    var trailingCorner: CGFloat = 0
 
     var body: some View {
         Rectangle().fill(color)
             .frame(height: PageCardEdge.width)
             .frame(maxHeight: .infinity, alignment: .bottom)
             .padding(.leading, leadingCorner)
+            .padding(.trailing, trailingCorner)
             .allowsHitTesting(false)
     }
 }
 
-/// The card's hairline around its rounded top-left corner: the card's own shape, stroked and kept to the corner
+/// The card's hairline around a rounded top corner: the card's own shape, stroked and kept to the corner
 /// (`extent`, where a continuous corner's curve ends), lying where the tab row's hairline does so the two meet in one line.
 struct PageCardCornerEdge: View {
     let radius: CGFloat
     let color: Color
+    var trailing = false
 
-    /// How far a continuous corner of `radius` curves along each side.
+    /// How far a continuous corner's curve ends along each side.
     static func extent(_ radius: CGFloat) -> CGFloat { (radius * 1.6).rounded(.up) }
 
     var body: some View {
         let extent = Self.extent(radius)
-        UnevenRoundedRectangle(topLeadingRadius: radius, style: .continuous)
+        UnevenRoundedRectangle(topLeadingRadius: trailing ? 0 : radius,
+                               topTrailingRadius: trailing ? radius : 0, style: .continuous)
             .strokeBorder(color, lineWidth: PageCardEdge.width)
             .frame(width: extent * 3, height: extent * 3)
-            .frame(width: extent, height: extent, alignment: .topLeading)
+            .frame(width: extent, height: extent, alignment: trailing ? .topTrailing : .topLeading)
             .clipped()
             // Its top lies just above the card's edge, where the row's line runs along the row's foot.
             .offset(y: -PageCardEdge.width)

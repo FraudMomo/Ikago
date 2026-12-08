@@ -35,9 +35,9 @@ extension BrowserState {
     var pageMargin: CGFloat { isFullScreen || webApp != nil || usesTabsLayout ? 0 : Self.pageGap }
     /// The page card's corners, concentric with the window's own (`Radius.window`); square where it meets the edges.
     var pageCornerRadius: CGFloat { pageMargin == 0 ? 0 : Radius.window - pageMargin }
-    /// Top Tabs with the icon rail docked: the card's top-left corner meets the rail inside the window, not the window's
-    /// edge, so it rounds there. Every other corner of the card is the window's own.
-    var topTabsCardCorner: CGFloat { usesTabsLayout && sidebarVisible && !isFullScreen ? Radius.card : 0 }
+    /// Top Tabs: the card's top corners are inside the window under the tab row (next to the docked rail, and along the
+    /// window's left and right edges), so both top corners round unless full screen gives the page the whole display.
+    var topTabsCardCorner: CGFloat { usesTabsLayout && !isFullScreen ? Radius.card : 0 }
     /// Settings ▸ Appearance ▸ translucent sidebar, unless macOS's Reduce Transparency is on: the window is frosted.
     var frostedChrome: Bool {
         browserPreferences.translucentSidebar == true && !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
@@ -61,9 +61,17 @@ extension BrowserState {
         guard browserPreferences.pageColoredBar != false, let color = tab?.themeColor?.usingColorSpace(.sRGB), color.alphaComponent > 0.95 else { return nil }
         return color
     }
-    /// The color of the card's top rows in Top Tabs (the address bar and the bookmarks bar): the sheet's, in both address
-    /// styles, so the active tab and the bar are one shape. Split panes' bars in the Sidebar layout are the page's own.
-    var cardBarColor: Color { usesTabsLayout ? palette.tabSheet : palette.pageBackground }
+    /// Top Tabs' page color: the active page's color (same-mode or opposite-mode), shared by the active tab, address
+    /// bar, and bookmarks bar so they always form one connected surface with matching ink and favicons.
+    var topTabsPageColor: NSColor? { pageThemeColor }
+    /// Top Tabs' sheet color (the active tab, address bar and bookmarks bar): the active page's own color when
+    /// page-colored bars are on, else the Space's sheet.
+    var topTabsSheetColor: Color { topTabsPageColor.map { Color(nsColor: $0) } ?? palette.tabSheet }
+    /// The ink palette matching `topTabsSheetColor`.
+    var topTabsBarPalette: Palette { topTabsPageColor.map { Palette(palette, over: $0, panelIsSurface: true) } ?? palette }
+    /// The color of the card's top rows in Top Tabs (the address bar and the bookmarks bar): the sheet's (or page's), in
+    /// both address styles, so the active tab and the bar are one shape.
+    var cardBarColor: Color { usesTabsLayout ? topTabsSheetColor : palette.pageBackground }
     /// The sidebar's three states: full, a rail of icons, or hidden (`sidebarVisible`).
     /// Top Tabs: how the address bar sits under the tabs.
     /// The style of the address bar on screen: Top Tabs' (`tabsAddressStyle`), or the Sidebar layout's bar above the

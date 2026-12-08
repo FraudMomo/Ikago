@@ -10,7 +10,7 @@ struct TopBookmarksBar: View {
     private static let chipLimit = 40
 
     var body: some View {
-        let colors = state.palette
+        let colors = state.usesTabsLayout ? state.topTabsBarPalette : state.palette
         let folders = state.bookmarkChildren(of: nil)
         let loose = state.bookmarks(in: nil)
         ScrollView(.horizontal) {
@@ -64,6 +64,7 @@ struct TopBookmarksBar: View {
             .frame(height: Self.height)
         }
         .scrollIndicators(.never)
+        .environment(\.colorScheme, colors.surfaceIsDark ? .dark : .light)
     }
 }
 

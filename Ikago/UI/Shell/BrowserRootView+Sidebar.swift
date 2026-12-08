@@ -75,13 +75,16 @@ extension BrowserRootView {
         }
     }
 
-    /// Top Tabs' page card: the address bar and the bookmarks bar (the card's own color in both address styles, so the
-    /// active tab grows out of it), and the page. It runs to the window's right, bottom and (with the rail hidden) left
-    /// edges with no margin and square corners: the window's own corner rounds it, so no line or sliver of the surface
-    /// shows around it. Beside the docked rail its top-left corner is inside the window, and rounds (`topTabsCardCorner`). Only its top edge has a hairline, which the tab row draws (`PageCardTopEdge`) so the active tab
-    /// can open it.
+    /// Top Tabs' page card: the address bar and the bookmarks bar (the active page's color when it has one, else the
+    /// card's own color, so the active tab grows out of it), and the page. It runs to the window's right, bottom and (with
+    /// the rail hidden) left edges with no margin: the window's own bottom corners round it, while its top corners round
+    /// under the tab row (`topTabsCardCorner`, both leading and trailing) whenever not in full screen. Only its top edge
+    /// has a hairline, which the tab row draws (`PageCardTopEdge`) so the active tab can open it.
     private var topTabsCard: some View {
-        VStack(spacing: 0) {
+        let corner = state.topTabsCardCorner
+        let hasSharedBar = !state.showsPaneBars || state.showsBookmarksBar
+        let barPalette = state.topTabsBarPalette
+        return VStack(spacing: 0) {
             VStack(spacing: 0) {
                 // In split view each pane has its own bar (`PaneBar`); this one gives way to them.
                 if !state.showsPaneBars {
@@ -97,19 +100,36 @@ extension BrowserRootView {
                         .transition(.opacity.combined(with: .move(edge: .top)))
                 }
             }
+            // In split view only the shared top bars take the sheet fill, leaving split gaps on the window's surface.
+            .background {
+                if state.showsPaneBars && state.showsBookmarksBar {
+                    UnevenRoundedRectangle(topLeadingRadius: corner, topTrailingRadius: corner, style: .continuous)
+                        .fill(state.topTabsSheetColor)
+                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: state.pageThemeColor)
+                }
+            }
             // The bars end in a hairline, so a white page under a white sheet still reads as the page.
             .overlay(alignment: .bottom) {
-                if !state.showsPaneBars || state.showsBookmarksBar { PageBarEdge(colors: state.palette) }
+                if hasSharedBar { PageBarEdge(colors: barPalette) }
             }
             pageView
         }
         .background {
-            UnevenRoundedRectangle(topLeadingRadius: state.topTabsCardCorner, style: .continuous).fill(state.palette.tabSheet)
+            if !state.showsPaneBars {
+                UnevenRoundedRectangle(topLeadingRadius: corner, topTrailingRadius: corner, style: .continuous)
+                    .fill(state.topTabsSheetColor)
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: state.pageThemeColor)
+            }
         }
-        // The top edge's hairline turns down the rounded corner (the tab row draws the rest of it).
+        // The top edge's hairline turns down both rounded top corners (the tab row draws the span between them).
         .overlay(alignment: .topLeading) {
-            if state.topTabsCardCorner > 0 {
-                PageCardCornerEdge(radius: state.topTabsCardCorner, color: state.palette.ring)
+            if corner > 0 && hasSharedBar {
+                PageCardCornerEdge(radius: corner, color: state.palette.ring)
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            if corner > 0 && hasSharedBar {
+                PageCardCornerEdge(radius: corner, color: state.palette.ring, trailing: true)
             }
         }
     }

@@ -112,8 +112,9 @@
   (macOS clips a window's content to its shape; Chromium's pages too, verified with a red page, `windowfill` and
   `windowshot`). Never give the page its own corner radius at the window's edge: two anti-aliased curves that nearly
   agree leave a hairline of the surface in the corner. In Top Tabs the tab row sits on the surface above the card (glass
-  too, `windowIsGlass`), and the card below it holds the address bar, the bookmarks bar and the page (`topTabsCard`); with
-  the rail docked the page's left edge is square against it. The sidebar that slides in over a hidden one is the only
+  too, `windowIsGlass`), and the card below it holds the address bar, the bookmarks bar and the page (`topTabsCard`); both
+  top corners of the card round under the tab row (`topTabsCardCorner`, `PageCardCornerEdge`) unless in full screen, and
+  with the rail docked the page's left edge is square against it. The sidebar that slides in over a hidden one is the only
   floating card, in `cardMargin` (6 pt) with its shadow (`sidebarPanel`). Everything that sits near the edges (assistant,
   traffic lights, peek, the held clip in `ContentContainerView`, split panes through `WebTabContainerView.cornerRadius`)
   reads these values, never a literal. `UISettings.inset` is still written for older builds and read by nothing.
@@ -240,17 +241,19 @@
   white (more with glass, whose own surface is lighter). Light or dark goes by the Space's color, not the mode
   (`Palette.surfaceIsDark`): a Space may be white in dark mode or black in light. The chrome on that color follows it
   too: its ink, the frost's appearance (`WindowBackgroundView`), and the color scheme of the sidebar, rail, tab strip,
-  toolbar and the window's glass, so their glass and controls match. Pages and cards still follow the mode. The Sidebar layout's bar above the
-  page and the split panes' bars there stay the page's color (`pageBackground`). The card has one hairline
+  toolbar and the window's glass, so their glass and controls match. Pages and cards still follow the mode. With
+  page-colored bars on (`BrowserPreferences.pageColoredBar`), the active tab, address bar and bookmarks bar together take
+  the active page's `themeColor` (`topTabsSheetColor`, ink from `pageBarPalette`), and each split pane's bar (`PaneBar`)
+  takes its own page's color in Top Tabs as well as in the Sidebar layout. The card has one hairline
   (`Palette.ring`, 0.5 pt, quiet: the sheet already differs from the strip, and quieter still with glass), along its top edge, drawn by the tab row
-  (`PageCardTopEdge`) so the active tab can open it; it runs to the window's edges and has no other line. Both address
+  (`PageCardTopEdge`, meeting `PageCardCornerEdge` at both rounded top corners when not in full screen) so the active tab can open it; it has no other line. Both address
   styles draw the row the same (`TabRowStyle`): the active tab is `AttachedTabShape` in the card's color
-  (`Palette.tabSheet`, the page's default color), its bottom edge the card's top edge: its concave flares land exactly
+  (`topTabsSheetColor`), its bottom edge the card's top edge: its concave flares land exactly
   on it, its fill covers the top-edge hairline under the tab, and its outline (`AttachedTabOutline`, half a stroke
   inside) carries the hairline up the arch and down, so tab and card are one shape with no line across the tab's base.
   Inactive tabs are pills on the surface with a hover fill, no dividers. The + after the tabs is a glass circle (`glassControl`) with glass on. A group's colored outline replaces the arch's
   hairline on its active tab, and the line under its tabs and chip is as before. The styles differ only in the address
-  bar, which is the card's own color (`BrowserState.cardBarColor`, also the pane bars in split view): Address Field
+  bar, which is the card's own color (`BrowserState.cardBarColor`; split view `PaneBar`s take each pane's own `themeColor(of:)`): Address Field
   has a filled field with the whole address, and Site and Title has the page's title and site as words on the
   bar, and a soft fill on hover.
   In split view `pageTopIsSquare` is false: each pane has its own bar (`PaneBar`). Top Tabs' page meets the window's

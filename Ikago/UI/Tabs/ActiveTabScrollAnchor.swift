@@ -1,35 +1,46 @@
 import AppKit
 import SwiftUI
 
+struct TabScrollTarget: Equatable {
+    let rect: CGRect
+    let alignLeading: Bool
+}
+
 /// Geometry preferences exist even when SwiftUI has culled an offscreen AppKit field.
 /// One native owner on the viewport reveals the active slot before the editor mounts.
 struct ActiveTabScrollAnchor: View {
     let active: Bool
+    var alignLeading = false
     var body: some View {
         GeometryReader { geometry in
             if active {
                 Color.clear.preference(key: ActiveTabBoundsKey.self,
-                    value: geometry.frame(in: .named("ikago-tab-document")))
+                    value: TabScrollTarget(rect: geometry.frame(in: .named("ikago-tab-document")),
+                                           alignLeading: alignLeading))
             }
         }.allowsHitTesting(false)
     }
 }
 
 private struct ActiveTabBoundsKey: PreferenceKey {
-    static let defaultValue: CGRect? = nil
-    static func reduce(value: inout CGRect?, nextValue: () -> CGRect?) { value = nextValue() ?? value }
+    static let defaultValue: TabScrollTarget? = nil
+    static func reduce(value: inout TabScrollTarget?, nextValue: () -> TabScrollTarget?) {
+        guard let next = nextValue() else { return }
+        if value?.alignLeading == true && !next.alignLeading { return }
+        value = next
+    }
 }
 
 extension View {
     func revealActiveTab() -> some View {
-        overlayPreferenceValue(ActiveTabBoundsKey.self) { rect in
-            TabViewportReveal(target: rect).allowsHitTesting(false)
+        overlayPreferenceValue(ActiveTabBoundsKey.self) { target in
+            TabViewportReveal(target: target).allowsHitTesting(false)
         }
     }
 }
 
 private struct TabViewportReveal: FillingViewRepresentable {
-    let target: CGRect?
+    let target: TabScrollTarget?
     func makeNSView(context: Context) -> TabVisibilityAnchor { TabVisibilityAnchor() }
     func updateNSView(_ view: TabVisibilityAnchor, context: Context) {
         guard view.target != target else { return }
@@ -39,7 +50,7 @@ private struct TabViewportReveal: FillingViewRepresentable {
 }
 
 final class TabVisibilityAnchor: NSView {
-    var target: CGRect?
+    var target: TabScrollTarget?
     private weak var scroll: NSScrollView?
     private let observations = ViewFrameObservations()
     private var scheduled = false
@@ -80,7 +91,7 @@ final class TabVisibilityAnchor: NSView {
     }
 
     private func revealIfNeeded() {
-        guard window != nil, let target, target.width > 0 else { return }
+        guard window != nil, let target, target.rect.width > 0 else { return }
         if scroll?.window !== window { scroll = nil }
         if scroll == nil, let found = findScrollView(), let document = found.documentView {
             scroll = found
@@ -94,8 +105,13 @@ final class TabVisibilityAnchor: NSView {
         guard let scroll, let document = scroll.documentView else { return }
         let visible = scroll.contentView.bounds
         var x = visible.minX
-        if target.minX < visible.minX { x = target.minX - 2 }
-        else if target.maxX > visible.maxX { x = target.maxX - visible.width + 2 }
+        if target.alignLeading {
+            x = target.rect.minX - SidebarTopTabs.edgeInset
+        } else if target.rect.minX < visible.minX {
+            x = target.rect.minX - 2
+        } else if target.rect.maxX > visible.maxX {
+            x = target.rect.maxX - visible.width + 2
+        }
         x = min(max(0, document.bounds.width - visible.width), max(0, x))
         guard abs(x - visible.minX) > 0.5 else { return }
         // Reveal a clipped edge immediately; never recenter an already visible tab.
