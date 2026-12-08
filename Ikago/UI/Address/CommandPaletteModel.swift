@@ -29,8 +29,13 @@ final class CommandPaletteModel {
     }
     /// A highlighted row's text, shown in the field without replacing what was typed (Esc restores it).
     var temporaryText: String?
-    /// Tab moved the keyboard onto the highlighted row's "Switch to this tab" button.
+    /// Tab moved the keyboard onto the highlighted row's "Switch to Tab" button.
     var switchFocused = false
+
+    func switchTarget(for suggestion: Suggestion) -> String? {
+        guard let id = suggestion.tabID, id != state.activeTabID else { return nil }
+        return id
+    }
     /// Inline autocompletion only follows forward typing, never deletion or programmatic text.
     var allowsInline = false
     /// The page address offered on ⌘L is not a query until the user changes it.
@@ -115,18 +120,18 @@ final class CommandPaletteModel {
         temporaryText = selection == floor || selection < 0 ? nil : items[selection].fill
     }
 
-    /// Tab: onto the row's "Switch to this tab" button, then the next row. Shift+Tab goes back.
+    /// Tab: onto the row's "Switch to Tab" button, then the next row. Shift+Tab goes back.
     func focusNext(forward: Bool) {
         let items = suggestions
         guard items.indices.contains(selection) else { return }
         if forward {
-            if items[selection].tabID != nil && !switchFocused { switchFocused = true }
+            if switchTarget(for: items[selection]) != nil && !switchFocused { switchFocused = true }
             else if selection < items.count - 1 { moveSelection(1) }
         } else if switchFocused {
             switchFocused = false
         } else {
             moveSelection(-1)
-            if items.indices.contains(selection), items[selection].tabID != nil { switchFocused = true }
+            if items.indices.contains(selection), switchTarget(for: items[selection]) != nil { switchFocused = true }
         }
     }
 
@@ -148,7 +153,7 @@ final class CommandPaletteModel {
             onDismiss()
         } else if items.indices.contains(selection) {
             let item = items[selection]
-            if switchFocused, let id = item.tabID { onSwitch(id) } else { activate(item) }
+            if switchFocused, let id = switchTarget(for: item) ?? item.tabID { onSwitch(id) } else { activate(item) }
         } else if !query.trimmingCharacters(in: .whitespaces).isEmpty {
             do { onOpen(try AddressResolver.resolve(query, engine: state.searchEngine), mode) }
             catch { self.error = error.localizedDescription }
@@ -163,8 +168,8 @@ final class CommandPaletteModel {
     }
 
     func activate(_ suggestion: Suggestion) {
-        // A tab row in the Tabs scope goes to that tab rather than opening its page again.
-        if suggestion.source == .openTab, let id = suggestion.tabID { onSwitch(id); return }
+        // Any row with a Switch to Tab target goes to that tab, matching the UI pill and Return hint.
+        if let id = switchTarget(for: suggestion) { onSwitch(id); return }
         if let action = suggestion.action {
             onDismiss()
             DispatchQueue.main.async { [onAction] in onAction(action) }  // after the field lets go of the keyboard

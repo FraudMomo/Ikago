@@ -109,7 +109,7 @@ private struct ReturnHint: View {
 
     private func verb(_ item: CommandPaletteModel.Suggestion) -> String {
         if item.action != nil { return "Run" }
-        if model.switchFocused || item.source == .openTab { return "Switch to Tab" }
+        if model.switchFocused || model.switchTarget(for: item) != nil { return "Switch to Tab" }
         if item.isSearch { return "Search" }
         return "Open"
     }

@@ -144,13 +144,36 @@ enum AutocompleteChecks {
                   && !model.suggestions.contains { $0.url == "https://gitlab.com/" }, "Shift+Delete forgets a history suggestion")
         } else { check(false, "history row available for removal") }
         if let tab = state.tabs.first(where: { $0.url == "https://example.com" }) {
+            // Open tab also in history (`source == .history`, `tabID != nil`): Return switches directly.
+            state.history.insert(Visit(url: "https://example.com", title: "Example", time: now, visits: 3, typed: 1), at: 0)
             model.prepare(mode: .newTab); model.userEdited("example.com")
             if let index = model.suggestions.firstIndex(where: { $0.tabID == tab.id }) {
-                model.moveSelection(index); model.focusNext(forward: true)
-                check(model.switchFocused, "Tab moves onto the Switch to this tab button")
+                let row = model.suggestions[index]
+                check(model.switchTarget(for: row) == tab.id, "open tab in history still exposes switch target")
+                let beforeOpen = opened.count
+                if index > 0 { model.moveSelection(index) }
                 model.commit()
-                check(switched.last == tab.id, "Return on the focused button switches tabs instead of navigating")
-            } else { check(false, "open tab offers Switch to this tab") }
+                check(switched.last == tab.id && opened.count == beforeOpen, "Return on a Switch to Tab row switches tabs without Tab focus")
+                // Tabs scope (`source == .openTab`) also switches on Return.
+                model.prepare(mode: .newTab); model.scope = .tabs; model.userEdited("example")
+                if let scopedIndex = model.suggestions.firstIndex(where: { $0.tabID == tab.id }) {
+                    model.moveSelection(scopedIndex)
+                    model.commit()
+                    check(switched.last == tab.id && opened.count == beforeOpen, "Return in Tabs scope switches tabs")
+                } else { check(false, "Tabs scope lists open tab") }
+                // With Tab focus as well.
+                model.prepare(mode: .newTab); model.userEdited("example.com")
+                if let idx2 = model.suggestions.firstIndex(where: { $0.tabID == tab.id }) {
+                    if idx2 > 0 { model.moveSelection(idx2) }
+                    model.focusNext(forward: true)
+                    check(model.switchFocused, "Tab moves onto the Switch to Tab button")
+                    model.commit()
+                    check(switched.last == tab.id, "Return on the focused button switches tabs instead of navigating")
+                } else { check(false, "open tab offers Switch to Tab") }
+                // Active tab itself does not offer switch target.
+                state.select(tab.id)
+                check(model.switchTarget(for: row) == nil, "active tab does not offer Switch to Tab")
+            } else { check(false, "open tab offers Switch to Tab") }
             state.typedNavigations.insert(tab.id)
             tab.url = "https://github.com/"
             state.recordVisit(tabID: tab.id, url: "https://github.com/")

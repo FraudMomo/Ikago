@@ -5,6 +5,7 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 
 ## Unreleased
 
+- **Return switches to open tabs.** Pressing Return on any result marked Switch to Tab in the address bar or command bar now switches to that tab instead of opening a copy of it.
 - **Cleaner entry into split view.** Entering split view no longer slides the page up from the bottom of the window.
 - **Split view in the icon sidebar.** Split tabs in the icon sidebar now sit together inside one shared highlight, and clicking either icon switches to that pane.
 - **Dragging in Magnify moves the real thing.** Dragging a tab or group from the icon sidebar with Magnify on now lifts the item itself, shown with its name, and scrolling under Magnify feels quicker.

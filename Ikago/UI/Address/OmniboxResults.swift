@@ -198,7 +198,7 @@ struct OmniboxRow: View {
             } else if item.source == .bookmark && !(hovering || selected) {
                 Image(systemName: "star.fill").font(.system(size: 9)).foregroundStyle(secondary)
             }
-            if let id = item.tabID, id != model.state.activeTabID {
+            if model.switchTarget(for: item) != nil {
                 SwitchTabButton(focused: selected && model.switchFocused, ink: ink, inverted: false) { model.switchToTab(item) }
             }
             if item.removableURL != nil && (hovering || selected) {
