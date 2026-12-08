@@ -13,7 +13,8 @@ struct TabsToolbar: View {
     var addressOnly = false
 
     var body: some View {
-        let colors = state.palette
+        // Above the page the bar is the page's own color, when it has one, and its ink follows.
+        let colors = addressOnly ? state.pageBarPalette : state.palette
         let layout = state.chromeLayout
         // Above the page in the Sidebar layout the bar has its own places beside the address.
         let leading = state.visibleChromeItems(addressOnly ? layout.abovePageLeading : layout.toolbarLeading)
@@ -24,7 +25,7 @@ struct TabsToolbar: View {
         // The address spans the bar between the controls, each side only as wide as its own controls.
         return HStack(spacing: 10) {
             controls(leading, colors)
-            TabsAddressField(state: state, chrome: chrome, palette: palette, commands: commands, onCard: !addressOnly)
+            TabsAddressField(state: state, chrome: chrome, palette: palette, commands: commands, colors: colors, onCard: !addressOnly)
                 .frame(maxWidth: .infinity)
             controls(trailing, colors)
         }
@@ -64,13 +65,13 @@ private struct TabsAddressField: View {
     let chrome: ChromeModel
     let palette: CommandPaletteModel
     weak var commands: BrowserCommands?
+    let colors: Palette
     /// On Top Tabs' card (not the Sidebar layout's bar above the page): a quiet filled field, never a piece of glass.
     var onCard = false
     @State private var hovering = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let colors = state.palette
         let tab = state.activeTab
         let editing = chrome.isEditingAddress(of: state.activeTabID)
         let shape = RoundedRectangle(cornerRadius: Radius.row, style: .continuous)
@@ -111,7 +112,8 @@ private struct TabsAddressField: View {
         .frame(height: state.tabsFieldHeight)
         .background {
             if editing {
-                shape.fill(colors.pageBackground)
+                // On a page-colored bar the field is light or dark by the bar, so its ink (which follows the bar) reads.
+                shape.fill(!onCard && state.pageThemeColor != nil ? (colors.surfaceIsDark ? Color(hex: 0x1C1C1E) : .white) : colors.pageBackground)
             } else if style == .title {
                 // Page Title: no field at rest, just the words on the bar; a soft fill shows it can be clicked.
                 shape.fill(colors.text.opacity(hovering ? 0.06 : 0))

@@ -46,8 +46,17 @@ extension BrowserState {
     /// the bar reads as a lighter sheet of the frost that settles into the solid page below. In dark mode over the frost a
     /// darker veil all but vanished into it, so the bar lightens the frost instead.
     var pageBarColor: Color {
+        if let page = pageThemeColor { return Color(nsColor: page) }
         guard frostedChrome else { return palette.pageBackground }
         return palette.isDark ? Color.white.opacity(0.12) : palette.pageBackground.opacity(0.62)
+    }
+    /// The colors of the bar above the page: the window's, or the ink that reads on the page's own color.
+    var pageBarPalette: Palette { pageThemeColor.map { Palette(palette, over: $0, panelIsSurface: true) } ?? palette }
+    /// The active page's own color (its theme-color), which the bar above it takes so the bar reads as the top of the
+    /// page. Only an opaque one: a see-through color would show the window behind the bar. Settings can turn it off.
+    var pageThemeColor: NSColor? {
+        guard browserPreferences.pageColoredBar != false, let color = activeTab?.themeColor?.usingColorSpace(.sRGB), color.alphaComponent > 0.95 else { return nil }
+        return color
     }
     /// The color of the card's top rows in Top Tabs (the address bar and the bookmarks bar): the sheet's, in both address
     /// styles, so the active tab and the bar are one shape. Split panes' bars in the Sidebar layout are the page's own.

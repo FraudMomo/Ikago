@@ -71,6 +71,14 @@ struct AddressBarSection: View {
                 }
                 .padding(.vertical, 14)
             }
+            if !tabs && above {
+                PageDivider()
+                PageRow(title: "Match the page's color", subtitle: "The bar takes the color the page asks for, so it reads as the page's top") {
+                    Toggle("Match the page's color", isOn: Binding(get: { state.browserPreferences.pageColoredBar != false },
+                        set: { on in withAnimation(.ikago) { state.browserPreferences.pageColoredBar = on ? nil : false } }))
+                        .labelsHidden().toggleStyle(.switch)
+                }
+            }
         }
     }
 }

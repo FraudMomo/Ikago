@@ -17,6 +17,7 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 - **Unread badges on tabs.** Tabs for chat and mail sites such as WhatsApp, Slack, Gmail and Discord show a small badge with the number of unread messages, or a dot when the site only says there's something new. It appears in the sidebar, the pinned tabs, the icon sidebar and Top Tabs, and goes away once you've read it.
 - **Groups as colored cards.** Settings ▸ Tab Groups has a new style, Card: each group and its tabs sit on one soft card of the group's color, with the group's name as a plain heading. Folders and Color pill are still there.
 - **A lighter sidebar.** Pinned tiles, the selected tab and New Tab are quieter and lighter, and the selected tab sits on a soft shadow instead of an outline.
+- **The address bar takes the page's color.** With the address above the page, the bar is the color the page asks for (its theme color) and its text and buttons follow, so the bar reads as the top of the page. Turn it off in Settings ▸ Layout ▸ Address Bar.
 
 ## 0.12.2 — 2026-12-06
 

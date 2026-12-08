@@ -52,6 +52,7 @@ extension BrowserRootView {
                     UnevenRoundedRectangle(topLeadingRadius: state.pageCornerRadius, topTrailingRadius: state.pageCornerRadius,
                                            style: .continuous)
                         .fill(state.pageBarColor)
+                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: state.pageThemeColor)
                 }
                 .padding(.top, inset)
                 .padding(.trailing, trailing)

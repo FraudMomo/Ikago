@@ -127,6 +127,20 @@ enum SidebarMotionChecks {
         }
         state.browserPreferences.addressAbovePage = addressAbove
 
+        // The bar above the page takes the page's own color, unless Settings turns that off.
+        if let tab = state.activeTab {
+            let theme = tab.themeColor, matching = state.browserPreferences.pageColoredBar
+            state.browserPreferences.addressAbovePage = true
+            tab.themeColor = NSColor(srgbRed: 0.1, green: 0.4, blue: 0.3, alpha: 1)
+            state.browserPreferences.pageColoredBar = nil
+            check(state.pageThemeColor != nil && state.pageBarPalette.nsTint != state.palette.nsTint, "the bar above the page takes the page's color")
+            state.browserPreferences.pageColoredBar = false
+            check(state.pageThemeColor == nil && state.pageBarPalette.nsTint == state.palette.nsTint, "turned off, the bar keeps the window's color")
+            tab.themeColor = theme
+            state.browserPreferences.pageColoredBar = matching
+            state.browserPreferences.addressAbovePage = addressAbove
+        }
+
         state.browserPreferences.pageIntelligence = nil
         finish(failures)
     }

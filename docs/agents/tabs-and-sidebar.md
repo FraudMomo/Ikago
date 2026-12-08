@@ -103,8 +103,11 @@
   (`BrowserState.glassSurface`), and the sidebar that slides in over the page is that color too (`sidebarPanel(solid:)`). The page is the only card. In the Sidebar layout it is `pageMargin` (`BrowserState.pageGap`, 3 pt) from the top,
   right and bottom edges, and from the left one while the sidebar or rail is hidden, with `pageCornerRadius` =
   `Radius.window` - margin (13 pt), concentric with the window's corner. A bar above the page (`showsPageAddressBar`) is
-  the top of that card: the card's color, or with the frosted window see-through (`BrowserState.pageBarColor`), so it
-  reads as a lighter sheet of the frost that settles into the solid page. Top Tabs, web app windows and full screen have
+  the top of that card: the page's own opaque theme color when it has one and Settings ▸ Layout ▸ Address Bar ▸ Match
+  the page's color is on (`BrowserPreferences.pageColoredBar`, unset on; `pageThemeColor`, from both engines'
+  `didChangeThemeColor`; the bar's ink is `pageBarPalette`, `Palette(_:over:)`), else the card's color, or with the
+  frosted window see-through (`BrowserState.pageBarColor`), so it reads as a lighter sheet of the frost that settles
+  into the solid page. Top Tabs, web app windows and full screen have
   no margin and square corners: the rows and page run to the window's edges and the window's own corner rounds them
   (macOS clips a window's content to its shape; Chromium's pages too, verified with a red page, `windowfill` and
   `windowshot`). Never give the page its own corner radius at the window's edge: two anti-aliased curves that nearly
