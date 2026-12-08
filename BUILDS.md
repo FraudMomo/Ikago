@@ -5,6 +5,7 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 
 ## Unreleased
 
+- **Clearer Magnify in light mode.** With the standard colors in light mode, the icon sidebar’s Magnify labels are now a whiter frost that stands out from the page. Other colors, and dark mode, keep following your Space’s color.
 - **Tab icons follow light and dark mode.** Sites with a separate icon for dark mode now show the right one on sleeping and pinned tabs as soon as you switch, without opening them.
 - **New tab in a group.** Each tab group shows a + when you point at its header in the sidebar or its open label in Top Tabs; it opens a new tab inside that group. It is also in the group’s menu.
 - **Touch ID beside Return.** In the saved logins and cards lists, the Touch ID mark now sits next to the Return key on the highlighted row, instead of in the list’s header.

@@ -45,6 +45,8 @@ struct FrostedBacking<S: Shape>: View {
     let shape: S
     let colors: Palette
     var amount: Double = 1
+    /// Floating islands take `Palette.islandTint`, which is whiter over the standard light colors.
+    var island = false
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
@@ -55,7 +57,11 @@ struct FrostedBacking<S: Shape>: View {
             let blur = min(1, amount * 3)
             ZStack {
                 SidebarVisualEffect(tint: colors.nsTint, material: .popover)
-                colors.tint.opacity(0.12 + 0.4 * amount)
+                if island && colors.islandTint != colors.tint {
+                    colors.islandTint.opacity(0.4 + 0.35 * amount)
+                } else {
+                    colors.tint.opacity(0.12 + 0.4 * amount)
+                }
             }
             .clipShape(shape)
             .opacity(blur)

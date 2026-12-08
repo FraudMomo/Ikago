@@ -16,6 +16,9 @@ struct Palette: Equatable {
     private(set) var glassLevel: GlassLevel
     let tint: Color
     let nsTint: NSColor
+    /// Floating islands over the page (Magnify's): with the standard colors in light mode a whiter frost, so they stand
+    /// off a white page; otherwise the Space's own color.
+    let islandTint: Color
     let text: Color
     let secondary: Color
     let tertiary: Color
@@ -43,6 +46,7 @@ struct Palette: Equatable {
         let controlsAreGlass = glass.glassesControls
         nsTint = NSColor(hex: isDark ? colors.dark : colors.light)
         tint = Color(nsColor: nsTint)
+        islandTint = !isDark && colors == .standard ? .white : tint
         let rgb = nsTint.usingColorSpace(.sRGB) ?? nsTint
         let darkSurface = 0.2126 * rgb.redComponent + 0.7152 * rgb.greenComponent + 0.0722 * rgb.blueComponent < 0.5
         surfaceIsDark = darkSurface
@@ -92,6 +96,7 @@ extension Palette {
         glassLevel = base.glassLevel
         nsTint = c
         tint = Color(nsColor: c)
+        islandTint = base.islandTint
         text = ink.opacity(dark ? 0.92 : 0.86)
         secondary = ink.opacity(onPhoto ? 0.78 : dark ? 0.6 : 0.55)
         tertiary = ink.opacity(onPhoto ? 0.6 : dark ? 0.32 : 0.28)

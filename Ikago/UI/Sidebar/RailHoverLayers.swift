@@ -207,10 +207,10 @@ private struct RailButtonLabel: View {
                     .frame(height: 30)
                     .background {
                         if colors.glass && !reduceTransparency {
-                            Color.clear.glassEffect(.regular.tint(colors.tint.opacity(0.35)), in: shape)
+                            Color.clear.glassEffect(.regular.tint(colors.islandTint.opacity(colors.islandTint == colors.tint ? 0.35 : 0.6)), in: shape)
                         } else {
                             IslandShadow(shape: shape, color: .black.opacity(colors.isDark ? 0.28 : 0.1), radius: 10)
-                            FrostedBacking(shape: shape, colors: colors)
+                            FrostedBacking(shape: shape, colors: colors, island: true)
                         }
                     }
                     .fixedSize()
@@ -299,10 +299,10 @@ private struct RailRowContent: View {
         // Liquid Glass while glass is on, like the app's other floating surfaces; else frosted with a soft shadow.
         .background {
             if colors.glass && !reduceTransparency {
-                Color.clear.glassEffect(.regular.tint(colors.tint.opacity(0.35)), in: shape).opacity(min(1, frost * 3))
+                Color.clear.glassEffect(.regular.tint(colors.islandTint.opacity(colors.islandTint == colors.tint ? 0.35 : 0.6)), in: shape).opacity(min(1, frost * 3))
             } else {
                 IslandShadow(shape: shape, color: .black.opacity((colors.isDark ? 0.28 : 0.1) * frost), radius: 6 + 8 * scale)
-                FrostedBacking(shape: shape, colors: colors, amount: frost)
+                FrostedBacking(shape: shape, colors: colors, amount: frost, island: true)
             }
         }
         .contentShape(shape)
