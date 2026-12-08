@@ -109,6 +109,9 @@ extension TestDriver {
         case "importchecks": await BrowserImportChecks.run(c)
         case "mediaparserchecks": MediaParserChecks.run(iterations: Int(arg) ?? 4000)
         case "homephotochecks": await HomePhotoChecks.run(base: arg)
+        case "findalltabs":  // <text>: the find bar open on All Tabs, searching for text (screenshots)
+            c.showFindBar(); c.find.text = arg; c.find.allTabs = true
+        case "findtabschecks": await FindInTabsChecks.run(c, base: arg)
         case "viewsourcechecks": await ViewSourceChecks.run(c, base: arg)
         case "historystorechecks": await HistoryStoreChecks.run()
         case "parserfuzzchecks": ParserFuzzChecks.run(iterations: Int(arg) ?? 3000)

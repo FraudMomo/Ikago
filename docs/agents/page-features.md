@@ -191,3 +191,7 @@ what changed, never HTML.
   runs nothing. The source is what the tab received (`pageSource()`: Chromium's frame source, WebKit's main resource
   through SPI); typed or reloaded, the page is fetched again with the Space's cookies. Pages can't navigate to
   `view-source:`. `viewsourcechecks` runs on either engine.
+- **Find in All Tabs** (the find bar's stacked-tabs toggle, `TabFinder`) searches every tab of the window a moment
+  after typing stops: awake pages in an isolated world (the text goes in as JSON), sleeping tabs and those that don't
+  answer within two seconds by title and address. Choosing a result selects the tab with the same search open, and
+  the list stays. `findtabschecks` runs on either engine.

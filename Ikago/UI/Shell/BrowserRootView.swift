@@ -368,7 +368,14 @@ struct BrowserRootView: View {
                 .transition(.scale(scale: 0.98, anchor: .topLeading).combined(with: .opacity))
         }
         if chrome.showFind {
-            FindBarView(model: find, colors: state.palette.card)
+            VStack(alignment: .trailing, spacing: 8) {
+                FindBarView(model: find, colors: state.palette.card)
+                if find.allTabs {
+                    TabFindResultsView(model: find, state: state, colors: state.palette.card)
+                        .transition(.scale(scale: 0.98, anchor: .topTrailing).combined(with: .opacity))
+                }
+            }
+            .animation(.ikagoQuick, value: find.allTabs)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                 .padding(.top, state.showsSidebarTopTabs ? SidebarTopTabs.height(state) + state.tabsToolbarHeight + 12
                          : state.showsPageAddressBar ? inset + state.tabsToolbarHeight + 12 : 20)

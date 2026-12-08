@@ -26,11 +26,23 @@ final class FindBarModel {
             search()
         }
     }
+    /// Find in All Tabs (`TabFinder`): the window's other tabs are searched too, listed under the bar.
+    var allTabs = false {
+        didSet {
+            if !allTabs { tabResults = []; searchingTabs = false }
+            onSearchTabs(text)
+        }
+    }
+    var tabResults: [TabFindResult] = []
+    var searchingTabs = false
+    @ObservationIgnored var onSearchTabs: (String) -> Void = { _ in }
+    @ObservationIgnored var onOpenTabResult: (String) -> Void = { _ in }
     @ObservationIgnored var onHighlightAllChanged: () -> Void = {}
     @ObservationIgnored var onSearch: (_ text: String, _ forward: Bool, _ findNext: Bool) -> Void = { _, _, _ in }
     @ObservationIgnored var onClose: () -> Void = {}
 
     func search(forward: Bool = true, next: Bool = false) {
+        if !next { onSearchTabs(text) }
         guard !text.isEmpty else {
             matchCount = 0
             activeMatch = 0
@@ -69,6 +81,7 @@ struct FindBarView: View {
 
             matchCaseToggle
             if model.offersHighlightAll { highlightToggle }
+            allTabsToggle
 
             HStack(spacing: 0) {
                 ChromeButton(symbol: "chevron.up", help: "Previous (⇧↩)", colors: colors, size: 26, iconSize: 11,
@@ -117,6 +130,23 @@ struct FindBarView: View {
         .accessibilityLabel("Match Case")
         .accessibilityValue(model.matchCase ? "On" : "Off")
         .animation(.ikagoQuick, value: model.matchCase)
+    }
+
+    /// All Tabs as an icon toggle, filled while on: the results list opens under the bar.
+    private var allTabsToggle: some View {
+        Button { model.allTabs.toggle() } label: {
+            Image(systemName: "rectangle.stack").font(.system(size: 12, weight: .medium))
+                .foregroundStyle(model.allTabs ? colors.text : colors.secondary)
+                .frame(width: 30, height: 30)
+                .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                    .fill(model.allTabs ? colors.text.opacity(0.14) : ModalMetrics.field(colors)))
+                .contentShape(RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .help(model.allTabs ? "Find in All Tabs: On" : "Find in All Tabs: Off")
+        .accessibilityLabel("Find in All Tabs")
+        .accessibilityValue(model.allTabs ? "On" : "Off")
+        .animation(.ikagoQuick, value: model.allTabs)
     }
 
     /// Highlight All as a labeled pill: filled while on, like a selected row.

@@ -21,6 +21,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
     var findOpenTabs: Set<String> = []
     /// The tab whose search the find bar holds now.
     private var findTabID: String?
+    private var tabSearch: Task<Void, Never>?
     let content: WebContentViewController
     let background = WindowBackgroundView()
     /// Permission requests waiting for the prompt, one entry per tab and site: a site asking again (or for another
@@ -234,6 +235,36 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
             self.refreshFindDetails(controller)
         }
         find.onClose = { [weak self] in self?.closeFindBar() }
+        find.onSearchTabs = { [weak self] text in self?.searchAllTabs(text) }
+        find.onOpenTabResult = { [weak self] id in self?.showTabFindResult(id) }
+    }
+    /// Find in All Tabs: searches the window's tabs a moment after typing stops (`TabFinder`).
+    private func searchAllTabs(_ text: String) {
+        tabSearch?.cancel()
+        guard find.allTabs, !text.isEmpty else { find.tabResults = []; find.searchingTabs = false; return }
+        find.searchingTabs = true
+        let matchCase = find.matchCase
+        let tabs = state.tabs.filter { InternalPage(url: $0.url) == nil }.map { tab in
+            (tab: tab, page: tab.isHibernating ? nil : content.controllers[tab.id]?.page)
+        }
+        tabSearch = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(200))
+            guard !Task.isCancelled else { return }
+            let results = await TabFinder.search(text, matchCase: matchCase, in: tabs)
+            guard !Task.isCancelled, let self, self.find.text == text, self.find.allTabs else { return }
+            self.find.tabResults = results
+            self.find.searchingTabs = false
+        }
+    }
+    /// A Find in All Tabs result: its tab comes forward with the search, the list staying open to go on to the next.
+    private func showTabFindResult(_ id: String) {
+        guard state.tab(id) != nil else { return }
+        let text = find.text
+        if id == state.activeTabID { return find.search() }
+        findOpenTabs.insert(id)
+        findTexts[id] = text
+        withAnimation(.ikago) { state.select(id) }
+        focusFindField()
     }
     func showFindBar() {
         guard let id = state.activeTabID else { return }
