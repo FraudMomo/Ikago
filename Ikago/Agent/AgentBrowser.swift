@@ -160,10 +160,11 @@ enum AgentBrowser {
     /// One action on a tab: waits while paused, shows what it does, asks the person first when it would buy, pay, send,
     /// post, delete or submit a payment form (unless they let agents act without asking, or allowed it on this site), then
     /// returns what changed on the page.
-    static func act(_ tabID: String, ref: String?, label: String, intent: Intent,
+    static func act(_ tabID: String, ref: String? = nil, point: (x: Double, y: Double)? = nil, label: String, intent: Intent,
                     _ body: @MainActor (WebTab) async throws -> Void) async throws -> String {
         let page = try await page(tabID)
         if let ref { _ = try? await call(page, "highlight", ["ref": ref, "label": label]) }
+        else if let point { _ = try? await call(page, "highlight", ["x": point.x, "y": point.y, "label": label]) }
         var arguments: [String: Any]
         switch intent {
         case .none: arguments = [:]
@@ -173,6 +174,7 @@ enum AgentBrowser {
         }
         if !arguments.isEmpty {
             if let ref { arguments["ref"] = ref }
+            else if let point { arguments["x"] = point.x; arguments["y"] = point.y }
             // A page that can't be judged (it didn't answer) is treated as consequential: the person decides.
             let verdict = (try? await call(page, "assess", arguments)) as? [String: Any]
             if verdict == nil || verdict?["risky"] as? Bool == true {
@@ -193,10 +195,38 @@ enum AgentBrowser {
 
     // MARK: Input
 
-    /// A click: real input on Chromium (at the element's centre, after scrolling it into view), the page's own events
-    /// on WebKit.
-    static func click(_ tabID: String, ref: String) async throws -> String {
-        try await act(tabID, ref: ref, label: "Click", intent: .click) { page in try await tap(page, ref: ref) }
+    /// A click: real input on Chromium (at the element's centre or viewport coordinates), or the page's own pointer/mouse sequence on WebKit.
+    static func click(_ tabID: String, ref: String? = nil, x: Double? = nil, y: Double? = nil) async throws -> String {
+        let hasRef = ref != nil && !ref!.isEmpty
+        let hasPoint = x != nil || y != nil
+        if hasRef && hasPoint {
+            throw Failure("Pass either ref or x and y, not both.")
+        }
+        if let x, let y, !hasRef {
+            guard x.isFinite, y.isFinite, x >= 0, y >= 0 else {
+                throw Failure("Coordinates x and y must be non-negative finite numbers.")
+            }
+            return try await act(tabID, point: (x, y), label: "Click", intent: .click) { page in
+                try await tapAt(page, x: x, y: y)
+            }
+        }
+        if hasPoint {
+            throw Failure("Coordinate clicks require both x and y.")
+        }
+        guard let ref, !ref.isEmpty else {
+            throw Failure("click needs ref, or x and y.")
+        }
+        return try await act(tabID, ref: ref, label: "Click", intent: .click) { page in try await tap(page, ref: ref) }
+    }
+
+    private static func dispatchChromiumMouse(_ chromium: CEFWebTab, x: Double, y: Double) async throws {
+        for (type, buttons) in [("mouseMoved", 0), ("mousePressed", 1), ("mouseReleased", 0)] {
+            _ = try await chromium.devTools("Input.dispatchMouseEvent", [
+                "type": type, "x": x, "y": y,
+                "button": type == "mouseMoved" ? "none" : "left",
+                "buttons": buttons, "clickCount": 1
+            ])
+        }
     }
 
     private static func tap(_ page: WebTab, ref: String) async throws {
@@ -204,12 +234,20 @@ enum AgentBrowser {
         if let error = point["error"] as? String { throw Failure(error) }
         if point["disabled"] as? Bool == true { throw Failure("That control is disabled.") }
         if let chromium = page as? CEFWebTab, let x = point["x"] as? Double, let y = point["y"] as? Double, point["covered"] == nil || point["covered"] is NSNull {
-            for (type, buttons) in [("mouseMoved", 0), ("mousePressed", 1), ("mouseReleased", 0)] {
-                _ = try await chromium.devTools("Input.dispatchMouseEvent", ["type": type, "x": x, "y": y, "button": type == "mouseMoved" ? "none" : "left",
-                                                                             "buttons": buttons, "clickCount": 1])
-            }
+            try await dispatchChromiumMouse(chromium, x: x, y: y)
         } else {
             _ = try text(try await call(page, "click", ["ref": ref]))
+        }
+    }
+
+    private static func tapAt(_ page: WebTab, x: Double, y: Double) async throws {
+        let point = try await call(page, "pointAt", ["x": x, "y": y]) as? [String: Any] ?? [:]
+        if let error = point["error"] as? String { throw Failure(error) }
+        if point["disabled"] as? Bool == true { throw Failure("That control is disabled.") }
+        if let chromium = page as? CEFWebTab {
+            try await dispatchChromiumMouse(chromium, x: x, y: y)
+        } else {
+            _ = try text(try await call(page, "click", ["x": x, "y": y]))
         }
     }
 

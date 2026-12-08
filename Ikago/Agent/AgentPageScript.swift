@@ -17,7 +17,7 @@ enum AgentPageScript {
     \#(core)
     \#(reading)
     \#(acting)
-      window.__ikagoAgent = { outline, changes, text, find, point, highlight, click, type, select, press, scroll, assess, keyBlocked,
+      window.__ikagoAgent = { outline, changes, text, find, point, pointAt, highlight, click, type, select, press, scroll, assess, keyBlocked,
                               fillCheck, fieldInfo, focus: ({ ref }) => { const el = byRef(ref); if (!el) return { error: 'No element ' + ref }; el.focus(); return { ok: true } } }
     })()
     """#
@@ -67,8 +67,22 @@ enum AgentPageScript {
         'tab', 'switch', 'treeitem'])
       const sections = new Set(['banner', 'navigation', 'main', 'complementary', 'contentinfo', 'form', 'dialog', 'alertdialog',
         'region', 'search', 'tabpanel', 'menu', 'toolbar', 'tablist'])
-      const isControl = (el, role) => controls.has(role) ||
-        (el.tabIndex >= 0 && !['BODY', 'HTML', 'IFRAME'].includes(el.tagName) && (el.hasAttribute('onclick') || getComputedStyle(el).cursor === 'pointer'))
+      const structuralTags = new Set(['BODY', 'HTML', 'HEAD', 'IFRAME', 'SCRIPT', 'STYLE', 'LINK', 'META', 'NOSCRIPT',
+        'MAIN', 'SECTION', 'ARTICLE', 'HEADER', 'FOOTER', 'NAV', 'ASIDE', 'FORM', 'TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'UL', 'OL', 'DL'])
+      const clickableAncestorSelector = 'a[href], button, input, select, textarea, summary, [role=button], [role=link], [role=menuitem], [role=tab], [onclick]'
+      const innerControlSelector = 'a[href], button, input, select, textarea, [role=button], [role=link], [tabindex]'
+      const isControl = (el, role) => {
+        if (controls.has(role)) return true
+        if (structuralTags.has(el.tagName)) return false
+        if (el.hasAttribute('onclick')) return true
+        if (getComputedStyle(el).cursor !== 'pointer') return false
+        if (el.parentElement && getComputedStyle(el.parentElement).cursor === 'pointer') return false
+        const ancestor = el.closest(clickableAncestorSelector)
+        if (ancestor && ancestor !== el) return false
+        if (el.querySelector(innerControlSelector)) return false
+        const label = (el.getAttribute('aria-label') || el.getAttribute('alt') || el.getAttribute('title') || el.innerText || el.textContent || '').trim()
+        return label.length > 0 && label.length <= 120
+      }
       const headingLevel = el => Number(el.getAttribute('aria-level')) || (/^H[1-6]$/.test(el.tagName) ? Number(el.tagName[1]) : 2)
 
       const labelled = el => {

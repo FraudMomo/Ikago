@@ -16,12 +16,29 @@ extension AgentPageScript {
                  sensitive: sensitiveOf(el), disabled: !!el.disabled }
       }
 
+      const pointAt = ({ x, y }) => {
+        if (typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y) ||
+            x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) {
+          return { error: 'Coordinates (' + x + ', ' + y + ') are outside the visible page (' + window.innerWidth + 'x' + window.innerHeight + ').' }
+        }
+        const el = document.elementFromPoint(x, y)
+        if (!el) return { error: 'No element at (' + x + ', ' + y + ').' }
+        return { x, y, role: roleOf(el) || 'clickable', name: nameOf(el), disabled: !!el.disabled }
+      }
+
       // The person sees where the agent acts: a ring and a label over the element, fading after a moment.
       let marker = null
-      const highlight = ({ ref, label }) => {
-        const el = byRef(ref)
-        if (!el) return false
-        const r = el.getBoundingClientRect()
+      const highlight = ({ ref, x, y, label }) => {
+        let r = null
+        if (ref) {
+          const el = byRef(ref)
+          if (!el) return false
+          r = el.getBoundingClientRect()
+        } else if (typeof x === 'number' && typeof y === 'number' && Number.isFinite(x) && Number.isFinite(y)) {
+          r = { left: x - 10, top: y - 10, width: 20, height: 20 }
+        } else {
+          return false
+        }
         if (!marker) {
           marker = document.createElement('ikago-agent-mark')
           const root = marker.attachShadow({ mode: 'closed' })
@@ -47,16 +64,37 @@ extension AgentPageScript {
       }
 
       // Actions in the page's own terms (WebKit; Chromium sends real input instead where it can).
-      const fire = (el, type, init = {}) => el.dispatchEvent(new (type.startsWith('pointer') ? PointerEvent : MouseEvent)(type,
-        Object.assign({ bubbles: true, cancelable: true, composed: true, view: window }, init)))
-      const click = ({ ref }) => {
-        const p = point({ ref })
-        if (p.error) return p
-        const el = byRef(ref), at = { clientX: p.x, clientY: p.y, button: 0 }
-        for (const type of ['pointerover', 'pointerenter', 'mouseover', 'pointerdown', 'mousedown']) fire(el, type, at)
-        if (el.focus) el.focus({ preventScroll: true })
-        for (const type of ['pointerup', 'mouseup']) fire(el, type, at)
-        el.click()
+      const fire = (el, type, init = {}) => {
+        const Ctor = type.startsWith('pointer') ? PointerEvent : MouseEvent
+        return el.dispatchEvent(new Ctor(type, Object.assign({ bubbles: true, cancelable: true, composed: true, view: window }, init)))
+      }
+      const click = ({ ref, x, y }) => {
+        let target = null, focusTarget = null, cx = 0, cy = 0
+        if (ref) {
+          const p = point({ ref })
+          if (p.error) return p
+          const el = byRef(ref)
+          if (!el) return { error: 'No element ' + ref + ' on the page now; get a new outline.' }
+          cx = p.x; cy = p.y
+          const top = document.elementFromPoint(cx, cy)
+          target = (top && el.contains(top)) ? top : el
+          focusTarget = el
+        } else {
+          const p = pointAt({ x, y })
+          if (p.error) return p
+          cx = p.x; cy = p.y
+          target = document.elementFromPoint(cx, cy)
+          if (!target) return { error: 'No element at (' + cx + ', ' + cy + ').' }
+          focusTarget = target.closest('button, a[href], input, select, textarea, [tabindex]') || target
+        }
+        const base = { clientX: cx, clientY: cy, button: 0, pointerType: 'mouse', isPrimary: true }
+        for (const type of ['pointerover', 'pointerenter', 'mouseover', 'pointermove', 'mousemove']) fire(target, type, base)
+        for (const type of ['pointerdown', 'mousedown']) fire(target, type, Object.assign({}, base, { buttons: 1, detail: 1 }))
+        if (focusTarget && focusTarget.focus) focusTarget.focus({ preventScroll: true })
+        for (const type of ['pointerup', 'mouseup']) fire(target, type, Object.assign({}, base, { buttons: 0, detail: 1 }))
+        const native = target.closest && target === target.closest('a[href], button, input, select, textarea, label, summary')
+        if (native && typeof target.click === 'function') target.click()
+        else fire(target, 'click', Object.assign({}, base, { buttons: 0, detail: 1 }))
         return { ok: true }
       }
       const setText = (el, value) => {
@@ -207,8 +245,10 @@ extension AgentPageScript {
         return null
       }
       // `action`: click, key (with `key`), or submit (type with submit). Returns what it would do, if consequential.
-      const assess = ({ ref, action, key: name }) => {
-        const el = (ref && byRef(ref)) || deepActive()
+      const assess = ({ ref, x, y, action, key: name }) => {
+        const at = !ref && typeof x === 'number' && typeof y === 'number' && Number.isFinite(x) && Number.isFinite(y)
+          ? document.elementFromPoint(x, y) : null
+        const el = (ref && byRef(ref)) || at || deepActive()
         if (!el || el === document.body || el === document.documentElement) return { risky: false }
         const field = el instanceof HTMLTextAreaElement || el.isContentEditable ||
           (el instanceof HTMLInputElement && !['submit', 'image', 'button', 'reset', 'checkbox', 'radio'].includes(el.type))

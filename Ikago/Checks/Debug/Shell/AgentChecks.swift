@@ -155,6 +155,88 @@ enum AgentChecks {
         state.browserPreferences.agentActsWithoutAsking = nil
         BrowserSecurity.shared.apply(state.browserPreferences)
 
+        // Cursor-pointer detection without tabIndex, parent pointer/mouse delivery, and coordinate clicks.
+        _ = try? await page.callAsync("""
+            const wrap = document.createElement('section');
+            wrap.innerHTML = '<h2>Location <span id="chg" style="cursor:pointer"><b>Change</b></span></h2>' +
+              '<div id="outer-wrap" style="cursor:pointer"><button id="inner-btn">Nested action</button></div>' +
+              '<div id="card-btn" style="cursor:pointer"><span id="card-sub">Open card</span></div>' +
+              '<div id="coord-box" style="width:120px;height:40px;margin:8px 0">Plot spot</div>' +
+              '<p id="ptr-out"></p>';
+            document.body.appendChild(wrap);
+            const events = [];
+            const chg = document.getElementById('chg');
+            chg.addEventListener('mousedown', () => events.push('down'));
+            chg.addEventListener('pointerup', () => events.push('pup'));
+            chg.addEventListener('click', () => { document.getElementById('ptr-out').textContent = 'changed:' + events.join(','); });
+            document.getElementById('card-btn').addEventListener('click', () => { document.getElementById('ptr-out').textContent = 'card'; });
+            document.getElementById('coord-box').addEventListener('click', e => {
+              document.getElementById('ptr-out').textContent = 'coord:' + Math.round(e.clientX) + ',' + Math.round(e.clientY);
+            });
+            return true;
+            """)
+        let pointerOutline = await call("outline", ["tab": tab, "all": true])
+        check(pointerOutline.text.contains("Change]") && pointerOutline.text.contains("clickable \"Open card\""),
+              "cursor:pointer controls appear in the outline without tabIndex: \(pointerOutline.text)")
+        let cardCount = pointerOutline.text.components(separatedBy: "Open card").count - 1
+        check(cardCount == 1, "inherited cursor:pointer child doesn't flood the outline (\(cardCount)x)")
+        check(!pointerOutline.text.contains("clickable \"Nested action\""),
+              "container with cursor:pointer holding a button isn't listed as clickable")
+        func lineRef(_ needle: String) -> String? {
+            guard let line = pointerOutline.text.split(separator: "\n").first(where: { $0.contains(needle) }),
+                  let close = line.range(of: " Change]")?.lowerBound,
+                  let open = line[..<close].lastIndex(of: "[") else { return nil }
+            return String(line[line.index(after: open)..<close])
+        }
+        func clickableRef(_ name: String) -> String? {
+            guard let line = pointerOutline.text.split(separator: "\n").first(where: { $0.contains("\"\(name)\"") }),
+                  let open = line.firstIndex(of: "["), let close = line.firstIndex(of: "]"), open < close else { return nil }
+            return String(line[line.index(after: open)..<close])
+        }
+        if let chgRef = lineRef("Change]") {
+            let chgRes = await call("click", ["tab": tab, "ref": chgRef])
+            check(!chgRes.failed && chgRes.text.contains("changed:down,pup"),
+                  "ref click fires parent mousedown and pointerup: \(chgRes.text)")
+        } else {
+            check(false, "cursor:pointer ref in heading found")
+        }
+        if let cardRef = clickableRef("Open card") {
+            let cardRes = await call("click", ["tab": tab, "ref": cardRef])
+            check(!cardRes.failed && cardRes.text.contains("card"), "cursor:pointer card clicks cleanly: \(cardRes.text)")
+        } else {
+            check(false, "cursor:pointer card ref found")
+        }
+        if let coords = try? await page.callAsync("""
+            const box = document.getElementById('coord-box');
+            box.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+            const r = box.getBoundingClientRect();
+            return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+            """) as? [String: Any], let cx = coords["x"] as? Double, let cy = coords["y"] as? Double {
+            let coordRes = await call("click", ["tab": tab, "x": cx, "y": cy])
+            let expected = "coord:\(Int(cx.rounded())),\(Int(cy.rounded()))"
+            check(!coordRes.failed && coordRes.text.contains(expected),
+                  "coordinate click delivers click at viewport point \(expected): \(coordRes.text)")
+        } else {
+            check(false, "coordinate target center computed")
+        }
+        if let buyCoords = try? await page.callAsync("""
+            const box = document.getElementById('buy');
+            box.textContent = 'Buy now';
+            box.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+            const r = box.getBoundingClientRect();
+            return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+            """) as? [String: Any], let bx = buyCoords["x"] as? Double, let by = buyCoords["y"] as? Double {
+            await asks("click", ["tab": tab, "x": bx, "y": by], "coordinate click on Buy now still asks first")
+        } else {
+            check(false, "Buy now coordinates computed")
+        }
+        check(await call("click", ["tab": tab, "ref": buyNow, "x": 10, "y": 10]).failed,
+              "click rejects passing both ref and coordinates")
+        check(await call("click", ["tab": tab]).failed, "click rejects passing neither ref nor coordinates")
+        check(await call("click", ["tab": tab, "x": 10]).failed, "click rejects passing only one coordinate")
+        check(await call("click", ["tab": tab, "x": 99999, "y": 99999]).failed,
+              "click rejects out-of-bounds coordinates")
+
         await AgentToolChecks.run(.init(tab: tab, page: page, check: check, call: call, asks: asks))
 
         // Pause holds actions; Stop ends the agent's hold on the tab.

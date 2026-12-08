@@ -9,7 +9,8 @@ enum AgentTools {
         background; the person keeps browsing), or check tabs first to reuse an idle tab from earlier work instead of \
         opening a duplicate. Read a page with outline: one line per landmark, heading, control and \
         short text, with refs like [e12]; what is off screen is a map of headings and controls with counts. Act with \
-        click, type, select, press and scroll, by ref, or fill several fields and submit in one call. Each action \
+        click, type, select, press and scroll, by ref, or fill several fields and submit in one call. If a screenshot \
+        shows a target without a ref, click can use viewport coordinates (x, y). Each action \
         returns only what changed on the page (+ added, - removed, ~ changed, url, focus); call outline again only when \
         you need the whole picture. Refs stay valid until their element goes away. To locate something, including text \
         in an article, use find; to read long text use read (a heading's ref reads its section). Take a screenshot only \
@@ -51,7 +52,11 @@ enum AgentTools {
                  ["tab": tab, "ref": ref, "max": ["type": "integer", "description": "Most characters to return (default 4000, at most 20000)."]], required: ["tab"], readOnly: true),
             tool("find", "Find on the page", "Finds controls, headings and text on the whole page containing all the words. Text matches show their surroundings and section, with a ref for the block.",
                  ["tab": tab, "query": ["type": "string"]], required: ["tab", "query"], readOnly: true),
-            tool("click", "Click", "Clicks an element. Returns what changed.", ["tab": tab, "ref": ref], required: ["tab", "ref"]),
+            tool("click", "Click", "Clicks an element by ref, or clicks at viewport coordinates (x, y) when no ref exists (mutually exclusive). Returns what changed.",
+                 ["tab": tab, "ref": ref,
+                  "x": ["type": "number", "description": "Viewport X coordinate in CSS pixels (use with y, instead of ref)."],
+                  "y": ["type": "number", "description": "Viewport Y coordinate in CSS pixels (use with x, instead of ref)."]],
+                 required: ["tab"]),
             tool("type", "Type", "Replaces a field's text (never a password field). submit presses Return after. Returns what changed.",
                  ["tab": tab, "ref": ref, "text": ["type": "string"], "submit": ["type": "boolean"]], required: ["tab", "ref", "text"]),
             tool("select", "Choose an option", "Chooses an option of a select by its value or text. Returns what changed.",
@@ -85,6 +90,10 @@ enum AgentTools {
     /// Runs one tool. Returns MCP content blocks, and whether it failed.
     static func call(_ name: String, _ arguments: [String: Any]) async -> (content: [[String: Any]], isError: Bool) {
         func string(_ key: String) -> String? { arguments[key] as? String }
+        func number(_ key: String) -> Double? {
+            guard let value = arguments[key] as? NSNumber, !(value is Bool) else { return nil }
+            return value.doubleValue
+        }
         func need(_ key: String) throws -> String {
             guard let value = string(key), !value.isEmpty else { throw AgentBrowser.Failure("Missing \(key).") }
             return key == "tab" ? AgentBrowser.resolve(value) : value
@@ -134,7 +143,8 @@ enum AgentTools {
             case "find":
                 let page = try await AgentBrowser.page(try need("tab"))
                 text = try AgentBrowser.text(try await AgentBrowser.call(page, "find", ["query": try need("query")]))
-            case "click": text = try await AgentBrowser.click(try need("tab"), ref: try need("ref"))
+            case "click":
+                text = try await AgentBrowser.click(try need("tab"), ref: string("ref"), x: number("x"), y: number("y"))
             case "type": text = try await AgentBrowser.type(try need("tab"), ref: try need("ref"), text: try need("text"),
                                                             submit: arguments["submit"] as? Bool ?? false)
             case "select": text = try await AgentBrowser.select(try need("tab"), ref: try need("ref"), value: try need("value"))
