@@ -12,7 +12,7 @@ struct FolderLabel: View {
 
     var body: some View {
         Group {
-            if style == .colorPill {
+            if style != .minimal {
                 HStack(spacing: 5) {
                     FolderIcon(folder: folder, colors: colors, size: size - 2)
                     title
@@ -33,7 +33,7 @@ struct FolderLabel: View {
         Text(folder.name)
             .fadeTruncated()
             .font(.system(size: size, weight: .medium))
-            .foregroundStyle(isActive || style == .colorPill ? colors.text : colors.secondary)
+            .foregroundStyle(isActive || style != .minimal ? colors.text : colors.secondary)
     }
 }
 

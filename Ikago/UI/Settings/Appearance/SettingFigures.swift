@@ -429,32 +429,35 @@ private struct TabsWindow<Row: View, Rail: View>: View {
 
 /// The full sidebar's groups: tinted cards, or an indented folder list. Part of the sidebar, so no window.
 struct GroupStyleFigure: View {
-    /// Color pills in tinted cards; off, a small marker over an indented folder list.
-    let pills: Bool
+    /// A small marker over an indented folder list, a card of the group's color, or a color pill heading its card.
+    let style: GroupLabelStyle
     /// A pill's bar of the group's color along its leading edge.
     var edge = true
     let colors: Palette
 
     var body: some View {
         let tint = Color.blue
+        let pills = style == .colorPill
+        let card = style != .minimal
         FigureWindow(colors: colors, lights: false) {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 3) {
                     RoundedRectangle(cornerRadius: 1).fill(tint.opacity(pills ? 0.35 : 1)).frame(width: pills ? 26 : 5, height: 4)
+                        .opacity(style == .card ? 0.9 : 1)
                         .overlay(alignment: .leading) { if pills && edge { Rectangle().fill(tint).frame(width: 1.5) } }
                         .clipShape(RoundedRectangle(cornerRadius: 1))
                     RoundedRectangle(cornerRadius: 1).fill(colors.text.opacity(0.4)).frame(width: 20, height: 3)
                 }
                 ForEach(0..<3, id: \.self) { _ in
-                    RoundedRectangle(cornerRadius: 1).fill(colors.figureLine).frame(width: pills ? 46 : 38, height: 3)
-                        .padding(.leading, pills ? 2 : 9)
+                    RoundedRectangle(cornerRadius: 1).fill(colors.figureLine).frame(width: card ? 46 : 38, height: 3)
+                        .padding(.leading, card ? 2 : 9)
                 }
             }
             .padding(5)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background { if pills { RoundedRectangle(cornerRadius: 4).fill(tint.opacity(0.16)) } }
+            .background { if card { RoundedRectangle(cornerRadius: 4).fill(tint.opacity(style == .card ? 0.2 : 0.16)) } }
         }
-        .animation(.ikagoQuick, value: pills)
+        .animation(.ikagoQuick, value: style)
     }
 }
 

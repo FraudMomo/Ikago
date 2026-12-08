@@ -8,8 +8,10 @@ extension BrowserState {
         set { browserPreferences.groupLabelStyle = newValue.rawValue }
     }
 
-    /// Groups as color pills in tinted cards; off, a small color marker in an indented folder list (Settings ▸ Tab Groups).
+    /// Groups as color pills in tinted cards (Settings ▸ Tab Groups).
     var groupsAsPills: Bool { groupLabelStyle == .colorPill }
+    /// Each group on a card of its color, with Card or Color pill; Minimal is an indented folder list.
+    var groupsAsCards: Bool { groupLabelStyle != .minimal }
 
     /// A color pill's bar of the group's color along its leading edge (Settings ▸ Tab Groups ▸ Color edge). Unset shows it.
     var groupsShowColorEdge: Bool {

@@ -402,6 +402,8 @@ struct OutlineGroupHeader: View {
             // A group inside another has no color pill.
             let nested = folder.parentID.map { parent in state.folders.contains { $0.id == parent } } ?? false
             let pill = state.groupLabelStyle == .colorPill && !nested
+            // Card style: the header is the card's first row, its name in the ink, no surface of its own.
+            let plain = state.groupLabelStyle == .card
             let containsActive = members.contains { $0.id == state.activeTabID }
             let sleeping = TabItem.allAsleep(members, activeID: state.activeTabID)
             let agents = folder.role == .agents
@@ -420,7 +422,7 @@ struct OutlineGroupHeader: View {
                         .padding(.trailing, namedRail ? -9 : 0)
                 }
                 HStack(spacing: 5) {
-                    Text(folder.name).fadeTruncated().font(.system(size: 13, weight: .semibold))
+                    Text(folder.name).fadeTruncated().font(.system(size: 13, weight: plain ? .medium : .semibold))
                         .foregroundStyle(agents ? AgentsLook.ink(colors) : colors.text)
                     if !pill { chevron(open: folder.isOpen).padding(.top, 1) }
                 }

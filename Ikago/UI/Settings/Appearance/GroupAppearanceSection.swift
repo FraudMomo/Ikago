@@ -27,17 +27,17 @@ struct GroupAppearanceSection: View {
                     }
                 }
             } else {
-                PageRow(title: "Color pill", subtitle: "Colored names in tinted cards. Off, a small color marker in a folder list",
-                        figure: AnyView(GroupStyleFigure(pills: state.groupsAsPills, edge: state.groupsShowColorEdge, colors: state.palette))) {
-                    Toggle("Color pill", isOn: Binding(
-                        get: { state.groupsAsPills },
-                        set: { on in withAnimation(.ikago) { state.groupLabelStyle = on ? .colorPill : .minimal } }))
-                        .labelsHidden().toggleStyle(.switch)
+                PageRow(title: "Style", subtitle: "An indented folder list, each group on a soft card of its color, or a color pill heading its card",
+                        figure: AnyView(GroupStyleFigure(style: state.groupLabelStyle, edge: state.groupsShowColorEdge, colors: state.palette))) {
+                    SettingsSegmented(selection: Binding(
+                        get: { state.groupLabelStyle },
+                        set: { style in withAnimation(.ikago) { state.groupLabelStyle = style } }),
+                        options: GroupLabelStyle.allCases.map { ($0, $0.name) })
                 }
                 if state.groupsAsPills {
                     PageDivider()
                     PageRow(title: "Color edge", subtitle: "A bar of the group's color along the pill's leading edge. Off, the pill is only its tint",
-                            figure: AnyView(GroupStyleFigure(pills: true, edge: state.groupsShowColorEdge, colors: state.palette))) {
+                            figure: AnyView(GroupStyleFigure(style: .colorPill, edge: state.groupsShowColorEdge, colors: state.palette))) {
                         Toggle("Color edge", isOn: Binding(
                             get: { state.groupsShowColorEdge },
                             set: { on in withAnimation(.ikago) { state.groupsShowColorEdge = on } }))

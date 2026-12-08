@@ -87,8 +87,10 @@
   turning glass off left the selection as glass.
 - **Fixed design.** Most of the look is fixed, not a setting: the sidebar is on the left, no gap between sidebar and
   page (`sidebarGap`), the Top Tabs bar 34 pt (`tabsToolbarHeight`), the
-  address style (Address Field or Site and Title). Groups have a switch, Color pill (`groupsAsPills`): pills in tinted cards, or a
-  small marker in a folder list; and, with pills, Color edge (`groupsShowColorEdge`, saved as
+  address style (Address Field or Site and Title). Groups have a style (`GroupLabelStyle`, Settings ▸ Tab Groups): Folders
+  (`minimal`, a small marker in an indented folder list), Card (`card`: the header and its tabs on one soft card of the
+  group's color, the header a plain row in the ink, `OutlineStyle.plainCards` a slightly stronger tint) or Color pill
+  (`groupsAsPills`: a tinted pill heading a tinted card). `groupsAsCards` is either card style. With pills, Color edge (`groupsShowColorEdge`, saved as
   `BrowserPreferences.groupColorEdge`, nil = shown): the 3 pt bar of the group's color along the pill's leading edge.
   The Agents group draws no edge. No tab counts. Essentials have three or four columns. A setting that is removed keeps
   its saved field ignored, or reads an old value as the nearest one (`TabsAddressStyle`, `GroupPlacement` decode an

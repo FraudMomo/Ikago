@@ -1,11 +1,17 @@
 import Foundation
 
-/// The group label treatment shared by sidebar and top bar.
+/// The group label treatment shared by sidebar and top bar. In the sidebar: Minimal, an indented folder list; Card, the
+/// group and its tabs on one soft card of its color; Color pill, a tinted pill heading a tinted card.
 enum GroupLabelStyle: String, CaseIterable, Identifiable {
-    case minimal, colorPill
+    case minimal, card, colorPill
     var id: String { rawValue }
-    var name: String { self == .minimal ? "Minimal" : "Color pill" }
-    var detail: String { self == .minimal ? "A small color marker." : "A softly colored background." }
+    var name: String {
+        switch self {
+        case .minimal: "Folders"
+        case .card: "Card"
+        case .colorPill: "Color pill"
+        }
+    }
 }
 
 /// Where Top Tabs shows tab groups: as chips in the tab row, or as tiles in the icon sidebar.

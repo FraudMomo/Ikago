@@ -32,8 +32,9 @@ struct SidebarOutlineList: View {
         let essentials = rail == nil ? SidebarEssentials.height(state) : 0
         let chats = rail == nil ? ChatsLayout.height(state) : 0
         let namedRail = rail?.namedWidth != nil
-        let style = OutlineStyle(cards: state.groupsAsPills || (rail != nil && !namedRail),
+        let style = OutlineStyle(cards: state.groupsAsCards || (rail != nil && !namedRail),
                                  pills: state.groupsAsPills && (rail == nil || namedRail),
+                                 plainCards: state.groupLabelStyle == .card,
                                  isDark: colors.isDark,
                                  // The rows live in other hosts: a change of mode reaches them only when they're given it.
                                  scheme: environment.colorScheme, glass: colors.glassTabs)
@@ -106,6 +107,8 @@ struct OutlineRailCells {
 struct OutlineStyle: Equatable {
     var cards: Bool
     var pills: Bool
+    /// Card style: the card is the group's one surface (no pill on it), so its tint is a little stronger.
+    var plainCards = false
     var isDark: Bool
     var scheme: ColorScheme
     /// Liquid Glass on: the rows draw their selection as glass, so they are made again when it is turned on or off.
@@ -557,8 +560,8 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
         }
         let last = lastShown(in: top)
         let piece: OutlineRowView.CardPiece = node === top ? (last === top ? .whole : .top) : node === last ? .bottom : .middle
-        let fill = folder.color.map { NSColor($0).withAlphaComponent(style.isDark ? 0.16 : 0.11) }
-            ?? NSColor(colors.text).withAlphaComponent(style.isDark ? 0.06 : 0.04)
+        let fill = folder.color.map { NSColor($0).withAlphaComponent(style.plainCards ? (style.isDark ? 0.2 : 0.15) : (style.isDark ? 0.16 : 0.11)) }
+            ?? NSColor(colors.text).withAlphaComponent(style.isDark ? 0.06 : (style.plainCards ? 0.05 : 0.04))
         rowView.card = (piece, fill)
         // The icon sidebar's tint sits behind its tile column only; the full sidebar's inside its margins.
         rowView.cardColumn = rail.map { ($0.inset, ($0.namedWidth ?? BrowserState.sidebarRailWidth) - 2 * $0.inset) }
