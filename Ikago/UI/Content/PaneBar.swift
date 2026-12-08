@@ -1,9 +1,9 @@
 import AppKit
 import SwiftUI
 
-/// Top Tabs in split view: each pane's own bar along its top, in place of the one address bar above the page. Back,
-/// forward and reload act on this pane's page; its "site / title" opens the command bar for it; the close button closes
-/// its tab. The pane in focus reads at full strength, the other a little quieter. Clicking the bar focuses its pane.
+/// Split view under Top Tabs or the Sidebar layout's address bar above the page: each pane's own bar along its top, in
+/// place of the one address bar above the page. Back, forward and reload act on this pane's page; its "site / title"
+/// opens the command bar for it; the close button closes its tab. The pane in focus reads at full strength, the other a little quieter. Clicking the bar focuses its pane.
 struct PaneBar: View {
     let tab: TabItem
     let state: BrowserState

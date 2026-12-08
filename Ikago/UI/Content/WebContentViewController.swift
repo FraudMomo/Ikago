@@ -128,6 +128,8 @@ final class WebContentViewController: NSViewController {
         _ = state.palette.nsTint
         _ = state.pageCornerRadius
         _ = state.pageTopIsSquare
+        _ = state.paneCornerRadius
+        _ = state.paneBottomIsSquare
         _ = state.isFullScreen
     }
 
@@ -205,17 +207,19 @@ final class WebContentViewController: NSViewController {
         for id in state.visibleTabIDs { controllers[id]?.startIfNeeded() }
         watcher.sync()
         for id in state.visibleTabIDs { controllers[id]?.refreshSplitHeader() }
-        // Top Tabs in split view: a bar on each visible pane; every other tab's page fills its pane again.
+        // Split view with a bar above the page: a bar on each visible pane; every other tab's page fills its pane again.
         let paneBars = state.showsPaneBars, visibleIDs = Set(state.visibleTabIDs)
         for controller in controllers.values { controller.showPaneBar(paneBars && visibleIDs.contains(controller.tab.id)) }
         surface.setPaneBackground(state.isDark ? NSColor(hex: 0x1C1C1E) : .white)
         let switchedTab = state.activeTabID != lastActiveID
-        let radius: CGFloat = state.pageCornerRadius
+        let radius: CGFloat = state.paneCornerRadius
         // Under the Top Tabs address bar the page's top corners are square: the bar is the card's top.
-        let squareTop = state.pageTopIsSquare
-        if WebTabContainerView.cornerRadius != radius || WebTabContainerView.squareTop != squareTop {
+        let squareTop = state.pageTopIsSquare, squareBottom = state.paneBottomIsSquare
+        if WebTabContainerView.cornerRadius != radius || WebTabContainerView.squareTop != squareTop
+            || WebTabContainerView.squareBottom != squareBottom {
             WebTabContainerView.cornerRadius = radius
             WebTabContainerView.squareTop = squareTop
+            WebTabContainerView.squareBottom = squareBottom
             for controller in controllers.values { WebTabContainerView.round(controller.hostView) }
             WebTabContainerView.round(emptyView)
         }

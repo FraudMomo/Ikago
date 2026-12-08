@@ -272,7 +272,7 @@ struct BrowserRootView: View {
             if !state.showsPaneBars { chrome += state.tabsToolbarHeight }
             if state.showsBookmarksBar { chrome += TopBookmarksBar.height }
         }
-        if state.showsPageAddressBar { chrome += state.tabsToolbarHeight }
+        if state.showsPageBarAbove { chrome += state.tabsToolbarHeight }
         return chrome
     }
 
@@ -378,7 +378,7 @@ struct BrowserRootView: View {
             .animation(.ikagoQuick, value: find.allTabs)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                 .padding(.top, state.showsSidebarTopTabs ? SidebarTopTabs.height(state) + state.tabsToolbarHeight + 12
-                         : state.showsPageAddressBar ? inset + state.tabsToolbarHeight + 12 : 20)
+                         : state.showsPageBarAbove ? inset + state.tabsToolbarHeight + 12 : 20)
                 .padding(.trailing, 20)
                 .transition(.move(edge: .top).combined(with: .opacity))
         }

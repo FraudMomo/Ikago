@@ -484,7 +484,8 @@ enum TestDriver {
         case "typefocused": (c.window?.firstResponder as? NSTextView)?.insertText(arg, replacementRange: NSRange(location: NSNotFound, length: 0))  // <text>: typed into the focused text view (a note, a field)
         case "windowshot":  // <png>: the window as it appears on screen, glass and pages included
             if let window = c.window, let content = window.contentView { _ = PeekShot.measure(content, window: window, save: arg) }
-        case "viewshot":  // <png>: the window's views drawn into an image by AppKit itself, so it works on a locked screen (no glass, no web content)
+        case "viewshot":  // <png>: the window's views drawn into an image by AppKit itself, so it works on a locked screen (no glass, no web content,
+            // and a flipped layer's masked corners come out mirrored: check page corners with windowshot)
             if let content = c.window?.contentView, let rep = content.bitmapImageRepForCachingDisplay(in: content.bounds) {
                 content.cacheDisplay(in: content.bounds, to: rep)
                 try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: arg))

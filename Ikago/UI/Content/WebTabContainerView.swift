@@ -8,6 +8,8 @@ final class WebTabContainerView: NSView {
     static var cornerRadius: CGFloat = Radius.card
     /// Top Tabs: the address bar above is the card's top, so only the bottom corners round.
     static var squareTop = false
+    /// Top Tabs in split view: the panes' bottoms meet the window's edge, so only the corners above them round.
+    static var squareBottom = false
     private let panes = PaneSplitView()
     private let parking = NSView()
     private(set) var shownIDs: [String] = []
@@ -54,12 +56,20 @@ final class WebTabContainerView: NSView {
         case .rows: [0]
         case .grid: [0, 1]
         }
+        // And along the bottom: every column, the last row, a grid's bottom pair (three panes: the full-height first
+        // one, and the lower of the two beside it).
+        let bottom: Set<Int> = switch layout {
+        case .columns: Set(views.indices)
+        case .rows: [views.count - 1]
+        case .grid: views.count == 3 ? [0, 2] : [2, 3]
+        }
         for (index, item) in views.enumerated() {
             // Its final size before it joins the split view, which would otherwise lay it out from 0×0: a Chromium page
             // reports that size to the site, and ChatGPT reset its scroll position (`CEFTabSwitchChecks`).
             if views.count == 1 { item.view.frame = panes.bounds }
             item.view.isHidden = false
             (item.view as? TabHostView)?.touchesTop = top.contains(index)
+            (item.view as? TabHostView)?.touchesBottom = bottom.contains(index)
             Self.round(item.view)
         }
         paneViews = views.map(\.view)
@@ -102,12 +112,20 @@ final class WebTabContainerView: NSView {
         // AppKit gives a view's backing layer the view's own coordinate space, so the view's `isFlipped` says which
         // edge minY is (panes aren't flipped: minY is the bottom). The layer's `isGeometryFlipped` doesn't: AppKit sets
         // it to match the flipped NSSplitView around the pane, and reading it rounded the top and squared the bottom.
+        // (Check corners in a window capture: `viewshot`'s drawing flips these layers' corners.)
         let bottom: CACornerMask = view.isFlipped
             ? [.layerMinXMaxYCorner, .layerMaxXMaxYCorner] : [.layerMinXMinYCorner, .layerMaxXMinYCorner]
-        // Only panes along the top meet the address bar; lower split panes keep all four corners.
-        let touchesTop = (view as? TabHostView)?.touchesTop ?? true
-        view.layer?.maskedCorners = squareTop && touchesTop ? bottom
-            : [.layerMinXMinYCorner, .layerMaxXMinYCorner, .layerMinXMaxYCorner, .layerMaxXMaxYCorner]
+        let all: CACornerMask = [.layerMinXMinYCorner, .layerMaxXMinYCorner, .layerMinXMaxYCorner, .layerMaxXMaxYCorner]
+        // Only panes along the top meet the address bar, and only panes along the bottom the window's edge; the rest
+        // keep all four corners.
+        let host = view as? TabHostView
+        if squareTop && host?.touchesTop ?? true {
+            view.layer?.maskedCorners = bottom
+        } else if squareBottom && host?.touchesBottom ?? true {
+            view.layer?.maskedCorners = all.subtracting(bottom)
+        } else {
+            view.layer?.maskedCorners = all
+        }
         view.layer?.masksToBounds = true
     }
 

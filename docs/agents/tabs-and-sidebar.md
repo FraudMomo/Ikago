@@ -253,7 +253,12 @@
   bar, which is the card's own color (`BrowserState.cardBarColor`, also the pane bars in split view): Address Field
   has a filled field with the whole address, and Site and Title has the page's title and site as words on the
   bar, and a soft fill on hover.
-  In split view `pageTopIsSquare` is false: each pane has its own bar and rounds all its corners. `LayoutSwitch.set` changes layouts in one frame with a cross-fade.
+  In split view `pageTopIsSquare` is false: each pane has its own bar (`PaneBar`). Top Tabs' page meets the window's
+  edges with no radius, so its panes take `paneCornerRadius` (`Radius.card`) and round their tops, keeping the bottoms
+  along the window's edge square (`paneBottomIsSquare`, `TabHostView.touchesBottom`). The Sidebar layout's address bar
+  above the page gives way to the same pane bars in split view (`showsPageBarAbove`), and its panes round all four
+  corners in the card's margins. Check page corners in a `windowshot`: `viewshot` draws flipped layers' masked corners
+  mirrored. `LayoutSwitch.set` changes layouts in one frame with a cross-fade.
 - **Groups in the tab row.** `TopRowEntry.row` orders the row from `TabRowGroupOrder` (`BrowserPreferences.tabRowGroups`,
   unset = Anywhere): Anywhere keeps each group where it is saved (the block's groups first, the others after the loose
   tab they follow, `TabFolder.afterTabID`); Start and End gather every group, chip and tabs as one piece, before or

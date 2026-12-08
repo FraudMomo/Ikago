@@ -5,6 +5,7 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 
 ## Unreleased
 
+- **Split view looks right in every layout.** With the address bar above the page in the Sidebar layout, each side of a split now has its own address bar, as in Top Tabs. In Top Tabs, split pages have rounded corners instead of square ones.
 - **The address bar stands apart from the page.** A thin line now separates the address bar from the page below it, so a white page no longer blends into the bar in light mode.
 - **Greeting and quote of the day on Ikago Home.** Customize ▸ Greeting shows a “Good morning” above or below the search field, and Quote of the Day adds a short quote at the bottom. With Favorites and Frequently Visited off, the search sits in the middle of the page.
 - **Clearer Magnify in light mode.** With the standard colors in light mode, the icon sidebar’s Magnify labels are now a whiter frost that stands out from the page. Other colors, and dark mode, keep following your Space’s color.

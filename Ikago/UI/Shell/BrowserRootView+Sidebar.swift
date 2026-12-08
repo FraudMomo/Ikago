@@ -43,7 +43,7 @@ extension BrowserRootView {
             }
             // The Sidebar layout's address bar above the page: the top of the page's card, the
             // address only, since the sidebar keeps the controls.
-            if state.showsPageAddressBar {
+            if state.showsPageBarAbove {
                 IsolatedHost(chrome: chrome) {
                     TabsToolbar(state: state, chrome: chrome, palette: palette, commands: commands, addressOnly: true)
                 }

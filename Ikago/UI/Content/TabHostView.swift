@@ -8,7 +8,9 @@ final class TabHostView: NSView {
     var onMove: ((NSPoint) -> Void)?
     /// The pane runs along the content's top edge (Top Tabs squares those tops under the address bar).
     var touchesTop = true
-    /// The pane's own bar along its top (`PaneBar`, Top Tabs in split view); the page fills the rest.
+    /// The pane runs along the content's bottom edge (Top Tabs' split panes keep those corners square, the window's own).
+    var touchesBottom = true
+    /// The pane's own bar along its top (`PaneBar`, split view); the page fills the rest.
     weak var bar: NSView?
     var barHeight: CGFloat = 0 { didSet { if oldValue != barHeight { placePage() } } }
     /// Where the page and everything that fills it go: the whole pane, less its bar.

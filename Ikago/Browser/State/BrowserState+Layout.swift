@@ -90,10 +90,18 @@ extension BrowserState {
     var showsPageAddressBar: Bool { !usesTabsLayout && webApp == nil && browserPreferences.addressAbovePage == true }
     /// A bar is the top of the page's card (Top Tabs' address bar, or the Sidebar layout's above the page): the page's
     /// top corners are square under it.
-    var pageHasTopBar: Bool { showsSidebarTopTabs || showsPageAddressBar }
+    var pageHasTopBar: Bool { showsSidebarTopTabs || showsPageBarAbove }
+    /// The Sidebar layout's one address bar above the page: in split view each pane has its own instead (`showsPaneBars`).
+    var showsPageBarAbove: Bool { showsPageAddressBar && !showsPaneBars }
     /// The page's own top corners are square: a bar is the card's top. In split view each pane carries its own bar, and the
     /// panes round all their corners with the card.
     var pageTopIsSquare: Bool { pageHasTopBar && !showsPaneBars }
+    /// Each page pane's corner radius. Top Tabs' page meets the window's edges with square corners, but in split view
+    /// each pane under the tab row is a card of its own, its bar on top, and rounds where it meets the window's
+    /// background (`paneBottomIsSquare`).
+    var paneCornerRadius: CGFloat { showsPaneBars && pageCornerRadius == 0 ? Radius.card : pageCornerRadius }
+    /// Top Tabs in split view: the panes along the window's bottom edge keep those corners square, the window's own.
+    var paneBottomIsSquare: Bool { showsPaneBars && pageCornerRadius == 0 }
     /// A hidden sidebar slides in at the window's edge: every mode but Off.
     var sidebarEdgePeek: Bool { browserPreferences.sidebarEdgePeek ?? true }
     /// The sidebar as Settings offers it: Full, Icons, Hidden (it slides in at the window's edge) or Off. Top Tabs has
@@ -112,9 +120,11 @@ extension BrowserState {
     /// the window's edge. They lead the tab row as icon tabs only when essentials are off, or when the sidebar is hidden
     /// and can't slide in (edge peek off), so they are never out of reach.
     var pinsInTabRow: Bool { !showsPinnedGrid || (!showsSidebarRail && !sidebarEdgePeek) }
-    /// Top Tabs in split view: each pane has its own bar (back, forward, reload, its address, close) instead of the one
-    /// address bar above the page (`PaneBar`).
-    var showsPaneBars: Bool { showsSidebarTopTabs && activeTabID.flatMap { splitGroup(of: $0) } != nil }
+    /// Split view under Top Tabs or the Sidebar layout's address bar above the page: each pane has its own bar (back,
+    /// forward, reload, its address, close) instead of the one address bar above the page (`PaneBar`).
+    var showsPaneBars: Bool {
+        (showsSidebarTopTabs || showsPageAddressBar) && activeTabID.flatMap { splitGroup(of: $0) } != nil
+    }
     /// Pins show in one place: the rail has them whenever the tab row doesn't.
     var pinsInRail: Bool { showsPinnedGrid && !(usesTabsLayout && pinsInTabRow) }
 
