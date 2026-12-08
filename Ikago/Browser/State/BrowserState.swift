@@ -18,6 +18,9 @@ final class BrowserState {
             oldValue.flatMap { tab($0) }?.lastUsed = Date()
             guard let id = activeTabID, let tab = tab(id) else { return }
             tab.markSeen(); tab.markOpened(); tab.lastUsed = Date()
+            if AgentActivity.shared.owns(id) || AgentActivity.shared.drives(id) {
+                AgentWindDown.markUserTouched(id)
+            }
         }
     }
     var closed: [SavedTab] = []

@@ -68,13 +68,17 @@ final class AgentActivity {
     @ObservationIgnored private var inFlight: [AgentIdentity: Int] = [:]
 
     func drives(_ tabID: String) -> Bool { tabs[tabID] != nil }
+    func owns(_ tabID: String) -> Bool { ownedTabs[tabID] != nil }
+    func canReuse(_ tabID: String) -> Bool { ownedTabs[tabID] != nil }
     var isActive: Bool { !tabs.isEmpty }
     /// An agent drives a tab of this window.
     func isDriving(in state: BrowserState) -> Bool { tabs.keys.contains { state.tab($0) != nil } }
 
-    func adopt(_ tabID: String) {
+    func adopt(_ tabID: String, owned: Bool = false) {
         if tabs[tabID] == nil { tabs[tabID] = TabState(agent: acting) }
+        if owned { ownedTabs[tabID] = acting }
         touch(acting)
+        AgentWindDown.noteAdopted(tabID)
     }
 
     func connected(_ identity: AgentIdentity) {
@@ -218,9 +222,13 @@ final class AgentActivity {
         return tabs[tabID] != nil
     }
 
+    /// Tabs that belong to the Agents workflow (`tab_open`), kept after `done` so the agent can reuse them later.
+    private(set) var ownedTabs: [String: AgentIdentity] = [:]
+
     /// The person takes the tab back: the agent can't act there again unless it opens it anew.
     func stop(_ tabID: String) {
         tabs[tabID] = nil
+        ownedTabs[tabID] = nil
         resumers.removeValue(forKey: tabID)?.forEach { $0.resume() }
         for approval in approvals where approval.tabID == tabID { answer(approval.id, allow: false) }
         record("Stopped by you")
@@ -228,6 +236,7 @@ final class AgentActivity {
 
     func stopAll() {
         for id in Array(tabs.keys) { stop(id) }
+        ownedTabs = [:]
         allowedSites = []
         quiet.values.forEach { $0.cancel() }
         quiet = [:]
@@ -235,6 +244,7 @@ final class AgentActivity {
     }
 
     func closed(_ tabID: String) {
+        ownedTabs[tabID] = nil
         guard tabs[tabID] != nil else { return }
         tabs[tabID] = nil
         resumers.removeValue(forKey: tabID)?.forEach { $0.resume() }

@@ -175,9 +175,7 @@ what changed, never HTML.
 - **Fill** sets several fields and clicks submit in one call. Every field is checked before any is changed, so a
   password or card field, a stale ref or a missing option refuses the whole call; the submit click is judged like any
   click. Actions answer with one diff of the lines the last outline held (`~ changed`, `+ added`, `- removed`).
-- **Done** (`done`, no arguments) says the agent has finished: its tabs are released and its group tucked away
-  (`AgentActivity.finishActing`), the connection stays. The instructions and the tool's description say so, so agents
-  stop ending their session (which they report as Ikago needing to reconnect).
+- **Done & tab reuse.** `done` (no arguments) releases the agent's tabs and immediately tucks the Agents group away unless the person is viewing one of its tabs (`AgentActivity.finishActing` / `AgentWindDown`), while keeping the connection alive. `tabs` keeps listing still-open owned tabs as `[agent, idle]`, so passing their alias to tools (`navigate`, `outline`, etc.) re-adopts the tab and reopens the Agents group instead of duplicating it. Unless the person clicked/focused a tab (`AgentWindDown.markUserTouched`), untouched agent tabs close automatically after 5 minutes (`AgentWindDown.closeAfter`). Stopped tabs (`activity.stop`) cannot be silently re-adopted.
 - Counts and landmark lines are left out of that diff. Measure outline sizes and whole tasks with `scripts/agent_eval.py`
   before and after changing any of this.
 

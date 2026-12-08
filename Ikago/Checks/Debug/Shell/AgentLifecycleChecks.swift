@@ -9,11 +9,11 @@ import AppKit
 enum AgentLifecycleChecks {
     static func run(_ browser: BrowserWindowController, base: String, check: (Bool, String) -> Void) async {
         let state = browser.state, activity = AgentActivity.shared
-        let saved = (AgentActivity.restAfter, AgentActivity.doneAfter, AgentWindDown.sleepAfter)
+        let saved = (AgentActivity.restAfter, AgentActivity.doneAfter, AgentWindDown.sleepAfter, AgentWindDown.closeAfter)
         let layout = (state.browserPreferences.sidebarTopTabs, state.browserPreferences.sidebarCompact, state.sidebarVisible)
         let access = state.browserPreferences.agentAccess
         defer {
-            (AgentActivity.restAfter, AgentActivity.doneAfter, AgentWindDown.sleepAfter) = saved
+            (AgentActivity.restAfter, AgentActivity.doneAfter, AgentWindDown.sleepAfter, AgentWindDown.closeAfter) = saved
             (state.browserPreferences.sidebarTopTabs, state.browserPreferences.sidebarCompact, state.sidebarVisible) = layout
             activity.stopAll()
             state.browserPreferences.agentAccess = access
@@ -23,6 +23,7 @@ enum AgentLifecycleChecks {
         AgentActivity.restAfter = .milliseconds(500)
         AgentActivity.doneAfter = .milliseconds(2000)
         AgentWindDown.sleepAfter = .milliseconds(1500)
+        AgentWindDown.closeAfter = .seconds(30)
         // The full sidebar, where the Agents group's header shows the agents.
         state.browserPreferences.sidebarTopTabs = nil
         state.browserPreferences.sidebarCompact = nil
@@ -47,10 +48,12 @@ enum AgentLifecycleChecks {
             await send("POST", #"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","clientInfo":{"name":"claude-code"}}}"#, session: nil).session
         }
         /// What a tool answers, as text.
-        func call(_ session: String, _ name: String) async -> String {
+        func call(_ session: String, _ name: String, _ arguments: [String: Any] = [:]) async -> String {
             var request = URLRequest(url: endpoint)
             request.httpMethod = "POST"
-            request.httpBody = Data(#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"\#(name)","arguments":{}}}"#.utf8)
+            let body: [String: Any] = ["jsonrpc": "2.0", "id": 3, "method": "tools/call",
+                                       "params": ["name": name, "arguments": arguments]]
+            request.httpBody = try? JSONSerialization.data(withJSONObject: body)
             request.setValue(bearer, forHTTPHeaderField: "Authorization")
             request.setValue(session, forHTTPHeaderField: "Mcp-Session-Id")
             guard let (data, _) = try? await URLSession.shared.data(for: request) else { return "" }
@@ -200,6 +203,42 @@ enum AgentLifecycleChecks {
         await wait(2200)
         check(eighth.isHibernating && folder()?.isClosed == true, "after done the hidden group's pages sleep as usual")
         check(await send("DELETE", nil, session: live).status == 200, "the session was still there after done")
+        reset()
+
+        // Reusing idle tabs after done, auto-closing untouched tabs, keeping user-touched tabs, and honoring stop().
+        let personTabID = state.activeTabID.flatMap { id in state.tab(id)?.folderID != folder()?.id ? id : nil }
+            ?? state.spaceTabs.first { $0.folderID != folder()?.id && !$0.isUnloaded }?.id
+            ?? state.newTab(url: "\(base)/?person", select: true)?.id
+            ?? ""
+        guard let reuser = await connect(),
+              let touched = await open(reuser, "reuse-touched"),
+              let untouched = await open(reuser, "reuse-untouched") else {
+            return check(false, "agent opens two tabs for reuse & wind-down checks")
+        }
+        state.select(touched.id)
+        if !personTabID.isEmpty && personTabID != touched.id { state.select(personTabID) }
+        AgentWindDown.sleepAfter = .seconds(30)
+        AgentWindDown.closeAfter = .milliseconds(600)
+        _ = await call(reuser, "done")
+        check(folder()?.isClosed == true, "done hides the Agents group right away when nothing is selected in it")
+        let idleList = await call(reuser, "tabs")
+        check(idleList.contains(AgentBrowser.alias(touched.id)) && idleList.contains("[agent, idle]"),
+              "tabs lists remaining owned tabs as [agent, idle] after done")
+        let reused = await call(reuser, "outline", ["tab": AgentBrowser.alias(touched.id)])
+        check(!reused.contains("\"isError\":true") && activity.drives(touched.id) && folder()?.isClosed != true
+              && (AgentPill.isShown(state: state, chrome: browser.chrome) || state.agentsGroupShowsAgents(activity)),
+              "reusing an idle agent tab re-adopts it, shows the Agents group, and updates agent indicators")
+        _ = await call(reuser, "done")
+        check(folder()?.isClosed == true, "done again hides the Agents group")
+        await wait(900)
+        check(state.tab(untouched.id) == nil, "untouched agent tabs close automatically after closeAfter")
+        check(state.tab(touched.id) != nil, "agent tabs the person selected/touched stay open")
+        let reopenedViaNav = await call(reuser, "navigate", ["tab": AgentBrowser.alias(touched.id), "url": "\(base)/?reuse-again"])
+        check(!reopenedViaNav.contains("\"isError\":true") && activity.drives(touched.id),
+              "the kept tab can still be reused later via navigate")
+        activity.stop(touched.id)
+        let deniedAfterStop = await call(reuser, "outline", ["tab": AgentBrowser.alias(touched.id)])
+        check(deniedAfterStop.contains("\"isError\":true"), "stopping a tab prevents silent re-adoption later")
         reset()
 
         // More sessions than the limit drop the oldest, never all of them.

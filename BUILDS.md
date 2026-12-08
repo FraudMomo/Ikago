@@ -5,6 +5,7 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 
 ## Unreleased
 
+- **Agents reuse idle tabs and clean up after finishing.** Calling an agent back reuses its open tabs instead of duplicating them, hides finished Agents groups right away, and closes untouched tabs after five minutes while keeping any tab you clicked open.
 - **Lower CPU when hovering the sidebar.** Magnify and the other icon sidebar effects no longer poll continuously while resting on a tab, and moving the pointer down the full sidebar avoids redrawing favicons and titles on every row.
 - **Page-colored Top Tabs and rounded corners.** With Match page color on, the active tab, address bar, bookmarks bar and split view bars in Top Tabs now take each page's color, and the Top Tabs address bar keeps rounded corners on both sides even when the sidebar is hidden.
 - **Return switches to open tabs.** Pressing Return on any result marked Switch to Tab in the address bar or command bar now switches to that tab instead of opening a copy of it.

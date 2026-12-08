@@ -42,8 +42,10 @@ enum AgentBrowser {
     static func listTabs() -> String {
         var lines: [String] = []
         for window in BrowserWindows.all where !window.state.isPrivate {
-            for tab in window.state.tabs where activity.drives(tab.id) || (usesOpenTabs && !tab.isHibernating) {
-                let mark = activity.drives(tab.id) ? "agent" : (tab.id == window.state.activeTabID ? "person's, active" : "person's")
+            for tab in window.state.tabs where activity.drives(tab.id) || activity.canReuse(tab.id) || (usesOpenTabs && !tab.isHibernating) {
+                let mark = activity.drives(tab.id) ? "agent"
+                    : activity.canReuse(tab.id) ? "agent, idle"
+                    : (tab.id == window.state.activeTabID ? "person's, active" : "person's")
                 lines.append("\(alias(tab.id)) [\(mark)] \(tab.displayTitle) — \(tab.url)")
             }
         }
@@ -60,7 +62,7 @@ enum AgentBrowser {
         guard let tab = state.newTab(url: target, select: false, folderID: state.agentsFolderID()) else {
             throw Failure("Ikago couldn't open another tab.")
         }
-        activity.adopt(tab.id)
+        activity.adopt(tab.id, owned: true)
         activity.record("Opened \(target)")
         _ = try await controller(for: tab.id)
         await settle(tab.id)
@@ -85,10 +87,20 @@ enum AgentBrowser {
     }
 
     static func check(_ tabID: String) throws {
-        guard activity.drives(tabID) else {
-            throw Failure(BrowserWindows.owner(of: tabID) == nil ? "There is no tab \(tabID)."
-                          : "The agent doesn't drive tab \(tabID): the person stopped it there, or it isn't the agent's. Use tab_open.")
+        if activity.drives(tabID) { return }
+        if activity.canReuse(tabID), let window = BrowserWindows.owner(of: tabID), !window.state.isPrivate {
+            activity.adopt(tabID, owned: true)
+            if window.state.tab(tabID)?.isHibernating == true {
+                window.state.tab(tabID)?.isHibernating = false
+            }
+            if let folder = window.state.agentsFolder, folder.isClosed == true, folder.runsHidden != true {
+                AgentActivity.animate { window.state.showAgentsFolder() }
+            }
+            activity.record("Reused a tab")
+            return
         }
+        throw Failure(BrowserWindows.owner(of: tabID) == nil ? "There is no tab \(tabID)."
+                      : "The agent doesn't drive tab \(tabID): the person stopped it there, or it isn't the agent's. Use tab_open.")
     }
 
     static func controller(for tabID: String) async throws -> TabController {

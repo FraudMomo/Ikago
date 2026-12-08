@@ -35,6 +35,7 @@ extension BrowserState {
         }
         visitGrants[id] = nil
         AgentActivity.shared.closed(id)
+        AgentWindDown.clearTab(id)
         if tab.folderID == nil, !tab.pinned { keepGroupsInPlace(leaving: id) }
         let order = tab.spaceID == activeSpaceID ? navigationOrder : []
         let position = order.firstIndex { $0.id == id } ?? 0
