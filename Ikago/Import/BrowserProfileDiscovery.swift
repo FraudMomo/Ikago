@@ -64,6 +64,9 @@ enum BrowserProfileDiscovery {
             let hidden = isBlocked(root) || (installedBrowsers.contains(source.browser)
                 && !FileManager.default.fileExists(atPath: root.path) && isBlocked(root.deletingLastPathComponent()))
             if hidden {
+                // A folder macOS hides, for a browser that isn't installed, is most often a leftover another app made
+                // (an extension helper registers itself in every Chromium browser's folder): nothing to import there.
+                guard installedBrowsers.contains(source.browser) else { continue }
                 found.append(.init(browser: source.browser, name: "", directory: root, kind: .chromium, cookieKey: source.key,
                                    preferred: true, accessRoot: root, needsAccess: true))
                 continue

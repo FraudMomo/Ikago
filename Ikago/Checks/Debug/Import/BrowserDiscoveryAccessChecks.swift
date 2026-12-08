@@ -16,9 +16,11 @@ enum BrowserDiscoveryAccessChecks {
         let chrome = home.appending(path: "Library/Application Support/Google/Chrome")
         let safari = home.appending(path: "Library/Safari")
         let safariCookies = home.appending(path: "Library/Containers/com.apple.Safari/Data/Library/Cookies")
+        // A browser never installed whose folder another app made (an extension helper's NativeMessagingHosts).
+        let brave = home.appending(path: "Library/Application Support/BraveSoftware/Brave-Browser")
         func setMode(_ mode: Int, _ url: URL) { try? FileManager.default.setAttributes([.posixPermissions: mode], ofItemAtPath: url.path) }
         defer {
-            for folder in [chrome, safari, safariCookies] { setMode(0o700, folder) }
+            for folder in [chrome, safari, safariCookies, brave] { setMode(0o700, folder) }
             setMode(0o600, safariCookies.appending(path: "Cookies.binarycookies"))
             try? FileManager.default.removeItem(at: home)
         }
@@ -38,20 +40,23 @@ enum BrowserDiscoveryAccessChecks {
             check(visible?.name == "Work" && visible?.directory.lastPathComponent == "Profile 1" && visible?.accessRoot?.lastPathComponent == "Chrome"
                   && visible?.needsAccess == false, "a readable browser lists its real profile, with its data folder to allow")
 
+            try FileManager.default.createDirectory(at: brave.appending(path: "NativeMessagingHosts"), withIntermediateDirectories: true)
             setMode(0, chrome)
             setMode(0, safari)
+            setMode(0, brave)
             let hidden = BrowserProfileDiscovery.discover(home: home, installedBrowsers: ["Google Chrome"])
             let chromeEntries = hidden.filter { $0.browser == "Google Chrome" }
             check(chromeEntries.count == 1 && chromeEntries[0].needsAccess && chromeEntries[0].directory.lastPathComponent == "Chrome",
                   "a hidden browser shows as one entry that asks for access")
             check(!hidden.contains { $0.name == "Default profile" }, "no guessed empty Default profile is listed")
+            check(!hidden.contains { $0.browser == "Brave" }, "a hidden folder of a browser that isn't installed isn't listed")
             check(hidden.first { $0.browser == "Safari" }?.needsAccess == true, "a hidden Safari folder asks for access")
             check(chromeEntries.first?.subtitle.contains("Allow access") == true, "the entry says access is what is missing")
 
             // Allowing access opens the picker on Chrome's data folder, then imports the profile Chrome last used.
             var asked: [URL?] = []
             let state = BrowserState(store: SessionStore(directory: home.appending(path: "Destination")))
-            let model = BrowserImportModel(home: home, accessPreparer: { source, _ in
+            let model = BrowserImportModel(home: home, installedBrowsers: ["Google Chrome"], accessPreparer: { source, _ in
                 asked.append(source.accessRoot)
                 setMode(0o700, chrome)  // the person clicked Allow Import
                 return nil

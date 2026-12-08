@@ -22,13 +22,14 @@ final class BrowserImportModel {
     @ObservationIgnored private let home: URL
     @ObservationIgnored private let reader: Reader
     @ObservationIgnored private let prepareAccess: AccessPreparer
-    @ObservationIgnored private let includeInstalledApps: Bool
+    /// The installed browsers to count, for a fixture home (checks); nil reads the Mac's own apps.
+    @ObservationIgnored private let installedBrowsers: Set<String>?
 
-    init(home: URL? = nil, accessPreparer: AccessPreparer? = nil, reader: Reader? = nil) {
+    init(home: URL? = nil, installedBrowsers: Set<String>? = nil, accessPreparer: AccessPreparer? = nil, reader: Reader? = nil) {
         if let accessPreparer { prepareAccess = accessPreparer }
         else if WebProfiles.isTestMode || home != nil || reader != nil { prepareAccess = { _, _ in nil } }
         else { prepareAccess = { source, force in try await BrowserImportAccess.prepare(source, force: force) } }
-        includeInstalledApps = home == nil && !WebProfiles.isTestMode
+        self.installedBrowsers = installedBrowsers ?? (home == nil && !WebProfiles.isTestMode ? nil : [])
         self.home = home ?? (WebProfiles.isTestMode ? SessionStore.testDirectory.appending(path: "ImportSources") : FileManager.default.homeDirectoryForCurrentUser)
         self.reader = reader ?? { source in
             try await Task.detached {
@@ -46,7 +47,7 @@ final class BrowserImportModel {
 
     private func discover() async {
         let root = home
-        let installed = includeInstalledApps ? BrowserProfileDiscovery.installedBrowsers() : []
+        let installed = installedBrowsers ?? BrowserProfileDiscovery.installedBrowsers()
         let found = await Task.detached { BrowserProfileDiscovery.discover(home: root, installedBrowsers: installed) }.value
         guard !Task.isCancelled else { return }
         profiles = found
