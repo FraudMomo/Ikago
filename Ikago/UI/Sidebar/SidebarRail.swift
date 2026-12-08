@@ -264,16 +264,71 @@ struct SidebarRail: View {
 
     // MARK: Groups
 
+    static let splitTileHeight: CGFloat = 36
+    static let splitTileGap: CGFloat = 4
+
+    static func splitRowHeight(count: Int) -> CGFloat {
+        CGFloat(count) * splitTileHeight + CGFloat(max(0, count - 1)) * splitTileGap
+    }
+
+    static func splitTabIndex(at y: CGFloat, count: Int) -> Int {
+        guard count > 1 else { return 0 }
+        let step = splitTileHeight + splitTileGap
+        return min(count - 1, max(0, Int((y + splitTileGap / 2) / step)))
+    }
+
     /// A row's tile in the rail's list (`railCells`).
     private func railCell(_ row: SidebarOutline.Row, colors: Palette) -> AnyView {
         switch row.kind {
         case .tabs(let ids):
+            let shown = ids.contains { $0 == state.activeTabID }
             if let namedWidth {
-                return AnyView(VStack(alignment: .leading, spacing: 4) {
-                    ForEach(ids, id: \.self) { id in
-                        OutlineTabRow(id: id, state: state, chrome: chrome, colors: colors, commands: commands, namedRail: true)
+                if ids.count > 1 {
+                    return AnyView(VStack(alignment: .leading, spacing: 0) {
+                        ForEach(Array(ids.enumerated()), id: \.element) { index, id in
+                            if index > 0 {
+                                Rectangle().fill(colors.separator)
+                                    .frame(width: namedWidth - 2 * Self.tileInset - 16, height: 1)
+                                    .frame(height: Self.splitTileGap)
+                                    .padding(.leading, 8)
+                            }
+                            OutlineTabRow(id: id, state: state, chrome: chrome, colors: colors, commands: commands, namedRail: true)
+                        }
                     }
-                }.frame(width: namedWidth - 2 * Self.tileInset))
+                    .frame(width: namedWidth - 2 * Self.tileInset)
+                    .background {
+                        if !magnified {
+                            let shape = RoundedRectangle(cornerRadius: Radius.row, style: .continuous)
+                            TabSelectionHighlight(shape: shape, active: shown, colors: colors)
+                            if !shown { shape.fill(colors.hover) }
+                        }
+                    })
+                }
+                return AnyView(OutlineTabRow(id: ids[0], state: state, chrome: chrome, colors: colors, commands: commands, namedRail: true)
+                    .frame(width: namedWidth - 2 * Self.tileInset))
+            }
+            if ids.count > 1 {
+                let tabs = ids.compactMap(state.tab)
+                return AnyView(VStack(spacing: 0) {
+                    ForEach(Array(tabs.enumerated()), id: \.element.id) { index, tab in
+                        if index > 0 {
+                            Rectangle().fill(colors.separator)
+                                .frame(width: 18, height: 1)
+                                .frame(height: Self.splitTileGap)
+                        }
+                        tabTile(tab, colors: colors, listed: true, inSplitPair: true)
+                    }
+                }
+                .frame(width: 36)
+                .background {
+                    if !magnified {
+                        let shape = RoundedRectangle(cornerRadius: Radius.row, style: .continuous)
+                        TabSelectionHighlight(shape: shape, active: shown, colors: colors)
+                        if !shown { shape.fill(colors.hover) }
+                    }
+                }
+                .railTileChrome(ids.map { .tab($0) })
+                .recordLayout("rail-split-\(ids.joined(separator: ","))", enabled: !isCopy))
             }
             return AnyView(VStack(alignment: .leading, spacing: 4) {
                 ForEach(ids.compactMap(state.tab)) { tab in tabTile(tab, colors: colors, listed: true) }
@@ -319,7 +374,7 @@ struct SidebarRail: View {
             cell: { row in AnyView(ReadsState { railCell(row, colors: colors) }) },
             height: { row in
                 switch row.kind {
-                case .tabs(let ids): CGFloat(ids.count) * 36 + CGFloat(max(0, ids.count - 1)) * 4
+                case .tabs(let ids): Self.splitRowHeight(count: ids.count)
                 case .group: 36
                 case .divider: (SidebarOutlineList.showsNewTab(state) ? 32 : 0) + (rowsAbove ? RailSectionHandle.height + 4 : 0)
                 case .chats: chatsHeight
@@ -399,7 +454,7 @@ struct SidebarRail: View {
     /// A tab's tile. In the list (`listed`) the list takes its clicks and drags (select, lift and move); Essentials are
     /// buttons with their own drags.
     @ViewBuilder
-    func tabTile(_ tab: TabItem, colors: Palette, essential: Bool = false, listed: Bool = false) -> some View {
+    func tabTile(_ tab: TabItem, colors: Palette, essential: Bool = false, listed: Bool = false, inSplitPair: Bool = false) -> some View {
         let active = tab.id == state.activeTabID
         let accessoryCount = [tab.showsSleeping, tab.cameraActive, tab.microphoneActive, tab.isPlayingAudio || tab.isMuted].filter { $0 }.count
         let face = railIcon(tab.displayTitle, colors: colors, trailing: 28 + CGFloat(accessoryCount) * 22,
@@ -420,10 +475,16 @@ struct SidebarRail: View {
                           active: essential && !magnified && !reduceTransparency && (namedWidth == nil || !active),
                           reacts: namedWidth == nil)
             .background {
-                TabSelectionHighlight(shape: RoundedRectangle(cornerRadius: Radius.row, style: .continuous),
-                                      active: active && !magnified, colors: colors)
+                if inSplitPair {
+                    if active && !magnified {
+                        RoundedRectangle(cornerRadius: Radius.row - 2, style: .continuous).fill(colors.hover.opacity(1.6)).padding(2)
+                    }
+                } else {
+                    TabSelectionHighlight(shape: RoundedRectangle(cornerRadius: Radius.row, style: .continuous),
+                                          active: active && !magnified, colors: colors)
+                }
             }
-            .railTileChrome(.tab(tab.id))
+            .modifier(RailTileChromeIf(kind: inSplitPair ? nil : .tab(tab.id)))
             .contentShape(RoundedRectangle(cornerRadius: Radius.row, style: .continuous))
             .tabNumber(tab.id, state: state, chrome: chrome, colors: colors, alignment: .topTrailing,
                        padding: EdgeInsets(top: -3, leading: 0, bottom: 0, trailing: -3))

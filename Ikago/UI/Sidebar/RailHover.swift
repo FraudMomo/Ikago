@@ -192,18 +192,20 @@ struct RailMagnifyIcon<Icon: View>: View {
 extension View {
     /// A rail tile's own chrome (its glass, its tint, the active highlight) steps aside while Magnify's island is over it:
     /// seen through the island's frost it was a second outline around it.
-    func railTileChrome(_ kind: RailItemKind) -> some View { modifier(RailTileChrome(kind: kind)) }
+    func railTileChrome(_ kind: RailItemKind) -> some View { modifier(RailTileChrome(kinds: [kind])) }
+    func railTileChrome(_ kinds: [RailItemKind]) -> some View { modifier(RailTileChrome(kinds: kinds)) }
 }
 
 private struct RailTileChrome: ViewModifier {
-    let kind: RailItemKind
+    let kinds: [RailItemKind]
     @Environment(\.railHover) private var model
     @Environment(\.railSpace) private var space
     @Environment(\.railCopy) private var copy
 
     func body(content: Content) -> some View {
         if let model, let space, let surface = space.surface, !copy {
-            let covered = model.covered && model.surface === surface && model.role(of: RailItemKey(surface: surface.id, kind: kind)) != nil
+            let covered = model.covered && model.surface === surface
+                && kinds.contains { model.role(of: RailItemKey(surface: surface.id, kind: $0)) != nil }
             // Not 0: SwiftUI stops hit-testing a view it no longer draws.
             content.opacity(covered ? max(0.001, 1 - model.strength) : 1).animation(RailHover.glide, value: covered)
         } else {

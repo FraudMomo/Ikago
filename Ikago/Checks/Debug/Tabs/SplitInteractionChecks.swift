@@ -82,7 +82,75 @@ enum SplitInteractionChecks {
             state.closeTab(a.id, removingPin: true); state.closeTab(b.id, removingPin: true)
         }
         failures += await NativeSplitDropChecks.run(browser)
+        failures += await runRailSplitChecks(browser)
         print("IKTEST splitinteractionchecks \(failures == 0 ? "PASS" : "FAIL") failures=\(failures)")
+    }
+
+    private static func runRailSplitChecks(_ browser: BrowserWindowController) async -> Int {
+        let state = browser.state, original = state.snapshot()
+        var failures = 0
+        func check(_ value: Bool, _ title: String) {
+            print("IKTEST splitinteraction \(value ? "PASS" : "FAIL") \(title)")
+            if !value { failures += 1 }
+        }
+        defer { state.apply(original) }
+        guard let window = browser.window else { return 1 }
+        window.makeKeyAndOrderFront(nil)
+        state.browserPreferences.sidebarTopTabs = nil
+        state.sidebarVisible = true
+        state.browserPreferences.sidebarCompact = true
+        state.browserPreferences.railHoverEffect = .magnify
+        let a = state.newTab(url: InternalPage.history.url)!
+        let b = state.newTab(url: InternalPage.bookmarks.url, select: false)!
+        let extra = state.newTab(url: InternalPage.downloads.url, select: false)!
+        state.splitActive(with: b.id)
+        state.select(a.id)
+        try? await Task.sleep(for: .milliseconds(500))
+        guard let controller = SidebarOutlineController.shown(in: window), controller.rail != nil else {
+            check(false, "rail outline controller is shown")
+            return failures
+        }
+        let outline = controller.outlineView
+        let splitRow = (0..<outline.numberOfRows).first {
+            guard let node = outline.item(atRow: $0) as? OutlineNode, case .tabs(let ids) = node.row.kind else { return false }
+            return ids == [a.id, b.id]
+        }
+        check(splitRow != nil, "rail lists split pair as one row")
+        if let splitRow {
+            let cellRect = outline.frameOfCell(atColumn: 0, row: splitRow)
+            check(abs(cellRect.height - SidebarRail.splitRowHeight(count: 2)) < 0.5, "rail split row height fits both linked tiles")
+            outline.onClick?(splitRow, SidebarRail.splitTileHeight + SidebarRail.splitTileGap + 18)
+            check(state.activeTabID == b.id, "clicking second tile in rail split focuses second pane")
+            outline.onClick?(splitRow, 18)
+            check(state.activeTabID == a.id, "clicking first tile in rail split focuses first pane")
+            outline.onClick?(splitRow, SidebarRail.splitTileHeight + SidebarRail.splitTileGap + 18)
+            check(state.activeTabID == b.id, "clicking second tile again focuses second pane")
+        }
+        // Magnify registers both split tabs separately so hovering each tile opens its own island.
+        let model = browser.chrome.rail
+        if let surface = model.surface, let railRect = surface.windowRect {
+            model.startForCheck(rail: surface, effect: .magnify)
+            let tileA = LayoutChecks.frames["rail-tab-\(a.id)"]
+            let tileB = LayoutChecks.frames["rail-tab-\(b.id)"]
+            check(tileA != nil && tileB != nil, "both split tiles report their layout frames in the rail")
+            let height = window.contentView?.bounds.height ?? railRect.height
+            if let tileA, let tileB {
+                model.pretendPointer = .some(NSPoint(x: railRect.midX, y: height - tileA.midY))
+                model.tick(); model.tick()
+                check(model.hovered?.key.kind == .tab(a.id), "Magnify selects first split pane when hovering top tile")
+                model.pretendPointer = .some(NSPoint(x: railRect.midX, y: height - tileB.midY))
+                model.tick()
+                check(model.hovered?.key.kind == .tab(b.id), "Magnify selects second split pane when hovering bottom tile")
+            }
+            model.pretendPointer = nil
+            model.reset()
+        } else {
+            check(false, "rail hover surface is present")
+        }
+        state.select(extra.id)
+        try? await Task.sleep(for: .milliseconds(150))
+        check(state.activeTabID == extra.id, "selecting another tab leaves split pair intact in rail")
+        return failures
     }
 }
 #endif

@@ -5,6 +5,7 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 
 ## Unreleased
 
+- **Split view in the icon sidebar.** Split tabs in the icon sidebar now sit together inside one shared highlight, and clicking either icon switches to that pane.
 - **Dragging in Magnify moves the real thing.** Dragging a tab or group from the icon sidebar with Magnify on now lifts the item itself, shown with its name, and scrolling under Magnify feels quicker.
 - **Longer link previews in split view.** In a narrow pane the link preview starts wider, so more of the address shows.
 - **Split view bars match each page.** With page-colored bars on, each split pane’s bar takes its own page’s color, also when Ikago is in dark mode.

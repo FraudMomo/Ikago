@@ -157,12 +157,18 @@ struct TabRowView: View {
         .padding(.trailing, 10)
         .frame(height: namedRail ? 36 : height)
         .background {
-            TabSelectionHighlight(shape: RoundedRectangle(cornerRadius: Radius.row, style: .continuous), active: isActive,
-                                  colors: colors)
-            if !isActive && isInSplit {
-                RoundedRectangle(cornerRadius: Radius.row, style: .continuous).fill(colors.selected.opacity(0.45))
-            } else if !isActive && hovering {
-                RoundedRectangle(cornerRadius: Radius.row, style: .continuous).fill(colors.hover)
+            if isInSplit {
+                if isActive {
+                    RoundedRectangle(cornerRadius: Radius.row - 2, style: .continuous).fill(colors.hover.opacity(1.6)).padding(2)
+                } else if hovering {
+                    RoundedRectangle(cornerRadius: Radius.row - 2, style: .continuous).fill(colors.hover).padding(2)
+                }
+            } else {
+                TabSelectionHighlight(shape: RoundedRectangle(cornerRadius: Radius.row, style: .continuous), active: isActive,
+                                      colors: colors)
+                if !isActive && hovering {
+                    RoundedRectangle(cornerRadius: Radius.row, style: .continuous).fill(colors.hover)
+                }
             }
         }
         .contentShape(Rectangle())

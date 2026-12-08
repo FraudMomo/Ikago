@@ -635,7 +635,8 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
         guard row >= 0, let node = outlineView.item(atRow: row) as? OutlineNode else { return }
         switch node.row.kind {
         case .tabs(let ids):
-            guard let tab = state.tab(ids[0]) else { return }
+            let index = rail != nil && ids.count > 1 ? SidebarRail.splitTabIndex(at: y, count: ids.count) : 0
+            guard let tab = state.tab(ids[index]) else { return }
             TabClick.handle(tab, state: state, chrome: chrome, commands: commands) { [weak self] in
                 withAnimation(.ikago) { self?.state.select(tab.id) }
                 self?.onSelection?()
