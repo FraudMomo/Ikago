@@ -30,8 +30,9 @@
   - On GitHub, only in the `release` environment, which only `main` may use. Replace them with
     `gh secret set … --env release`, reading from a file or a prompt. Never replace the update key: installed copies
     trust only the one they shipped with.
-- **Test builds.** `scripts/install_test.sh` installs `/Applications/Ikago Test.app` with the same signature and data
-  as the real Ikago, never touching it. Only one of the two may run (`ensureOnlyCopy`). It never updates itself.
+- **Test builds.** `scripts/install_test.sh` installs `/Applications/Ikago Test.app`, signed like the real Ikago but
+  with its own app ID (`app.ikago.browser.test`), data folder, protected container and Keychain key (`AppIdentity`):
+  it starts empty, never reads or changes the person's Ikago, and both can be open at once. It never updates itself.
 - **Crash reports** (`App/CrashReports.swift`) never send anything.
   - `Running.json` stays in the data folder while Ikago runs, and an `atexit` handler removes it.
   - If it's still there at the next launch, a card asks whether to report it (`CrashReportCard`).

@@ -18,7 +18,7 @@ enum SealedStorage {
     }
 
     private static let magic = Data("IKSEAL1\n".utf8)
-    private static let service = "app.ikago.browser.storage"
+    private static let service = AppIdentity.bundleID + ".storage"
     private static let account = "local-data-key"
     private static let cachedKey = OSAllocatedUnfairLock<SymmetricKey?>(initialState: nil)
 

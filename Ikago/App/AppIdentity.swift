@@ -1,10 +1,12 @@
 import Foundation
 
 enum AppIdentity {
-    static let bundleID = "app.ikago.browser"
-    /// Ikago Test (`scripts/install_test.sh`): a copy beside the installed Ikago that shares its data, so only one of
-    /// them runs at a time, and it never updates itself.
+    /// Ikago Test (`scripts/install_test.sh`): a copy beside the installed Ikago with its own app ID, data folder,
+    /// protected container and Keychain key, so it never reads or changes the person's Ikago and both can be open. It
+    /// never updates itself.
     static let isTestBuild = Bundle.main.object(forInfoDictionaryKey: "IkagoTestBuild") as? Bool == true
+    /// Names the app's folders, its container's group and its Keychain key (as `package_app.py` signs it).
+    static let bundleID = isTestBuild ? "app.ikago.browser.test" : "app.ikago.browser"
     /// Where sessions, extensions, favicons and Chromium profiles live: the protected container when
     /// this build is signed for it, otherwise Application Support.
     static var dataDirectory: URL {
@@ -18,6 +20,6 @@ enum AppIdentity {
     }
 
     static func supportDirectory(home: URL) -> URL {
-        home.appending(path: "Library/Application Support/Ikago", directoryHint: .isDirectory)
+        home.appending(path: "Library/Application Support/" + (isTestBuild ? "Ikago Test" : "Ikago"), directoryHint: .isDirectory)
     }
 }

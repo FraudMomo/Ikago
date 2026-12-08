@@ -12,15 +12,16 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-BUNDLE_ID = 'app.ikago.browser'
 RELEASE = json.loads((ROOT/'scripts/release.json').read_text())
 VERSION, BUILD = RELEASE['version'], str(RELEASE['build'])
 # Release builds made by scripts/release.py: signed for notarization and updated through Sparkle.
 DISTRIBUTION = os.environ.get('IKAGO_DISTRIBUTION') == '1'
-# A copy for trying changes next to the installed Ikago (`install_test.sh`): its own name, the same app ID and data.
+# A copy for trying changes next to the installed Ikago (`install_test.sh`): its own name, app ID and data, so it never
+# reads or changes the person's Ikago (`AppIdentity`).
 TEST_BUILD = os.environ.get('IKAGO_TEST_BUILD') == '1'
 if DISTRIBUTION and TEST_BUILD:
     raise SystemExit('A test build is never a release.')
+BUNDLE_ID = 'app.ikago.browser.test' if TEST_BUILD else 'app.ikago.browser'
 HELPERS = ['', ' (Alerts)', ' (GPU)', ' (Plugin)', ' (Renderer)']
 
 
