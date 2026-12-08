@@ -1129,15 +1129,17 @@ enum TestDriver {
             }
         case "spacescollapsed": state.spacesCollapsed = arg != "off"  // on | off: the Space dots' other Spaces as small dots
         case "deletespace": if let i = Int(arg), state.spaces.indices.contains(i - 1) { state.deleteSpace(state.spaces[i - 1].id) }
-        case "groupdemo":  // groups for screenshots: Work (blue, open), Reading (orange, collapsed), Old (green, hidden), loose tabs
+        case "groupdemo":  // groups for screenshots: Work (blue, open, a symbol), Reading (orange, collapsed, a symbol), Old (green, hidden), loose tabs
             func group(_ name: String, _ tag: FolderTag, _ pages: [String]) -> TabFolder {
                 let folder = state.createFolder(named: name)
                 state.setFolderTag(folder.id, to: tag)
                 for page in pages { _ = state.newTab(url: "https://example.com/?\(page)", select: false, folderID: folder.id) }
                 return folder
             }
-            _ = group("Work", .blue, ["mail", "docs", "plan"])
+            let work = group("Work", .blue, ["mail", "docs", "plan"])
+            state.setFolderIcon(work.id, to: "chevron.left.forwardslash.chevron.right")
             let reading = group("Reading", .orange, ["news", "blog"])
+            state.setFolderIcon(reading.id, to: "graduationcap.fill")
             state.toggleFolder(reading.id)
             let old = group("Old", .green, ["archive", "notes"])
             for page in ["one", "two", "three"] { _ = state.newTab(url: "https://example.com/?\(page)", select: false) }

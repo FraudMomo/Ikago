@@ -8,6 +8,8 @@ struct GroupNewTabButton: View {
     let ink: Color
     var size: CGFloat = AgentsHideButton.sidebarSize
     weak var commands: BrowserCommands?
+    /// The pointer on the plus: the chip or header that shows it keeps it while the pointer is on it, not only on itself.
+    var onHover: ((Bool) -> Void)? = nil
     @State private var hovering = false
 
     /// How much an open group's Top Tabs chip widens for the plus: its slot keeps this room spare, so nothing moves.
@@ -35,7 +37,9 @@ struct GroupNewTabButton: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .onHover { hovering = $0 }
+        .onHover { hovering = $0; onHover?($0) }
+        // Gone from under the pointer (a drag began): nothing hovers it any more.
+        .onDisappear { if hovering { hovering = false; onHover?(false) } }
         .animation(.ikagoQuick, value: hovering)
         .help("New Tab in \(folder.name.isEmpty ? "Group" : folder.name)")
         .accessibilityLabel("New Tab in Group")

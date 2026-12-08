@@ -42,6 +42,8 @@ struct FolderIcon: View {
     let folder: TabFolder
     let colors: Palette
     var size: CGFloat = 12
+    /// The symbol's color where the group's own color would vanish (on its colored Top Tabs chip); nil: the group's color.
+    var symbolColor: Color? = nil
 
     var body: some View {
         Group {
@@ -50,7 +52,7 @@ struct FolderIcon: View {
             } else {
                 Image(systemName: folder.symbolIcon)
                     .font(.system(size: size, weight: .medium))
-                    .foregroundStyle(folder.role == .agents ? AnyShapeStyle(AgentsGradient.linear) : AnyShapeStyle(folder.color ?? colors.secondary))
+                    .foregroundStyle(folder.role == .agents ? AnyShapeStyle(AgentsGradient.linear) : AnyShapeStyle(symbolColor ?? folder.color ?? colors.secondary))
                     .recordLayout("folder-icon-symbol-\(folder.id)")
             }
         }

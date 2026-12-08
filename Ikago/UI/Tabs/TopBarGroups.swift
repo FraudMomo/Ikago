@@ -94,6 +94,8 @@ struct TopBarGroupChip: View {
     let colors: Palette
     weak var commands: BrowserCommands?
     @State private var hovering = false
+    /// The pointer on New Tab in Group, which sits over the chip and takes the hover from it.
+    @State private var plusHovered = false
     @State private var tabTargeted = false
     @State private var zone: GroupDropZone?
     @State private var width = MeasuredLength()
@@ -114,7 +116,7 @@ struct TopBarGroupChip: View {
     private var members: [TabItem] { folder.role == .agents ? state.tabs(inSubtree: folder) : [] }
     /// New Tab in Group shows at the open chip's end while the pointer is over the chip.
     private var showsPlus: Bool {
-        GroupNewTabButton.applies(to: folder) && folder.isOpen && GroupNewTabButton.shows(hovering: hovering)
+        GroupNewTabButton.applies(to: folder) && folder.isOpen && GroupNewTabButton.shows(hovering: hovering || plusHovered)
             && chrome.draggingFolderID == nil
     }
 
@@ -124,8 +126,7 @@ struct TopBarGroupChip: View {
                 if agents {
                     AgentsGroupGlyph(members: members, colors: colors)
                 } else if folder.icon != nil || folder.name.isEmpty {
-                    FolderIcon(folder: folder, colors: colors, size: 10.5)
-                        .foregroundStyle(ink)
+                    FolderIcon(folder: folder, colors: colors, size: 10.5, symbolColor: ink)
                         .frame(width: 14)
                 }
                 if !folder.name.isEmpty {
@@ -172,12 +173,13 @@ struct TopBarGroupChip: View {
             }
             // New Tab in Group, at the open chip's end.
             if showsPlus {
-                GroupNewTabButton(folder: folder, ink: ink, size: 16, commands: commands)
+                GroupNewTabButton(folder: folder, ink: ink, size: 16, commands: commands) { plusHovered = $0 }
                     .padding(.trailing, max(0, (width.value - drawnWidth) / 2) + 3)
                     .transition(.opacity.combined(with: .scale(scale: 0.7)))
             }
         }
         .animation(.ikagoQuick, value: hovering)
+        .animation(.ikagoQuick, value: showsPlus)
         .opacity(chrome.draggingFolderID == folder.id ? 0.45 : 1)
         .overlay(alignment: zone == .after ? .trailing : .leading) {
             if zone == .before || zone == .after { GroupInsertionLine(colors: colors, vertical: true) }
