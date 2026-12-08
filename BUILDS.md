@@ -20,6 +20,7 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 - **Groups as colored cards.** Settings ▸ Tab Groups has a new style, Card: each group and its tabs sit on one soft card of the group's color, with the group's name as a plain heading. Folders and Color pill are still there.
 - **A lighter sidebar.** Pinned tiles, the selected tab and New Tab are quieter and lighter, and the selected tab sits on a soft shadow instead of an outline.
 - **The address bar takes the page's color.** With the address above the page, the bar is the color the page asks for (its theme color) and its text and buttons follow, so the bar reads as the top of the page. Turn it off in Settings ▸ Layout ▸ Address Bar.
+- **One list under sign-in fields.** On Chromium pages, the browser's own list of values you typed before no longer appears on top of Ikago Passwords' list.
 - **Space name on switch.** Whenever you move to another Space, by clicking, a shortcut, a swipe or the menu, its icon and name appear for a moment in a small capsule at the top of the page, in the Space's colors. After a swipe it appears as soon as you let go.
 
 ## 0.12.2 — 2026-12-06

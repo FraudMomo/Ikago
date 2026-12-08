@@ -20,6 +20,11 @@ enum CEFSecurityPreferenceChecks {
         guard changed["cookieControlsMode"] as? Int == 2, changed["safeBrowsingEnabled"] as? Bool == false else {
             throw CEFError.script("An app protection update overwrote native user settings.")
         }
-        print("CEF_SECURITY_PREFERENCES_OK observer native-user-values-preserved restart cookie-mode-2")
+        // Chromium's own password and Autofill lists are off, on this restarted profile too: Ikago's list is the only one
+        // under a field.
+        guard initial["chromiumFillsOff"] as? Bool == true, changed["chromiumFillsOff"] as? Bool == true else {
+            throw CEFError.script("Chromium's own Autofill or password manager is on.")
+        }
+        print("CEF_SECURITY_PREFERENCES_OK chromium-fills-off observer native-user-values-preserved restart cookie-mode-2")
     }
 }

@@ -33,7 +33,10 @@
 - **Engine suggestions** keep two optional preferences (`suggestsWebKit`, `siteSuggestionsOff`): a list of registrable sites,
   never an address or page. Private windows save neither; their "don't ask" (the card's ×) lasts for the window.
 - **Passwords.** Two sources (`PasswordSource`): Apple Passwords on WebKit, or Ikago's own `PasswordVault`, where each
-  password is sealed to a Secure Enclave key that needs Touch ID per fill. `PasswordKeyScript` and `FormFillScript`
+  password is sealed to a Secure Enclave key that needs Touch ID per fill. On Chromium, Chromium's own password manager and Autofill (`credentials_enable_service`,
+  `autofill.profile_enabled`, which also drives Autocomplete, the list of values once typed into a field, and
+  `autofill.credit_card_enabled`) are set off on every launch (`IKCEFSecurity` `Apply`), or Chromium's popup showed
+  over Ikago's list; `chromiumFillsOff` in its snapshot reports it. `PasswordKeyScript` and `FormFillScript`
   run in isolated worlds and get values as call arguments. Saving and strong passwords are `PasswordSaving` and
   `PasswordGenerator`. Cards are sealed to the vault's key too.
   Logins saved here and not yet in Apple Passwords are `unexported`; `awaitingExport` is those not set aside by Ignore

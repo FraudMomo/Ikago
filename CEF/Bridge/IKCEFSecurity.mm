@@ -52,15 +52,21 @@ void Apply(CefRefPtr<CefRequestContext> context) {
   auto initializedPreference = context->GetPreference("ikago.security_initialized");
   const bool hasInitialized = initializedPreference && initializedPreference->GetBool();
   if (!issues) issues = [NSMutableDictionary dictionary];
-  for (auto name : {"profile.cookie_controls_mode", "safebrowsing.enabled", "credentials_enable_service"}) {
+  // Ikago fills passwords, addresses and cards itself, in its own list: Chromium's password manager and its Autofill
+  // (which also drives Autocomplete, the list of values once typed into a field) stay off on every launch, or their own
+  // popup showed over Ikago's.
+  auto forced = [](const std::string& name) {
+    return name == "credentials_enable_service" || name.starts_with("autofill.");
+  };
+  for (auto name : {"profile.cookie_controls_mode", "safebrowsing.enabled", "credentials_enable_service",
+                    "autofill.profile_enabled", "autofill.credit_card_enabled"}) {
     // Native per-Space user/managed settings persist in Chromium. App defaults
     // initialize unset values only; unrelated SwiftUI changes must not reset them.
-    if (std::string(name) != "credentials_enable_service" &&
-        (hasInitialized || HasUserPreference(context, name))) continue;
+    if (!forced(name) && (hasInitialized || HasUserPreference(context, name))) continue;
     auto value = CefValue::Create();
     if (std::string(name) == "profile.cookie_controls_mode") value->SetInt(current->cookies ? 1 : 0);
     else if (std::string(name) == "safebrowsing.enabled") value->SetBool(current->safeBrowsing);
-    else value->SetBool(false); // Ikago's own vault fills passwords; Chromium's password manager stays off.
+    else value->SetBool(false);
     CefString error;
     NSString *key = [NSString stringWithUTF8String:name];
     if (!context->SetPreference(name, value, error)) issues[key] = IKCEFString(error);
@@ -212,11 +218,18 @@ void IKCEFSecurityReset() { initialized.clear(); issues = nil; changeHandler = n
   auto safe = context->GetPreference("safebrowsing.enabled");
   auto cookies = context->GetPreference("profile.cookie_controls_mode");
   auto enhanced = context->GetPreference("safebrowsing.enhanced");
+  // Chromium's own password manager and Autofill (and its Autocomplete list) are off: Ikago's list is the only one.
+  bool fillsOff = true;
+  for (auto name : {"credentials_enable_service", "autofill.profile_enabled", "autofill.credit_card_enabled"}) {
+    auto value = context->GetPreference(name);
+    fillsOff = fillsOff && value && value->GetType() == VTYPE_BOOL && !value->GetBool();
+  }
   return @{@"ready": @YES, @"safeBrowsingAvailable": @(safe && safe->GetType() == VTYPE_BOOL),
     @"safeBrowsingEnabled": @(safe && safe->GetBool()),
     @"safeBrowsingEnhanced": @(enhanced && enhanced->GetBool()),
     @"cookieControlsMode": @(cookies ? cookies->GetInt() : -1),
     @"thirdPartyCookiesBlocked": @(cookies && cookies->GetInt() == 1),
+    @"chromiumFillsOff": @(fillsOff),
     @"issues": issues.allValues ?: @[]};
 }
 @end
