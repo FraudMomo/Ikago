@@ -10,7 +10,9 @@ struct PaneBar: View {
     let perform: (PaneBarAction) -> Void
 
     var body: some View {
-        let colors = state.palette
+        // In the Sidebar layout the bar takes its own page's color, as the single bar above the page does.
+        let pageColor = state.usesTabsLayout ? nil : state.themeColor(of: tab)
+        let colors = pageColor.map { Palette(state.palette, over: $0, panelIsSurface: true) } ?? state.palette
         let focused = tab.id == state.activeTabID
         HStack(spacing: 2) {
             ChromeButton(symbol: "chevron.left", help: "Back", colors: colors, size: 26, iconSize: 12,
@@ -33,7 +35,7 @@ struct PaneBar: View {
         .padding(.horizontal, 8)
         .opacity(focused ? 1 : 0.62)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Rectangle().fill(state.cardBarColor).onTapGesture { perform(.focus) })
+        .background(Rectangle().fill(pageColor.map { Color(nsColor: $0) } ?? state.cardBarColor).onTapGesture { perform(.focus) })
         .overlay(alignment: .bottom) { PageBarEdge(colors: colors) }
         .environment(\.colorScheme, colors.isDark ? .dark : .light)
         .animation(.ikagoQuick, value: focused)
@@ -92,7 +94,9 @@ extension TabController {
             state?.select(tab.id)
             commands?.showCommandPalette(newTab: false)
         case .close: commands?.closeTab(tab.id)
-        case .focus: state?.select(tab.id)
+        case .focus:
+            state?.select(tab.id)
+            page?.focus()
         }
     }
 }

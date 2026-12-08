@@ -171,6 +171,11 @@ final class TabController: NSObject, WebTabDelegate {
                 if self.tab.url == InternalPage.splitEmpty.url { state.closeTab(self.tab.id) }
                 else { state.separate(self.tab.id) }
             }
+            view.onClick = { [weak self] in
+                guard let self else { return }
+                self.state?.select(self.tab.id)
+                self.page?.focus()
+            }
             view.onDragBegan = { [weak self] in
                 guard let self else { return }; self.host?.tabControllerBeganDrag(self)
             }

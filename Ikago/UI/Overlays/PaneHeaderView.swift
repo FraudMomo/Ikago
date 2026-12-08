@@ -3,7 +3,7 @@ import UniformTypeIdentifiers
 
 /// A split pane's handle: a small frosted pill centred at the pane's top, shown only while the pointer is near that edge
 /// (`TabController.setHeaderVisible`), so it never covers the page otherwise. Its middle is a large Remove from Split
-/// View button; the rest of the pill (with a grip on each side) drags the pane. Native controls keep the button
+/// View button; the rest of the pill (with a grip on each side) drags the pane, and a click on it focuses the pane. Native controls keep the button
 /// independent from the drag source.
 final class PaneHeaderView: NSVisualEffectView {
     static let height: CGFloat = 28
@@ -14,6 +14,7 @@ final class PaneHeaderView: NSVisualEffectView {
     var onRemove: () -> Void = {}
     var onDragBegan: () -> Void = {}
     var onDragEnded: () -> Void = {}
+    var onClick: () -> Void = {}
 
     init(tab: TabItem) {
         super.init(frame: .zero)
@@ -24,6 +25,7 @@ final class PaneHeaderView: NSVisualEffectView {
         handle.tabID = tab.id; handle.title.stringValue = tab.displayTitle
         handle.onBegan = { [weak self] in self?.onDragBegan() }
         handle.onEnded = { [weak self] in self?.onDragEnded() }
+        handle.onClick = { [weak self] in self?.onClick() }
         closeButton.image = NSImage(systemSymbolName: "rectangle.split.2x1", accessibilityDescription: "Remove from Split View")?
             .withSymbolConfiguration(.init(pointSize: 13, weight: .semibold))
         closeButton.contentTintColor = .labelColor
@@ -48,6 +50,8 @@ final class PaneDragHandle: NSView, NSDraggingSource {
     var tabID = ""
     var onBegan: () -> Void = {}
     var onEnded: () -> Void = {}
+    /// Pressed and released without dragging.
+    var onClick: () -> Void = {}
     private var down: NSEvent?
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -66,14 +70,17 @@ final class PaneDragHandle: NSView, NSDraggingSource {
                     : grip.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
             ])
         }
-        toolTip = "Drag to move this pane"
+        toolTip = "Drag to move this pane, or click to focus it"
     }
     convenience init() { self.init(frame: .zero) }
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
     override func layout() { super.layout() }
     override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : self }
     override func mouseDown(with event: NSEvent) { down = event }
-    override func mouseUp(with event: NSEvent) { down = nil }
+    override func mouseUp(with event: NSEvent) {
+        if down != nil { onClick() }
+        down = nil
+    }
     override func mouseDragged(with event: NSEvent) {
         guard let down, hypot(event.locationInWindow.x - down.locationInWindow.x, event.locationInWindow.y - down.locationInWindow.y) >= 4 else { return }
         self.down = nil
