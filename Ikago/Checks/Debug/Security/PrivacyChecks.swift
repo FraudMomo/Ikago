@@ -92,6 +92,10 @@ enum PrivacyChecks {
         check(!["session.json", "session.backup.json"].contains { String(decoding: main.store.decrypted($0) ?? Data(), as: UTF8.self).contains("clear-probe") }, "clearing also removes history from the session backup")
         await SealedChecks.run(check: check)
         ProtectedStorageChecks.run(check: check)
+        // Only WebKit stores of no Space are swept (and only empty ones, which needs a signed build's real stores).
+        let space = UUID(), gone = UUID()
+        check(WebProfiles.orphans([space, gone, ProtectedStorage.defaultStoreID], keeping: [space.uuidString, "Default", "Private-\(gone)"]) == [gone],
+              "only WebKit stores no Space uses are swept, never Default's")
         CRXVerifierChecks.run(check: check)
         await PasswordVaultChecks.run(check: check)
         ExtensionSyncChecks.run(check: check)

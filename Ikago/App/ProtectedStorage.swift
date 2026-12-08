@@ -49,8 +49,8 @@ enum ProtectedStorage {
         // built-in default store's cookie file in ~/Library/HTTPStorages, and merely configuring it loads
         // those cookies and writes them back there at quit. The shared cache stays in memory too.
         URLCache.shared = URLCache(memoryCapacity: 8 << 20, diskCapacity: 0)
-        if isOnlyInstance { removeTemporaryFiles() }
         let library = Library(home: home)
+        if isOnlyInstance { removeTemporaryFiles(); removeAbandonedRuleLists(in: library) }
         guard let container else {
             if FileManager.default.fileExists(atPath: library.support.appending(path: markerName).path) {
                 throw Failure(errorDescription: "Your data is in Ikago’s protected storage, and this copy of Ikago isn’t signed to open it.")
@@ -196,6 +196,31 @@ enum ProtectedStorage {
             try? files.removeItem(at: networking.appending(path: name))
         }
         try? files.removeItem(at: temporary.appending(path: AppIdentity.bundleID + "/WebKit/MediaCache"))
+    }
+
+    /// WebKit compiles an extension's blocking rules into a temporary file beside the finished list
+    /// (`DeclarativeNetRequestContentRuleList.data`) and renames it when done. One cut short stays behind, tens of
+    /// MB each, and nothing else removes it. Runs at launch, before extensions load, and never while another copy
+    /// of Ikago (`isOnlyInstance`) could be compiling.
+    static func removeAbandonedRuleLists(in library: Library) {
+        let files = FileManager.default
+        func folders(_ url: URL) -> [URL] {
+            ((try? files.contentsOfDirectory(atPath: url.path)) ?? []).map { url.appending(path: $0, directoryHint: .isDirectory) }
+        }
+        for controller in folders(library.webKit.appending(path: "WebExtensions", directoryHint: .isDirectory)) {
+            for storage in folders(controller) {
+                for name in (try? files.contentsOfDirectory(atPath: storage.path)) ?? [] where isAbandonedRuleList(name) {
+                    try? files.removeItem(at: storage.appending(path: name))
+                }
+            }
+        }
+    }
+
+    /// WebKit's temporary name: "ContentRuleList" and six letters or digits.
+    static func isAbandonedRuleList(_ name: String) -> Bool {
+        let prefix = "ContentRuleList"
+        guard name.hasPrefix(prefix), name.count == prefix.count + 6 else { return false }
+        return name.dropFirst(prefix.count).allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) }
     }
 
     static var isOnlyInstance: Bool {

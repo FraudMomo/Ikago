@@ -73,6 +73,18 @@ enum ProtectedStorageChecks {
         check(files.fileExists(atPath: networking.appending(path: "Other/keep").path)
               && files.fileExists(atPath: temporary.appending(path: "com.apple.WebKit.Networking+other.app/BlobRegistryFiles-x/blob").path),
               "other temporary files and other apps' files stay")
+
+        // Extension rule lists WebKit never finished compiling go; the finished list and everything else stay.
+        let rules = library.webKit.appending(path: "WebExtensions/B4911059-F30D-41BE-980A-483C626CF752/extension")
+        put(rules.appending(path: "ContentRuleListAb3dE9"), "abandoned")
+        put(rules.appending(path: "DeclarativeNetRequestContentRuleList.data"), "rules")
+        put(rules.appending(path: "ContentRuleListNotes.txt"), "keep")
+        put(rules.appending(path: "LocalStorage.db"), "storage")
+        ProtectedStorage.removeAbandonedRuleLists(in: library)
+        check(!files.fileExists(atPath: rules.appending(path: "ContentRuleListAb3dE9").path), "abandoned extension rule lists are removed")
+        check(read(rules.appending(path: "DeclarativeNetRequestContentRuleList.data")) == "rules"
+              && read(rules.appending(path: "ContentRuleListNotes.txt")) == "keep" && read(rules.appending(path: "LocalStorage.db")) == "storage",
+              "finished rule lists and extension storage stay")
     }
 }
 #endif

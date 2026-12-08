@@ -107,6 +107,43 @@ enum WebProfiles {
         guard !records.isEmpty else { return }
         await store.removeData(ofTypes: types, for: records)
     }
+    /// Erases a deleted isolated Space's WebKit storage: its data, then its folder. WebKit won't remove a store a
+    /// closing page still holds; the folder, empty by then, goes at a later launch (`removeOrphanStores`).
+    static func removeStore(_ profileID: String) async {
+        await clearWebKitWebsiteData(profileID)
+        guard !isTestMode, let identifier = storeIdentifier(profileID) else { return }
+        stores[profileID] = nil
+        try? await WKWebsiteDataStore.remove(forIdentifier: identifier)
+    }
+
+    /// Removes WebKit stores that no Space uses and that hold nothing: folders of Spaces deleted before Ikago removed
+    /// them, or whose removal a closing page held up. A store with any data stays, whatever its Space, so a Space
+    /// Ikago doesn't know of loses nothing.
+    static func removeOrphanStores(keeping profileIDs: Set<String>) async {
+        for identifier in orphans(await WKWebsiteDataStore.allDataStoreIdentifiers, keeping: profileIDs) {
+            guard await holdsNothing(identifier) else { continue }
+            try? await WKWebsiteDataStore.remove(forIdentifier: identifier)
+        }
+    }
+
+    /// The stores among `identifiers` that are neither Default's, nor a Space's in `profileIDs`, nor open now.
+    static func orphans(_ identifiers: [UUID], keeping profileIDs: Set<String>) -> [UUID] {
+        let kept = Set(profileIDs.union(stores.keys).compactMap(storeIdentifier)).union([ProtectedStorage.defaultStoreID])
+        return identifiers.filter { !kept.contains($0) }
+    }
+
+    /// Opens the store only to look, and lets it go before it is removed.
+    private static func holdsNothing(_ identifier: UUID) async -> Bool {
+        await WKWebsiteDataStore(forIdentifier: identifier).dataRecords(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes()).isEmpty
+    }
+
+    /// An isolated Space's own store; nil for Default and private windows.
+    private static func storeIdentifier(_ profileID: String) -> UUID? {
+        guard profileID != "Default", !isPrivate(profileID), let identifier = UUID(uuidString: profileID),
+              identifier != ProtectedStorage.defaultStoreID else { return nil }
+        return identifier
+    }
+
     /// Drops a private window's store so its cookies and storage are released with it.
     static func forget(_ profileID: String) {
         stores[profileID] = nil

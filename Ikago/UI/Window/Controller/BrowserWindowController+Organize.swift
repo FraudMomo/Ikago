@@ -45,7 +45,7 @@ extension BrowserWindowController {
             if space.isolated {
                 // Erase it from both engines: its data may be in either after a switch.
                 CEFSessions.scheduleProfileRemoval(space.profileID)
-                await WebProfiles.clearWebKitWebsiteData(space.profileID)
+                await WebProfiles.removeStore(space.profileID)
             }
         }
     }

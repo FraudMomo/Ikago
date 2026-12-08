@@ -67,6 +67,11 @@ final class AppDelegate: NSObject, IKCEFApplicationDelegate {
             if BrowserRuntime.runs(.webkit) { await BrowserSecurity.shared.prepare() }
             if BrowserRuntime.runs(.webkit) { await ExtensionManager.shared.loadInstalled() }
             openBrowserWindow()
+            // Once launch has settled: folders of WebKit stores that no Space uses and that hold nothing.
+            if BrowserRuntime.runs(.webkit), !WebProfiles.isTestMode, ProtectedStorage.isOnlyInstance {
+                try? await Task.sleep(for: .seconds(30))
+                await WebProfiles.removeOrphanStores(keeping: Set(state.spaces.map(\.profileID)))
+            }
         }
     }
 

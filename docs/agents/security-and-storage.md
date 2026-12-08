@@ -10,6 +10,14 @@
 - **Website data** is one store per Space (`WebProfiles`). The Default Space uses an identifier store
   (`ProtectedStorage.defaultStoreID`), never WebKit's `.default()`. Chromium keeps its own cookie store.
   `EngineCookieSync` copies sign-ins between the engines.
+  Deleting an isolated Space erases its data and removes its store's folder (`WebProfiles.removeStore`). WebKit won't
+  remove a store a closing page still holds, so 30 s after launch `removeOrphanStores` removes stores no Space uses
+  that hold no data records. A store with any data is never swept, whatever its Space.
+- **Leftovers on disk.** At launch, while no other copy of Ikago runs (`isOnlyInstance`), `ProtectedStorage` removes
+  WebKit's blob files and media cache from the temporary folder, and extension rule lists WebKit never finished
+  compiling (`ContentRuleList` plus six characters, beside `DeclarativeNetRequestContentRuleList.data`), tens of MB
+  each, which nothing else ever removes. Debug builds are ad hoc signed and can't open the container, so checks of
+  WebKit's own stores need a signed build.
 - **Permissions.** Every kind is in one catalog (`PermissionKinds.swift`). Requests go through `PermissionRequest`,
   which denies itself if dropped. The window asks with its own prompt (`PermissionPrompt`); answers are stored in
   `SitePermissions`.
