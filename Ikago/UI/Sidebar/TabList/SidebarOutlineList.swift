@@ -590,13 +590,13 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
 
     /// The row's content, the same wherever it sits (its place is the cell's insets).
     /// `picture`: drawn into a picture (the lifted drag row), so AppKit-backed overlays (middle click, hover cards) stay out.
-    private func content(for node: OutlineNode, picture: Bool = false) -> AnyView {
+    private func content(for node: OutlineNode, picture: Bool = false, asRow: Bool = false) -> AnyView {
         var environment = environment
         if picture {
             environment.drawsPicture = true
             environment.tabHoverCards = false
         }
-        if let rail {
+        if let rail, !asRow {
             // Each tile measures itself in its own cell (`railSpace`); not in a picture, which can't draw its anchor.
             let tile = rail.cell(node.row).padding(.leading, rail.inset).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             let space = railSpaces[node.id] ?? {
@@ -697,7 +697,9 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
             let row = outlineView.row(forItem: draggedNodes[index])
             guard row >= 0, let rowView = outlineView.rowView(atRow: row, makeIfNecessary: false) else { return }
             // The row inside the sidebar's margins, as it shows.
-            let shown = rowView.bounds.insetBy(dx: self.rowMargin, dy: 0)
+            var shown = rowView.bounds.insetBy(dx: self.rowMargin, dy: 0)
+            // A rail's tile lifts as a sidebar row, with its name: an icon alone said little of what was moving.
+            if self.rail != nil { shown.size.width = Self.liftedRailWidth }
             let image = self.lifted(draggedNodes[index], size: shown.size, scale: outlineView.window?.backingScaleFactor ?? 2)
             let frame = outlineView.convert(shown, from: rowView).insetBy(dx: -8, dy: -8)
             item.setDraggingFrame(frame, contents: image)
@@ -709,9 +711,11 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
     /// The full sidebar's margins, which its list spans and its rows sit inside.
     private var rowMargin: CGFloat { rail == nil ? SidebarOutlineList.margin : 0 }
 
+    private static let liftedRailWidth: CGFloat = 220
+
     private func lifted(_ node: OutlineNode, size: NSSize, scale: CGFloat) -> NSImage {
-        let inset = insets(for: node)
-        let renderer = ImageRenderer(content: content(for: node, picture: true)
+        let inset = rail == nil ? insets(for: node) : (leading: CGFloat(4), trailing: CGFloat(4))
+        let renderer = ImageRenderer(content: content(for: node, picture: true, asRow: rail != nil)
             .padding(.leading, inset.leading - rowMargin).padding(.trailing, inset.trailing - rowMargin)
             .frame(width: size.width, height: size.height))
         renderer.scale = scale
@@ -917,7 +921,9 @@ final class SidebarOutlineController: NSObject, NSOutlineViewDataSource, NSOutli
     func liftedImage(row: Int) -> NSImage? {
         guard let node = outlineView.item(atRow: row) as? OutlineNode, node.row.kind != .divider else { return nil }
         guard let rowView = outlineView.rowView(atRow: row, makeIfNecessary: false) else { return nil }
-        return lifted(node, size: rowView.bounds.insetBy(dx: rowMargin, dy: 0).size, scale: outlineView.window?.backingScaleFactor ?? 2)
+        var size = rowView.bounds.insetBy(dx: rowMargin, dy: 0).size
+        if rail != nil { size.width = Self.liftedRailWidth }
+        return lifted(node, size: size, scale: outlineView.window?.backingScaleFactor ?? 2)
     }
     func nodeForCheck(_ id: String) -> OutlineNode? { nodes[id] }
     func heightForCheck(_ node: OutlineNode) -> CGFloat { height(of: node) }

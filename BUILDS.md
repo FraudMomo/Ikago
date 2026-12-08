@@ -5,6 +5,7 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 
 ## Unreleased
 
+- **Dragging in Magnify moves the real thing.** Dragging a tab or group from the icon sidebar with Magnify on now lifts the item itself, shown with its name, and scrolling under Magnify feels quicker.
 - **Longer link previews in split view.** In a narrow pane the link preview starts wider, so more of the address shows.
 - **Split view bars match each page.** With page-colored bars on, each split pane’s bar takes its own page’s color, also when Ikago is in dark mode.
 - **Click a split view handle to focus.** Clicking the handle at the top of a split pane, or an empty part of its bar, now switches to that pane so you can type and scroll in it.

@@ -207,7 +207,14 @@ final class RailHoverModel {
         mirroring = true
         defer { mirroring = false }
         if list === surface?.list { Self.scroll(overlayList, like: list) } else if list === overlayList { Self.scroll(surface?.list, like: list) }
+        // The islands move in the same pass as the list, not at the timer's next tick a frame behind it.
+        guard effect == .magnify, let pointer, let rail = surface?.windowRect else { return }
+        lastScroll = .now
+        follow(pointer, rail: rail)
     }
+    /// While the list scrolls, a new item under the pointer takes its island quickly: the hover's glide trailed the list.
+    @ObservationIgnored private var lastScroll: ContinuousClock.Instant?
+    private var scrolling: Bool { lastScroll.map { .now - $0 < .milliseconds(150) } ?? false }
 
     #if DEBUG
     /// What Magnify can grow now on the followed rail, top first, with its tile (window coordinates), for checks.
@@ -292,7 +299,7 @@ final class RailHoverModel {
                 neighbours = around
             }
         } else {
-            withAnimation(RailHover.glide) {
+            withAnimation(scrolling ? .easeOut(duration: 0.1) : RailHover.glide) {
                 hovered = item
                 neighbours = around
             }

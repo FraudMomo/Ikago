@@ -375,6 +375,7 @@ struct SidebarRail: View {
         }
         .contentShape(RoundedRectangle(cornerRadius: Radius.row, style: .continuous))
         .modifier(RailTileHover(colors: colors, quiet: quietHover))
+        .opacity(liftedAway(folderID: folder.id) ? 0.001 : 1)
         .help(effect != nil ? "" : "\(folder.name) · \(tabs.count) \(tabs.count == 1 ? "tab" : "tabs")"
               + (folder.live == nil ? "" : "\n" + state.liveFolders.help(for: folder.id)))
         .recordLayout("rail-folder-\(folder.id)", enabled: !isCopy)
@@ -382,6 +383,15 @@ struct SidebarRail: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel(folder.name)
         .accessibilityAddTraits(.isButton)
+    }
+
+    /// A drag that began on Magnify's copy of the rail lifts the item out of the copy, which is out of sight for the drag:
+    /// the rail's own tile steps aside too, so the item itself is what lifts, not a copy of it.
+    private func liftedAway(tabID: String? = nil, folderID: String? = nil) -> Bool {
+        let model = chrome.rail
+        guard !isCopy, model.effect == .magnify, model.anchor != nil, model.surface === surface else { return false }
+        if let tabID { return chrome.draggingTabID == tabID }
+        return folderID != nil && chrome.draggingFolderID == folderID
     }
 
     // MARK: Tiles
@@ -420,6 +430,7 @@ struct SidebarRail: View {
             .recordLayout("rail-tab-\(tab.id)", enabled: !isCopy && !(essential && state.hidesRailPins))
         if listed {
             face
+                .opacity(liftedAway(tabID: tab.id) ? 0.001 : 1)
                 .modifier(RailTileHover(colors: colors, quiet: quietHover))
                 .modifier(RailTileExtras(tab: tab, colors: colors, magnified: magnified, named: namedWidth != nil, state: state, commands: commands))
                 .accessibilityElement(children: .combine)
