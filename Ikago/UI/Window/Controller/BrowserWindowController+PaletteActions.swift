@@ -6,6 +6,11 @@ import SwiftUI
 extension BrowserWindowController {
     private func argument(_ sender: Any?) -> String? { (sender as? PaletteActionSender)?.argument }
 
+    /// A page's tab pinned, by its `InternalPage` raw value (the page tools' "Pin as Tab").
+    @objc func pinPageNamed(_ sender: Any?) {
+        if let page = argument(sender).flatMap(InternalPage.init(rawValue:)) { pinPage(page) }
+    }
+
     // MARK: Settings
 
     /// A Settings page by its `SettingsCategory` raw value.

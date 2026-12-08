@@ -230,6 +230,18 @@ extension BrowserState {
 }
 
 extension BrowserState {
+    /// The tab pinned for a page's button (Bookmarks, Notes, History, Downloads: "Pin as Tab"), one per page in this
+    /// Space and shown: the page's pinned tab, else its open tab pinned, else a new one. With Essentials it is a tile
+    /// (a row under Top Tabs, as Pin Tab makes), without them a row.
+    @discardableResult
+    func pinPage(_ page: InternalPage) -> TabItem? {
+        guard let tab = pinnedTabs.first(where: { $0.url == page.url }) ?? spaceTabs.first(where: { $0.url == page.url })
+                ?? newTab(url: page.url, select: false) else { return nil }
+        if !tab.pinned { movePin(tab.id, intoGrid: presentsSidebarPinGrid && !usesTabsLayout) }
+        select(tab.id)
+        return tab
+    }
+
     func movePin(_ id: String, intoGrid: Bool, afterFolderID: String? = nil) {
         guard tab(id)?.spaceID == activeSpaceID else { return }
         let members = splitGroup(of: id) ?? [id]

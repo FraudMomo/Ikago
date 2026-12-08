@@ -459,6 +459,15 @@
   aside like the rest, and while another control is dragged they fold to the active Space's (`spaceDotsFolded`). The
   centered row changes width then, so the dragged control is placed from its start on screen (`ChromeItemDrag.origin`)
   less the row's start now.
+- **Page tools.** New profiles place Bookmarks, Notes and the Page Assistant (`ChromeLayout.tools`) in the bottom row
+  and at the rail's foot with the address in the sidebar (`addressInSidebar`), and with it in a bar (Top Tabs, above
+  the page) after Site & Extensions in the bar's right side (`addressInBar`; the sidebars then leave them out, so Top
+  Tabs' icon sidebar doesn't repeat them).
+  The Assistant draws only while Page assistance is on. Saved layouts are never filled in: the pages stay in the menus
+  and the command bar. Right-clicking the Bookmarks, Notes, History or Downloads button (`ChromeItem.pinnablePage`)
+  offers Pin as Tab, or Show Pinned Tab (`BrowserState.pinPage`): one pinned tab per page and Space, a tile with
+  Essentials (a row without them, and under Top Tabs), the page's SF Symbol as its icon. Notes with a tab of its own
+  shows it instead of the card. The command bar has the same four commands (`pinPageNamed:`). `toolpinchecks`.
 - **⌘1–⌘9** choose `numberedTabs`: the tabs in sight, Essentials then the list's rows, with no number for a folded
   group's tabs and one per split row. The badges (`TabNumbers`) and the shortcut use the same list; ⌃Tab still goes
   through every tab (`navigationOrder`).

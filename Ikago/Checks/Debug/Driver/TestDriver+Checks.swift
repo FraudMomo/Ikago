@@ -32,6 +32,7 @@ extension TestDriver {
         case "outlinebugchecks": await OutlineBugChecks.run(c)
         case "pinsabovegridchecks": await PinsAboveGridChecks.run(c)
         case "chromelayoutchecks": ChromeLayoutChecks.run()
+        case "toolpinchecks": await ToolPinChecks.run(c)
         case "railbugchecks": await OutlineBugChecks.run(c, rail: true)
         case "sidebardrag":  // <seed>: one random drag in the sidebar's list, when it is on screen (crash walks)
             await OutlineDragRig(c)?.randomDrag(seed: UInt64(arg) ?? 1)

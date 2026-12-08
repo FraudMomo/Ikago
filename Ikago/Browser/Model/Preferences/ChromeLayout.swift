@@ -34,6 +34,18 @@ enum ChromeItem: String, Codable, CaseIterable, Identifiable {
         }
     }
 
+    /// The `ikago://` page a control opens, which can be pinned as a tab ("Pin as Tab").
+    var pinnablePage: InternalPage? {
+        switch self {
+        case .bookmarks: .bookmarks
+        case .notes: .notes
+        case .history: .history
+        case .downloads: .downloads
+        case .assistant: .assistant
+        default: nil
+        }
+    }
+
     /// Controls whose popover or menu opens from the button itself, so they never move into a More menu.
     var anchorsPopover: Bool {
         switch self {
@@ -146,32 +158,39 @@ struct ChromeLayout: Codable, Equatable {
     /// Controls the Top Tabs toolbar keeps left of the address when taken from an older sidebar layout.
     static let navigation: [ChromeItem] = [.sidebarToggle, .back, .forward, .reload]
 
+    /// The page tools new profiles place in every layout, next to each other: in the sidebars with the address in the
+    /// sidebar, beside the address with it in a bar. The Page Assistant shows once Page
+    /// assistance is on.
+    static let tools: [ChromeItem] = [.bookmarks, .notes, .assistant]
+
     /// The standard layout with the address in the sidebar: the sidebar button beside the traffic lights, Back, Forward
-    /// and Reload at the row's end, Site & Extensions in the address field, the Spaces and Settings at the foot; the
-    /// icons-only sidebar has the sidebar button on top and New Tab at its foot.
+    /// and Reload at the row's end, Site & Extensions in the address field, the Spaces, the tools and Settings at the
+    /// foot; the icons-only sidebar has the sidebar button on top and New Tab and the tools at its foot.
     static var addressInSidebar: ChromeLayout {
         var layout = ChromeLayout()
         layout.sidebarTopLeading = [.sidebarToggle]
         layout.sidebarTop = [.back, .forward, .reload]
-        layout.sidebarBottom = [.spaces, .settings]
+        layout.sidebarBottom = [.spaces] + tools + [.settings]
         layout.address = [.siteInfo]
         layout.railTop = [.sidebarToggle]
-        layout.rail = [.newTab]
+        layout.rail = [.newTab] + tools
         return layout
     }
 
     /// The standard layout with the address in a bar of its own (above the page, or Top Tabs): New Tab beside the
-    /// traffic lights and the sidebar button at the row's end; Back, Forward and Reload left of the address and Site &
-    /// Extensions right of it.
+    /// traffic lights and the sidebar button at the row's end; Back, Forward and Reload left of the address, and Site &
+    /// Extensions and the tools right of it, so the sidebars (and Top Tabs' icon sidebar) don't repeat them.
     static var addressInBar: ChromeLayout {
         var layout = addressInSidebar
         layout.sidebarTopLeading = [.newTab]
         layout.sidebarTop = [.sidebarToggle]
+        layout.sidebarBottom = [.spaces, .settings]
+        layout.rail = [.newTab]
         layout.address = []
         layout.abovePageLeading = [.back, .forward, .reload]
-        layout.abovePageTrailing = [.siteInfo]
+        layout.abovePageTrailing = [.siteInfo] + tools
         layout.toolbarLeading = [.back, .forward, .reload]
-        layout.toolbarTrailing = [.siteInfo]
+        layout.toolbarTrailing = [.siteInfo] + tools
         return layout
     }
 

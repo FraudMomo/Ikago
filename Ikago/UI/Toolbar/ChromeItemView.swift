@@ -13,6 +13,14 @@ struct ChromeItemView: View {
     @Environment(\.sidebarOverRail) private var overRail
 
     var body: some View {
+        if let page = item.pinnablePage {
+            control.contextMenu { PinPageMenuItem(page: page, state: state, commands: commands) }
+        } else {
+            control
+        }
+    }
+
+    @ViewBuilder private var control: some View {
         let tab = state.activeTab
         switch item {
         case .spaces:
@@ -57,6 +65,18 @@ struct ChromeItemView: View {
 
     private func button(enabled: Bool = true, help: String, action: @escaping () -> Void) -> some View {
         ChromeButton(symbol: item.symbol, help: help, colors: colors, size: size, enabled: enabled, action: action)
+    }
+}
+
+/// A page button's right-click item: it becomes a pinned tab of this Space, or shows the one it already is.
+struct PinPageMenuItem: View {
+    let page: InternalPage
+    let state: BrowserState
+    weak var commands: BrowserCommands?
+
+    var body: some View {
+        let pinned = state.pinnedTabs.contains { $0.url == page.url }
+        MenuButton(pinned ? "Show Pinned Tab" : "Pin as Tab", MenuSymbol.pin) { commands?.pinPage(page) }
     }
 }
 

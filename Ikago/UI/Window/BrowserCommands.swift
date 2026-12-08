@@ -45,6 +45,7 @@ protocol BrowserCommands: AssistantTabReading {
     func closeQuickNote()
     func showSettings()
     func openPage(_ page: InternalPage)
+    func pinPage(_ page: InternalPage)
     /// The Notes page of a Space (its notes first), opened in that Space.
     func openNotes(in space: UUID)
     func showTabHover(_ id: String, anchor: CGRect)

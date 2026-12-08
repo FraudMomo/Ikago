@@ -362,6 +362,8 @@ enum TestDriver {
         case "engine":  // Chooses an engine in Settings without relaunching.
             if let engine = BrowserEngine(rawValue: arg) { state.browserPreferences.preferredEngine = engine; state.saveNow() }
         case "page": if let p = InternalPage(rawValue: arg) { c.openPage(p) }
+        case "pinpage": if let p = InternalPage(rawValue: arg) { c.pinPage(p) }  // "Pin as Tab" on that page's button
+        case "newlayout": state.chromeLayout = state.addressInBar ? .addressInBar : .addressInSidebar  // a new profile's buttons
         case "mute": c.toggleMuteTab(nil)
         case "zoomin": c.zoomInPage(nil)
         case "palette": c.showCommandPalette(newTab: arg == "new")
@@ -1071,6 +1073,8 @@ enum TestDriver {
             let sides = arg.split(separator: "|", omittingEmptySubsequences: false).map { $0.split(separator: ",").compactMap { ChromeItem(rawValue: String($0)) } }
             state.chromeLayout.sidebarTopLeading = sides.first ?? []
             state.chromeLayout.sidebarTop = sides.count > 1 ? sides[1] : []
+        case "bottomrow":  // <item>,<item>…: the full sidebar's bottom row, by ChromeItem name
+            state.chromeLayout.sidebarBottom = arg.split(separator: ",").compactMap { ChromeItem(rawValue: String($0)) }
         case "railbuttons":  // <item>,<item>…: the icons-only sidebar's foot buttons (Customize), by ChromeItem name
             state.chromeLayout.rail = arg.split(separator: ",").compactMap { ChromeItem(rawValue: String($0)) }
         case "switchspace": if let i = Int(arg), state.spaces.indices.contains(i - 1) { state.switchSpace(state.spaces[i - 1].id) }

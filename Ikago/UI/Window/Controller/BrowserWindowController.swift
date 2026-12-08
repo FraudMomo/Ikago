@@ -357,6 +357,13 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
         window?.makeKeyAndOrderFront(nil)
     }
 
+    /// "Pin as Tab" for a page's button or command: its tab in this Space pinned and shown (`BrowserState.pinPage`).
+    func pinPage(_ page: InternalPage) {
+        chrome.showDownloads = false
+        withAnimation(.ikago) { _ = state.pinPage(page) }
+        window?.makeKeyAndOrderFront(nil)
+    }
+
     func showSettings() { openPage(.settings) }
 
     // MARK: Permissions (one prompt at a time, fail-closed)
