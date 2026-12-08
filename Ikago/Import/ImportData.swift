@@ -187,11 +187,11 @@ extension BrowserState {
                 history.append(visit)
                 fresh.insert(visit.url)
             }
-            history = Array(history.sorted { $0.time > $1.time }.prefix(Session.maxHistory))
+            history = HistoryStore.ordered(history)
             let kept = history.reduce(0) { $0 + (fresh.contains($1.url) ? 1 : 0) }
             report.items.append(.init(kind: "History", noun: "history pages", symbol: "clock", found: data.history.count, imported: kept,
                                       details: [plural(already, "already in your history"), plural(notWeb, "not web addresses"),
-                                                plural(fresh.count - kept, "older than Ikago’s most recent \(Session.maxHistory)")].compactMap { $0 }))
+                                                plural(fresh.count - kept, "older than Ikago’s most recent \(HistoryStore.maxVisits.formatted())")].compactMap { $0 }))
         }
         if selection.tabs, !data.tabs.isEmpty {
             let result = mergeImportedTabs(data.tabs, into: spaceID)

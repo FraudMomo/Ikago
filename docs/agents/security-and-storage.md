@@ -7,6 +7,13 @@
   `Application Support/Ikago`.
 - **Encryption at rest.** History, sessions, downloads, favicons, notes and autofill go through `SealedStorage`
   (AES-GCM, key in the login Keychain). A locked Keychain stops at launch with Try Again instead of starting empty.
+- **History** has its own store beside the session (`HistoryStore`): up to 100,000 pages in `history.sealed`, with
+  changes appended to `history.journal` as sealed, length-prefixed records and folded in at the next launch. A
+  removal rewrites the file and deletes the journal, so nothing removed stays on disk. It loads off the main thread
+  and merges with what the session already holds (history from older sessions, visits made while loading); until
+  then nothing is written to it and the session keeps carrying history (`historyReady`), or a save would read as
+  everything deleted. Only the first window's state owns the store. The address bar ranks a cached slice
+  (`OmniboxHistoryIndex`), never all of history per key. `historystorechecks` measures a full history.
 - **Website data** is one store per Space (`WebProfiles`). The Default Space uses an identifier store
   (`ProtectedStorage.defaultStoreID`), never WebKit's `.default()`. Chromium keeps its own cookie store.
   `EngineCookieSync` copies sign-ins between the engines.

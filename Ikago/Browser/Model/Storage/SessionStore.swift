@@ -48,6 +48,7 @@ struct Session: Codable, Equatable {
     /// Checks that fill a window to the limit use a small one.
     nonisolated(unsafe) static var maxTabsForChecks: Int?
     #endif
+    /// `maxHistory` bounds the history older sessions carry; history now has its own store (`HistoryStore`).
     static let maxClosed = 20, maxHistory = 1000
 
     /// The session without the entries this version can't use (a tab on a page it doesn't know, a damaged history entry

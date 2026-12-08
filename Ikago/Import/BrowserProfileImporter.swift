@@ -23,11 +23,16 @@ enum BrowserProfileImporter {
         case .chromium:
             attempt("Bookmarks") { result.bookmarks = try ImportFileParser.chromiumBookmarks($0) }
             attempt("History") { path in
-                let rows = try ImportDatabase(path).rows("SELECT url, title, last_visit_time FROM urls ORDER BY last_visit_time DESC LIMIT 1000")
+                let db = try ImportDatabase(path)
+                let rows = try (try? db.rows("SELECT url, title, last_visit_time, visit_count, typed_count FROM urls ORDER BY last_visit_time DESC LIMIT 20000"))
+                    ?? db.rows("SELECT url, title, last_visit_time FROM urls ORDER BY last_visit_time DESC LIMIT 20000")
                 result.history = rows.compactMap { row in
                     guard let address = row["url"] as? String, AddressResolver.isWebURL(address) else { return nil }
                     let unix = ((row["last_visit_time"] as? Int64 ?? 0) / 1000) - 11_644_473_600_000
-                    return Visit(url: address, title: String((row["title"] as? String ?? address).prefix(512)), time: UInt64(max(0, unix)))
+                    // Counts rank the address bar's suggestions; out-of-range ones are left out.
+                    func count(_ key: String) -> Int? { (row[key] as? Int64).flatMap { $0 > 0 ? Int(min($0, 1_000_000)) : nil } }
+                    return Visit(url: address, title: String((row["title"] as? String ?? address).prefix(512)), time: UInt64(max(0, unix)),
+                                 visits: count("visit_count"), typed: count("typed_count"))
                 }
             }
             let cookiePath = FileManager.default.fileExists(atPath: url.appending(path: "Network/Cookies").path) ? "Network/Cookies" : "Cookies"
@@ -93,7 +98,7 @@ enum BrowserProfileImporter {
                     return ImportedBookmark(url: address, title: String((row["title"] as? String ?? address).prefix(512)),
                                             folders: (row["parent"] as? Int64).map { folderPath($0) } ?? [])
                 }
-                result.history = try db.rows("SELECT url, COALESCE(title,'') AS title, last_visit_date FROM moz_places WHERE last_visit_date IS NOT NULL ORDER BY last_visit_date DESC LIMIT 1000").compactMap { row in
+                result.history = try db.rows("SELECT url, COALESCE(title,'') AS title, last_visit_date FROM moz_places WHERE last_visit_date IS NOT NULL ORDER BY last_visit_date DESC LIMIT 20000").compactMap { row in
                     guard let address = row["url"] as? String, AddressResolver.isWebURL(address) else { return nil }
                     return Visit(url: address, title: String((row["title"] as? String ?? address).prefix(512)), time: UInt64(max(0, (row["last_visit_date"] as? Int64 ?? 0) / 1000)))
                 }
@@ -117,7 +122,7 @@ enum BrowserProfileImporter {
         case .safari:
             attempt("Bookmarks.plist") { result.bookmarks = try ImportFileParser.read($0).bookmarks }
             attempt("History.db") { path in
-                result.history = try ImportDatabase(path).rows("SELECT i.url, v.title, v.visit_time FROM history_visits v JOIN history_items i ON v.history_item=i.id ORDER BY v.visit_time DESC LIMIT 1000").compactMap { row in
+                result.history = try ImportDatabase(path).rows("SELECT i.url, v.title, v.visit_time FROM history_visits v JOIN history_items i ON v.history_item=i.id ORDER BY v.visit_time DESC LIMIT 20000").compactMap { row in
                     guard let address = row["url"] as? String, AddressResolver.isWebURL(address) else { return nil }
                     let seconds = (row["visit_time"] as? Double ?? 0) + 978_307_200
                     return Visit(url: address, title: String((row["title"] as? String ?? address).prefix(512)), time: seconds.isFinite ? UInt64(min(max(0, seconds * 1000), 9e15)) : 0)

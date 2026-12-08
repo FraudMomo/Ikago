@@ -70,6 +70,14 @@ enum ParserFuzzChecks {
         }
         print("IKTEST parserfuzz PASS live folder numbers and dates past every integer type don't end Ikago")
 
+        // History's journal: its record framing, and the records inside (sealed by Ikago, still never trusted).
+        let historyRecord = Data(#"[{"url":"https://a.test/","title":"A","time":1700000000000,"visits":3,"typed":1}]"#.utf8)
+        let historyJournal = HistoryStore.frame((try? SealedStorage.seal(historyRecord)) ?? Data())
+        let historyHuge = Data(#"[{"url":"https://a.test/","title":"A","time":1e300,"visits":9223372036854775807,"typed":-9223372036854775808}]"#.utf8)
+        _ = HistoryStore.records(HistoryStore.frame((try? SealedStorage.seal(historyHuge)) ?? Data()))
+        let clamped = HistoryStore.usable([Visit(url: "https://a.test/", title: "A", time: 1, visits: .max, typed: .min)]).first
+        print("IKTEST parserfuzz \(clamped?.visits == 1_000_000 && clamped?.typed == 0 ? "PASS" : "FAIL") history counts past every limit are clamped")
+
         var alive = 0
         var rng = MediaParserChecks.SeededRandom(seed: 0x1CA61)
         for index in 0..<iterations {
@@ -83,6 +91,8 @@ enum ParserFuzzChecks {
             _ = try? PasswordImport.parse(String(decoding: mutate(Data(csvText.utf8), &rng), as: UTF8.self))
             _ = HomePhotoSource.parse(mutate(photoAnswer, &rng), endpoints: photoEndpoints)
             _ = try? NoteFile.decode(mutate(notesFile, &rng))
+            _ = HistoryStore.records(mutate(historyJournal, &rng))
+            if index % 10 == 0 { _ = HistoryStore.records(HistoryStore.frame((try? SealedStorage.seal(mutate(historyRecord, &rng))) ?? Data())) }
             _ = LiveFeedParser.parse(mutate(feed, &rng), base: feedBase)
             _ = LiveFeedParser.parse(mutate(atom, &rng), base: feedBase)
             _ = GitHubSearch.parse(mutate(search, &rng))
@@ -93,7 +103,7 @@ enum ParserFuzzChecks {
             _ = HomePhotoBackoff.retryAfter(String(decoding: mutate(Data("Wed, 21 Oct 2015 07:28:00 GMT".utf8), &rng), as: UTF8.self))
             alive += 1
         }
-        print("IKTEST parserfuzz PASS \(alive) rounds of corrupted session, archive, bookmark, history, cookie, password, extension, photo-answer, notes and live folder feed files")
+        print("IKTEST parserfuzz PASS \(alive) rounds of corrupted session, archive, bookmark, history, cookie, password, extension, photo-answer, notes, history journal and live folder feed files")
         // The seeds themselves must still parse, or the fuzz would only be testing the first check.
         let seedsParse = files.allSatisfy { name, data in
             let url = folder.appending(path: "seed-\(name)")
@@ -102,6 +112,7 @@ enum ParserFuzzChecks {
         } && ((try? ImportFileParser.safariCookies(cookieFile))?.isEmpty == false)
           && (try? CRXVerifier.verifiedArchive(crx.data, id: crx.id, requirePublisher: false)) != nil
           && (try? NoteFile.decode(notesFile))?.first?.sticky?.y == 0.25
+          && HistoryStore.records(historyJournal).first?.first?.visits == 3
           && (try? HomePhotoSource.parse(photoAnswer, endpoints: photoEndpoints).get())?.candidates.count == 1
           && LiveFeedParser.parse(feed, base: feedBase)?.count == 2 && LiveFeedParser.parse(atom, base: feedBase)?.count == 1
           && GitHubSearch.parse(search)?.count == 1 && LiveFeedDiscovery.feedURL(inHTML: linkPage, page: feedBase) != nil

@@ -21,6 +21,7 @@ extension BrowserState {
         session.folders = window?.folders
         session.sidebar = window?.sidebar ?? primary.sidebarVisible
         apply(session)
+        history = primary.history
         closedWindows = []  // the first window's state keeps them
         systemIsDark = primary.systemIsDark
         windowFrame = window?.screenFrame

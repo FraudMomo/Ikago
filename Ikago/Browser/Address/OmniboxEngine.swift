@@ -45,7 +45,10 @@ struct OmniboxEngine {
     let state: BrowserState
     static let maxResults = 8
 
+    private var index: OmniboxHistoryIndex { state.omniboxHistory }
+
     func matches(for input: OmniboxInput, remote: [String], zeroSuggest: Bool) -> [OmniboxMatch] {
+        index.update(state)
         if input.text.isEmpty || zeroSuggest { return onFocus() }
         var results = whatYouTyped(input) + searchHistory(input) + suggestions(input, remote: remote) + actions(input)
         let (pages, best) = navigation(input)
@@ -88,8 +91,8 @@ struct OmniboxEngine {
         guard state.searchShowsHistory, input.kind != .url else { return [] }
         let needle = input.text.lowercased()
         var best: [String: (String, Double)] = [:]
-        for visit in state.history {
-            guard let terms = OmniboxURL.searchTerms(visit.url), terms.lowercased() != needle,
+        for (terms, visit) in index.searches {
+            guard terms.lowercased() != needle,
                   terms.lowercased().hasPrefix(needle) || OmniboxURL.words(terms).contains(where: { $0.hasPrefix(needle) }) else { continue }
             let score = OmniboxScore.frecency(visits: visit.visits ?? 1, typed: visit.typed ?? 0, time: visit.time)
             if score > best[terms.lowercased()]?.1 ?? -1 { best[terms.lowercased()] = (terms, score) }
@@ -120,76 +123,60 @@ struct OmniboxEngine {
         }
     }
 
-    private struct Page {
-        var url: String, title: String, visits = 0, typed = 0, time: UInt64 = 0
-        var bookmarked = false, inHistory = false, tabID: String?, favicon: String?
-        var frecency: Double {
-            let base = inHistory ? OmniboxScore.frecency(visits: visits, typed: typed, time: time) : 0.4
-            return min(1, base + (bookmarked ? 0.2 : 0))
-        }
-        /// Pages typed, visited repeatedly or bookmarked inline-autocomplete all the way (as in Chromium).
-        var inlineable: Bool { typed > 0 || visits >= 3 || bookmarked }
-        /// Any site you've been to or have open completes to its host ("tel" → telnyx.com).
-        var hostInlineable: Bool { inlineable || visits >= 1 || tabID != nil }
-    }
-
     /// History, bookmarks and open tabs merged per page, plus the best inline-autocompletion.
     private func navigation(_ input: OmniboxInput) -> ([OmniboxMatch], OmniboxMatch?) {
-        var pages: [String: Page] = [:]
-        if state.searchShowsHistory {
-            for visit in state.history where OmniboxURL.searchTerms(visit.url) == nil {
-                let key = OmniboxURL.key(visit.url)
-                var page = pages[key] ?? Page(url: visit.url, title: visit.title)
-                page.inHistory = true
-                page.visits += visit.visits ?? 1; page.typed += visit.typed ?? 0; page.time = max(page.time, visit.time)
-                pages[key] = page
-            }
-        }
+        // History's pages as the index has them; bookmarks and open tabs are merged into copies of only the pages they touch.
+        let history = state.searchShowsHistory ? index.pages : [:]
+        var pages: [String: OmniboxPage] = [:]
         for bookmark in state.bookmarks {
             let key = OmniboxURL.key(bookmark.url)
-            var page = pages[key] ?? Page(url: bookmark.url, title: bookmark.title)
+            var page = pages[key] ?? history[key] ?? OmniboxPage(url: bookmark.url, title: bookmark.title)
             page.bookmarked = true
-            if page.title.isEmpty { page.title = bookmark.title }
+            if page.title.isEmpty { page.title = bookmark.title; page.text = nil }
             pages[key] = page
         }
         let switching = state.browserPreferences.showSwitchToTabSuggestions ?? true
         for tab in state.tabs where tab.id != state.activeTabID && tab.spaceID == state.activeSpaceID && AddressResolver.isWebURL(tab.url) {
             let key = OmniboxURL.key(tab.url)
-            var page = pages[key] ?? Page(url: tab.url, title: tab.displayTitle)
+            var page = pages[key] ?? history[key] ?? OmniboxPage(url: tab.url, title: tab.displayTitle)
             if switching { page.tabID = page.tabID ?? tab.id }
-            if page.title.isEmpty { page.title = tab.displayTitle }
+            if page.title.isEmpty { page.title = tab.displayTitle; page.text = nil }
             pages[key] = page
         }
 
-        var matches: [OmniboxMatch] = []
-        var hosts: [String: (page: Page, score: Double)] = [:]
-        for page in pages.values {
-            let topicality = OmniboxScore.topicality(terms: input.terms, stripped: input.stripped, title: page.title, url: page.url)
-            guard topicality > 0 else { continue }
-            let stripped = OmniboxURL.strip(page.url)
-            let host = OmniboxURL.host(stripped)
-            let withinHost = input.stripped.count <= host.count
+        // Every page is scored; rows are made only for the best few, as at most `maxResults` are shown.
+        var scored: [(page: OmniboxPage, relevance: Int)] = []
+        var hosts: [String: (page: OmniboxPage, score: Double)] = [:]
+        func consider(_ page: OmniboxPage) {
+            let text = page.text ?? OmniboxText(title: page.title, url: page.url)
+            let topicality = OmniboxScore.topicality(terms: input.terms, stripped: input.stripped, text: text)
+            guard topicality > 0 else { return }
+            let frecency = page.frecency
+            let withinHost = input.stripped.count <= text.host.count
             // Within the host any visited site completes; past it only pages with a strong history do, and the typed
             // address stays the default otherwise.
-            if !input.stripped.isEmpty, stripped.hasPrefix(input.stripped), withinHost ? page.hostInlineable : page.inlineable {
-                let target = withinHost ? host : stripped
-                if page.frecency > hosts[target]?.score ?? -1 { hosts[target] = (page, page.frecency) }
+            if !input.stripped.isEmpty, text.page.hasPrefix(input.stripped), withinHost ? page.hostInlineable : page.inlineable {
+                let target = withinHost ? text.host : text.page
+                if frecency > hosts[target]?.score ?? -1 { hosts[target] = (page, frecency) }
             }
-            matches.append(match(for: page, relevance: 900 + Int(299 * topicality * page.frecency)))
+            scored.append((page, 900 + Int(299 * topicality * frecency)))
         }
+        for (key, page) in history where pages[key] == nil { consider(page) }
+        for page in pages.values { consider(page) }
+        let matches = scored.sorted { $0.relevance > $1.relevance }.prefix(Self.maxResults * 4).map { match(for: $0.page, relevance: $0.relevance) }
         guard let (target, best) = hosts.max(by: { $0.value.score < $1.value.score }).map({ ($0.key, $0.value.page) }) else {
             return (matches, nil)
         }
         // Completing within the host lands on the host root ("git" → github.com).
         let isHost = !target.contains("/")
         let destination = isHost ? (OmniboxURL.root(best.url) ?? best.url) : best.url
-        var top = match(for: best, url: destination, title: isHost ? (pages[target]?.title ?? target) : best.title)
+        var top = match(for: best, url: destination, title: isHost ? ((pages[target] ?? history[target])?.title ?? target) : best.title)
         top.relevance = input.allowsInline ? 1410 + Int(3 * best.frecency) : 1100 + Int(99 * best.frecency)
         top.inline = String(target.dropFirst(min(target.count, input.stripped.count)))
         return (matches, top)
     }
 
-    private func match(for page: Page, url: String? = nil, title: String? = nil, relevance: Int = 0) -> OmniboxMatch {
+    private func match(for page: OmniboxPage, url: String? = nil, title: String? = nil, relevance: Int = 0) -> OmniboxMatch {
         let url = url ?? page.url, title = (title ?? page.title).isEmpty ? OmniboxURL.display(url) : (title ?? page.title)
         let source: OmniboxMatch.Source = page.inHistory ? .history : page.bookmarked ? .bookmark : .openTab
         return OmniboxMatch(kind: .open(url), source: source, title: title, subtitle: OmniboxURL.display(url),
@@ -201,8 +188,9 @@ struct OmniboxEngine {
     private func onFocus() -> [OmniboxMatch] {
         guard state.searchShowsHistory else { return [] }
         var seen = Set<String>(), searches: [OmniboxMatch] = []
-        for visit in state.history.sorted(by: { $0.time > $1.time }) {
-            guard searches.count < 5, let terms = OmniboxURL.searchTerms(visit.url), seen.insert(terms.lowercased()).inserted else { continue }
+        for (terms, visit) in index.searches {
+            if searches.count == 5 { break }
+            guard seen.insert(terms.lowercased()).inserted else { continue }
             searches.append(OmniboxMatch(kind: .search(state.searchEngine.searchURL(terms)), source: .searchHistory, title: terms,
                                          subtitle: "", fill: terms, relevance: 1300, removableURL: visit.url))
         }
@@ -215,7 +203,7 @@ struct OmniboxEngine {
     private func mostVisited() -> [OmniboxMatch] {
         guard state.searchShowsHistory else { return [] }
         var seen = Set<String>()
-        return state.history.filter { OmniboxURL.searchTerms($0.url) == nil && seen.insert(OmniboxURL.key($0.url)).inserted }
+        return index.visits.filter { seen.insert(OmniboxURL.key($0.url)).inserted }
             .map { ($0, OmniboxScore.frecency(visits: $0.visits ?? 1, typed: $0.typed ?? 0, time: $0.time)) }
             .sorted { $0.1 > $1.1 }.prefix(6)
             .map { visit, score in

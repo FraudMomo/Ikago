@@ -4,8 +4,8 @@ import SwiftUI
 
 /// The history list on ikago://history and in Settings ▸ History. Grouped by day (or by site), newest first; groups
 /// are folded except the newest, and an open group shows its first rows with Show More, so a long history draws only a
-/// handful of rows. Groups are built once per change of history, search or arrangement (never in `body`), and the
-/// search waits for a pause in typing.
+/// handful of rows, and only the first groups are listed until Show More. Groups are built once per change of history,
+/// search or arrangement (never in `body`), and the search waits for a pause in typing.
 struct HistoryBrowser: View {
     let state: BrowserState
     weak var commands: BrowserCommands?
@@ -15,7 +15,8 @@ struct HistoryBrowser: View {
     @State private var groups: [HistoryGroup] = []
     @State private var expanded: Set<String> = []
     @State private var shown: [String: Int] = [:]
-    private static let page = 25
+    @State private var shownGroups = Self.groupPage
+    private static let page = 25, groupPage = 30
 
     var body: some View {
         let colors = state.palette
@@ -43,7 +44,7 @@ struct HistoryBrowser: View {
             if groups.isEmpty {
                 EmptyNote(symbol: "clock", text: applied.isEmpty ? "No history yet" : "No matches")
             }
-            ForEach(groups) { group in
+            ForEach(groups.prefix(shownGroups)) { group in
                 let open = !applied.isEmpty || expanded.contains(group.id)
                 VStack(alignment: .leading, spacing: 6) {
                     HistoryGroupHeader(group: group, open: open, colors: colors) {
@@ -54,6 +55,12 @@ struct HistoryBrowser: View {
                     if open { rows(group, colors: colors) }
                 }
             }
+            if groups.count > shownGroups {
+                Button("Show More") { shownGroups += Self.groupPage }
+                    .buttonStyle(.plain).font(.system(size: 12, weight: .medium)).foregroundStyle(colors.accent)
+                    .frame(maxWidth: .infinity, minHeight: 34)
+                    .help("Show \(min(Self.groupPage, groups.count - shownGroups)) more \(arrangement == .date ? "days" : "sites")")
+            }
         }
         .task(id: query) {
             // Searching waits for a short pause in typing, so each key doesn't regroup the whole history.
@@ -62,8 +69,8 @@ struct HistoryBrowser: View {
             applied = query
         }
         .onChange(of: state.history, initial: true) { rebuild() }
-        .onChange(of: applied) { rebuild() }
-        .onChange(of: arrangement) { expanded = []; rebuild() }
+        .onChange(of: applied) { shownGroups = Self.groupPage; rebuild() }
+        .onChange(of: arrangement) { expanded = []; shownGroups = Self.groupPage; rebuild() }
     }
 
     private func rows(_ group: HistoryGroup, colors: Palette) -> some View {
@@ -114,18 +121,29 @@ struct HistoryGroup: Identifiable {
     let title: String
     let visits: [Visit]
 
+    /// Groups `history` (newest first, as `BrowserState.history` keeps it) in that order.
     static func build(_ history: [Visit], query: String, by arrangement: HistoryArrangement) -> [HistoryGroup] {
-        let needle = query.lowercased()
-        let visits = (needle.isEmpty ? history : history.filter {
-            $0.url.lowercased().contains(needle) || $0.title.lowercased().contains(needle)
-        }).sorted { $0.time > $1.time }
+        var visits = query.isEmpty ? history : history.filter {
+            $0.url.localizedCaseInsensitiveContains(query) || $0.title.localizedCaseInsensitiveContains(query)
+        }
+        if zip(visits, visits.dropFirst()).contains(where: { $0.time < $1.time }) { visits.sort { $0.time > $1.time } }
         var order: [String] = []
         var buckets: [String: [Visit]] = [:]
         let calendar = Calendar.current
+        // Newest first, so each day is one run: its start is looked up once per day, not per visit.
+        var day: (start: Date, end: Date, key: String)?
         for visit in visits {
-            let key = arrangement == .date
-                ? String(Int(calendar.startOfDay(for: visit.date).timeIntervalSince1970))
-                : site(visit.url)
+            let key: String
+            if arrangement == .date {
+                let date = visit.date
+                if day == nil || date < day!.start || date >= day!.end {
+                    let start = calendar.startOfDay(for: date)
+                    day = (start, calendar.date(byAdding: .day, value: 1, to: start) ?? .distantFuture, String(Int(start.timeIntervalSince1970)))
+                }
+                key = day!.key
+            } else {
+                key = site(visit.url)
+            }
             if buckets[key] == nil { order.append(key) }
             buckets[key, default: []].append(visit)
         }

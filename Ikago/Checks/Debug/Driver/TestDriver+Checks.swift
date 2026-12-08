@@ -109,6 +109,7 @@ extension TestDriver {
         case "importchecks": await BrowserImportChecks.run(c)
         case "mediaparserchecks": MediaParserChecks.run(iterations: Int(arg) ?? 4000)
         case "homephotochecks": await HomePhotoChecks.run(base: arg)
+        case "historystorechecks": await HistoryStoreChecks.run()
         case "parserfuzzchecks": ParserFuzzChecks.run(iterations: Int(arg) ?? 3000)
         case "newtabfocuschecks": await NewTabFocusChecks.run(c, base: arg)
         case "bookmarkdemo": BookmarkBarChecks.seed(c)

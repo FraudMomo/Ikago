@@ -11,7 +11,8 @@ extension BrowserState {
         saveTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(1))
             guard !Task.isCancelled, let self, !self.isFrozen else { return }
-            let session = self.snapshot()
+            self.saveHistory(wait: false)
+            let session = self.savedSnapshot()
             guard session != self.lastSavedSession else { return }
             self.lastSavedSession = session
             // Not saved: forget it, so the next change saves everything.
@@ -31,8 +32,49 @@ extension BrowserState {
         if let primary { if !isFrozen { primary.scheduleSave() }; return }
         guard !isFrozen, !isPrivate else { return }
         saveTask?.cancel()
-        let session = snapshot()
+        saveHistory(wait: true)
+        let session = savedSnapshot()
         lastSavedSession = store.saveAndWait(session) ? session : nil
+    }
+
+    /// What goes to disk: the session without history once history has its own store.
+    private func savedSnapshot() -> Session {
+        var session = snapshot()
+        // Until then it stays in the session as older builds wrote it, within the session's own limit.
+        session.history = historyReady ? [] : Array(session.history.prefix(Session.maxHistory))
+        return session
+    }
+
+    /// Reads the history store, then merges in what this state already has: history from a session saved before the
+    /// store, and visits made while it loaded. Only the first window's state has a store.
+    func loadHistory() {
+        guard primary == nil, !isPrivate, !isPreview, historyStore == nil else { return }
+        let historyStore = HistoryStore(directory: store.directory)
+        self.historyStore = historyStore
+        historyStore.load { [weak self] stored in
+            // A window after the first, or a preview, was made with `init(store:)` too: it never owns history.
+            guard let self, self.historyStore === historyStore, self.primary == nil, !self.isPreview, !self.isFrozen else { return }
+            let merged = HistoryStore.merge(stored, self.history)
+            if merged != self.history { self.history = merged }
+            self.historyReady = true
+            self.savedHistoryGeneration = self.historyGeneration &- 1  // write once, so a session's history moves over
+            self.shareChanges()
+            self.scheduleSave()
+        }
+    }
+
+    #if DEBUG
+    /// Waits until history has been read from its store (checks that reopen a profile).
+    func historyLoadedForChecks() async {
+        for _ in 0..<500 where !historyReady { try? await Task.sleep(for: .milliseconds(10)) }
+    }
+    #endif
+
+    /// Writes history to its store when it changed since the last write.
+    private func saveHistory(wait: Bool) {
+        guard historyReady, let historyStore, historyGeneration != savedHistoryGeneration else { return }
+        savedHistoryGeneration = historyGeneration
+        if wait { historyStore.saveAndWait(history) } else { historyStore.save(history) }
     }
 
     func snapshot() -> Session {

@@ -86,15 +86,28 @@ enum OmniboxURL {
     }
 }
 
+/// A page's address and title in the forms `topicality` compares, worked out once per page rather than per key.
+struct OmniboxText {
+    let page: String, host: String, lowerTitle: String
+    let urlWords: [Substring], titleWords: [Substring]
+    init(title: String, url: String) {
+        page = OmniboxURL.strip(url); host = OmniboxURL.host(page); lowerTitle = title.lowercased()
+        urlWords = OmniboxURL.words(page); titleWords = OmniboxURL.words(title)
+    }
+}
+
 /// Chromium-like ranking signals: how well the input matches, and how often/recently a page was used.
 enum OmniboxScore {
     /// 0…1. Every term must match; URL host prefixes beat word prefixes beat substrings.
     static func topicality(terms: [String], stripped input: String, title: String, url: String) -> Double {
+        topicality(terms: terms, stripped: input, text: OmniboxText(title: title, url: url))
+    }
+
+    static func topicality(terms: [String], stripped input: String, text: OmniboxText) -> Double {
         guard !terms.isEmpty else { return 0 }
-        let page = OmniboxURL.strip(url), host = OmniboxURL.host(page)
+        let page = text.page, host = text.host
         if !input.isEmpty, !input.contains(" "), page.hasPrefix(input) { return host.count >= input.count ? 1 : 0.95 }
-        let urlWords = OmniboxURL.words(page), titleWords = OmniboxURL.words(title)
-        let lowerTitle = title.lowercased()
+        let urlWords = text.urlWords, titleWords = text.titleWords, lowerTitle = text.lowerTitle
         var total = 0.0
         for term in terms {
             let word = OmniboxURL.words(term).first.map(String.init) ?? term

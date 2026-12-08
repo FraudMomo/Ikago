@@ -78,18 +78,23 @@ enum PrivacyChecks {
         await SafetyChecks.run(browser, check: check)
 
         // Clear browsing data (what "clear when quitting" runs).
+        await main.historyLoadedForChecks()
         main.history.append(Visit(url: base + "/?clear-probe", title: "probe", time: 1))
-        main.saveNow(); main.saveNow()  // on disk in both the session and its backup
-        check(String(decoding: main.store.decrypted("session.backup.json") ?? Data(), as: UTF8.self).contains("clear-probe"), "the probe is in the backup before clearing")
+        main.saveNow(); main.saveNow()
+        let historyDirectory = main.store.directory
+        check(HistoryStore.onDisk(in: historyDirectory).contains { $0.url.contains("clear-probe") }, "the probe is in the history store before clearing")
         for name in ["session.json", "session.backup.json"] {
             let raw = (try? Data(contentsOf: main.store.directory.appending(path: name))) ?? Data()
             check(SealedStorage.isSealed(raw) && !String(decoding: raw, as: UTF8.self).contains("clear-probe"), "\(name) is encrypted on disk")
         }
+        let journal = (try? Data(contentsOf: historyDirectory.appending(path: "history.journal"))) ?? Data()
+        check(!journal.isEmpty && !String(decoding: journal, as: UTF8.self).contains("clear-probe"), "the history journal is encrypted on disk")
         DownloadCenter.shared.save(Data("x".utf8), suggestedFilename: "clear-probe.txt", sourceURL: URL(string: base + "/clear-download-probe"))
         DownloadCenter.shared.saveNow()
         await main.clearBrowsingData()
         check(main.history.isEmpty && main.closed.isEmpty, "clearing removes history and recently closed tabs")
         check(!["session.json", "session.backup.json"].contains { String(decoding: main.store.decrypted($0) ?? Data(), as: UTF8.self).contains("clear-probe") }, "clearing also removes history from the session backup")
+        check(!HistoryStore.onDisk(in: historyDirectory).contains { $0.url.contains("clear-probe") }, "clearing removes history from its store, journal included")
         await SealedChecks.run(check: check)
         ProtectedStorageChecks.run(check: check)
         // Only WebKit stores of no Space are swept (and only empty ones, which needs a signed build's real stores).

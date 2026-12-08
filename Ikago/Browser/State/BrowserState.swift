@@ -21,7 +21,8 @@ final class BrowserState {
         }
     }
     var closed: [SavedTab] = []
-    var history: [Visit] = [] { didSet { knownSitesGeneration &+= 1 } }
+    /// One entry per page (its latest visit), newest first; saved by `HistoryStore`.
+    var history: [Visit] = [] { didSet { knownSitesGeneration &+= 1; historyGeneration &+= 1 } }
     /// Tabs whose next committed visit was typed (or chosen) in the address field.
     @ObservationIgnored var typedNavigations = Set<String>()
     var bookmarks: [Bookmark] = [] { didSet { knownSitesGeneration &+= 1 } }
@@ -110,6 +111,14 @@ final class BrowserState {
     /// The session last handed to the store, so an unchanged scheduled save is skipped.
     @ObservationIgnored var lastSavedSession: Session?
     @ObservationIgnored var saveTask: Task<Void, Never>?
+    /// History's own store (`HistoryStore`), on the first window's state. Nothing is written to it until what it holds
+    /// has been read and merged (`historyReady`); until then the session keeps carrying history, as before.
+    @ObservationIgnored var historyStore: HistoryStore?
+    @ObservationIgnored var historyReady = false
+    /// Bumped on every change to `history`; the store is written when it differs from `savedHistoryGeneration`.
+    @ObservationIgnored var historyGeneration = 0
+    @ObservationIgnored var savedHistoryGeneration = 0
+    @ObservationIgnored let omniboxHistory = OmniboxHistoryIndex()
     /// Set once the window/app is going away: browser teardown must not edit or save the session.
     @ObservationIgnored var isFrozen = false
     /// A private window: nothing is saved (session, history), pages use in-memory storage.
@@ -127,6 +136,7 @@ final class BrowserState {
         self.store = store
         PublicSuffix.warm()
         restore()
+        loadHistory()
     }
 
     /// A private window's state: `main`'s settings and active Space look, no tabs or history.
@@ -314,12 +324,17 @@ final class BrowserState {
 
     func recordVisit(tabID: String, url: String) {
         guard !isPrivate, AddressResolver.isWebURL(url), let tab = tab(tabID) else { return }
-        let previous = history.first { $0.url == url }
+        let index = history.firstIndex { $0.url == url }
+        let previous = index.map { history[$0] }
         let typed = typedNavigations.remove(tabID) != nil
         let visit = Visit(url: url, title: tab.title, time: UInt64(Date().timeIntervalSince1970 * 1000),
                           visits: min(1_000_000, (previous?.visits ?? 1) + (previous == nil ? 0 : 1)),
                           typed: min(1_000_000, (previous?.typed ?? 0) + (typed ? 1 : 0)))
-        history = Array(([visit] + history.filter { $0.url != url }).prefix(Session.maxHistory))
+        var updated = history
+        if let index { updated.remove(at: index) }
+        updated.insert(visit, at: 0)
+        if updated.count > HistoryStore.maxVisits { updated.removeLast(updated.count - HistoryStore.maxVisits) }
+        history = updated
         scheduleSave()
     }
 

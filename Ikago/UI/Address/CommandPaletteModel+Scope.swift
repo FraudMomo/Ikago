@@ -64,7 +64,7 @@ extension CommandPaletteModel {
             }
         case .history:
             var seen = Set<String>()
-            for visit in state.history.sorted(by: { $0.time > $1.time }) where matches(visit.title, visit.url) {
+            for visit in state.history where matches(visit.title, visit.url) {  // newest first already
                 guard seen.insert(OmniboxURL.key(visit.url)).inserted else { continue }
                 out.append(Suggestion(kind: .open(visit.url), source: .history, title: visit.title.isEmpty ? OmniboxURL.display(visit.url) : visit.title,
                                       subtitle: OmniboxURL.display(visit.url), fill: visit.url, relevance: 0, removableURL: visit.url))

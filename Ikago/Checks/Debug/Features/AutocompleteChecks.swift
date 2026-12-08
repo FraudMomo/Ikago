@@ -70,6 +70,7 @@ enum AutocompleteChecks {
         model.cancelCompletions()
         state.saveNow()
         let restored = BrowserState(store: SessionStore(directory: root))
+        await restored.historyLoadedForChecks()
         check(restored.browserPreferences.showSwitchToTabSuggestions == true && restored.browserPreferences.searchEngineAutocomplete == false, "toggles survive session restore")
         check(restored.history.first { $0.url == "https://github.com/" }?.typed == 4, "typed counts survive session restore")
         let legacy = try? JSONDecoder().decode(BrowserPreferences.self, from: Data(#"{"hibernationEnabled":false,"hibernationMinutes":30,"protectPinnedTabs":true,"hibernationExceptions":""}"#.utf8))
