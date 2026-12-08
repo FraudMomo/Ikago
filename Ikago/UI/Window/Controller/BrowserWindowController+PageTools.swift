@@ -3,12 +3,6 @@ import SwiftUI
 
 // MARK: - Media
 extension BrowserWindowController {
-    func togglePageAssistant() {
-        guard state.browserPreferences.pageIntelligence == true else { chrome.showPageAssistant = false; return }
-        withAnimation(.ikago) { chrome.showPageAssistant.toggle() }
-    }
-    @objc func askThisPage(_ sender: Any?) { togglePageAssistant() }
-
     func pictureInPicture(_ id: String) {
         guard let page = content.controller(for: id)?.page else { return }
         Task { @MainActor [weak self] in

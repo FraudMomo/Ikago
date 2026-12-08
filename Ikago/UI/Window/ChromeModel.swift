@@ -52,6 +52,10 @@ final class ChromeModel {
     var peekExpanding = false
     var peekTarget = CGRect.zero
     var showPageAssistant = false
+    /// The panel's width, set by dragging its edge (`AssistantPanel`).
+    var assistantWidth = AssistantPanel.defaultWidth
+    /// What the panel and the Assistant tab talk about: one conversation per window, in memory only.
+    let assistant = AssistantChat()
     /// The sidebar's agent card opened in place: the agents and their tabs.
     var showsAgentList = false
     /// The notes of the update on offer (`UpdateNotesSheet`), over the window.

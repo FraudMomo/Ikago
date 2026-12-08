@@ -2,7 +2,7 @@ import AppKit
 
 /// Commands the SwiftUI chrome can issue; implemented by BrowserWindowController.
 @MainActor
-protocol BrowserCommands: AnyObject {
+protocol BrowserCommands: AssistantTabReading {
     /// Saves the active page in `format` (asking where), or copies it; false when the person cancelled the save panel.
     func savePage(_ format: PageSaveFormat, copy: Bool) async throws -> Bool
     /// Answers the permission prompt on screen (`PermissionPrompt`).
@@ -38,6 +38,8 @@ protocol BrowserCommands: AnyObject {
     func stopCapture(_ id: String, microphone: Bool)
     func splitWith(_ id: String)
     func togglePageAssistant()
+    /// The Page Assistant's conversation for this window (`AssistantChat`).
+    var assistant: AssistantChat { get }
     /// Gives the keyboard back to the page in front.
     func focusPage()
     func closeQuickNote()

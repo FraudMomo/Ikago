@@ -130,7 +130,7 @@ extension BrowserState {
         browserPreferences.pinnedGridAboveShortcuts = nil
         guard old.sidebarShortcuts == true else { return }
         let items = old.sidebarShortcutItems ?? ["assistant", "bookmarks", "history"]
-        let pages = items.compactMap(InternalPage.init(rawValue:)).filter { $0 != .notes }
+        let pages = items.compactMap(InternalPage.init(rawValue:)).filter { $0 != .notes && $0 != .assistant }
         for item in items.compactMap(ChromeItem.init(rawValue:)) where (item == .assistant || item == .notes) && !chromeLayout.contains(item) {
             chromeLayout.place(item, in: .sidebarTop)
         }

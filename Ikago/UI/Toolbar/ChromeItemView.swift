@@ -40,7 +40,7 @@ struct ChromeItemView: View {
         case .tabGroups: TabGroupsButton(state: state, colors: colors, size: size, commands: commands)
         case .menu: BrowserMenuButton(state: state, colors: colors, size: size, commands: commands)
         case .assistant:
-            if state.browserPreferences.pageIntelligence == true { button(help: "Ask this page") { commands?.togglePageAssistant() } }
+            if state.browserPreferences.pageIntelligence == true { button(help: "Chat with your tabs") { commands?.togglePageAssistant() } }
         case .notes: button(help: "Notes (⌥⌘J)") { commands?.openPage(.notes) }
         case .share:
             if let tab, AddressResolver.isWebURL(tab.url), let url = URL(string: tab.url) {

@@ -20,6 +20,7 @@ struct InternalPageView: View {
             case .notes: NotesPage(state: state, commands: commands, tabID: tabID)
             case .welcome: WelcomePage(state: state, commands: commands, tabID: tabID)
             case .home: HomePage(state: state, commands: commands, tabID: tabID)
+            case .assistant: AssistantPage(state: state, commands: commands)
             }
         }
         .environment(\.colorScheme, colors.isDark ? .dark : .light)

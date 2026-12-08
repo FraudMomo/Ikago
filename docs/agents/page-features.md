@@ -28,7 +28,19 @@ A map of the features around the page. Each one works on both engines unless it 
 - **Memory.** `TabMemoryManagement` unloads background tabs after a time (Conservative, Balanced or Responsive), never
   by RAM quota.
 - **Performance tools:** View ▸ Performance Stats (`PerformanceOverlay`) and `ikago://performance`.
-- **Notes** (`ikago://notes`) and **page assistance** (`PageAssistantView`, Apple Foundation Models, off by default).
+- **Page assistance** (`UI/Overlays/Assistant/`, Apple's on-device Foundation Models, off by default: Settings ▸ General).
+  One `AssistantChat` per window (`ChromeModel.assistant`, memory only, never saved) is shown by the resizable
+  `AssistantPanel` (width in `ChromeModel.assistantWidth`) and by the pinnable `ikago://assistant` tab
+  (`AssistantPage`), both through `AssistantChatView`; the panel stays closed while the Assistant tab is in front.
+  Context: the tab in front (`follow`, never the assistant's own page) unless its chip is removed, plus up to
+  `AssistantBudget.maxTabs` added tabs. Each question reads every context tab through `AssistantTabReading`
+  (`BrowserWindowController.readTab`: the engine's isolated world, a constant script, no form values; a tab with no page
+  is `.needsLoading`, and its chip offers `loadTab`). `AssistantPrompt` fits the texts to the model's roughly 4,000-token
+  window (`AssistantBudget`: pages share 6,000 characters, the conversation 2,000) and notes what was shortened. Every
+  question gets a fresh `LanguageModelSession` given the pages and the latest turns as text, so a long conversation
+  can't outgrow the window; answers stream (`AssistantLanguageModel`, the seam checks replace with
+  `ScriptedAssistantModel`). Links the model writes are shown as plain text. Nothing is read with the opt-in off
+  (`readTab` refuses; turning it off clears the conversation). `assistantchatchecks`, `pinassistantchecks`.
 - **Home** (`ikago://home`, `HomePage`): the new-tab page.
 - **Home's order.** Favorites tiles and the Bookmarks page's rows move in place (`BookmarkReorder`, not system drag):
   the dragged item follows the pointer by offset and the others of its kind slide into the places they would take;

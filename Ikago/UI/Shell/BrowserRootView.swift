@@ -164,13 +164,19 @@ struct BrowserRootView: View {
                 .id(suggestions.id)
                 .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
             }
-            if chrome.showPageAssistant && state.browserPreferences.pageIntelligence == true {
-                PageAssistantView(state: state, chrome: chrome, commands: commands)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
+            if showsAssistantPanel {
+                GeometryReader { geometry in
+                    AssistantPanel(state: state, chrome: chrome, commands: commands, maxWidth: geometry.size.width / 2)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                }
+                .transition(.move(edge: .trailing).combined(with: .opacity))
             }
         }
-        .onChange(of: state.browserPreferences.pageIntelligence) { _, enabled in if enabled != true { chrome.showPageAssistant = false } }
+        .onChange(of: state.browserPreferences.pageIntelligence) { _, enabled in
+            if enabled != true { chrome.showPageAssistant = false; chrome.assistant.clear() }
+        }
+        // The assistant talks about the tab in front, or the one before its own page.
+        .onChange(of: [state.activeTabID, state.activeTab?.url], initial: true) { chrome.assistant.follow(state.activeTab) }
         .onChange(of: state.activeTabID) { _, _ in if !chrome.peekExpanding { commands?.closePeek() }; chrome.hoverTabID = nil; chrome.showClearData = false; chrome.showSavePage = false; chrome.showSiteInfo = false; chrome.translationJob = nil; chrome.extensionAccessOffer = nil; PasswordSuggestionsPresenter.shared.dismiss(); AutofillSuggestionsPresenter.shared.dismiss() }
         .onChange(of: chrome.inlineAddress) { _, editing in if editing { chrome.hoverTabID = nil } }
         // The window in front is where an update shows, and where it stays while Ikago is in the background.
@@ -188,7 +194,7 @@ struct BrowserRootView: View {
         .animation(reduceMotion ? nil : .ikago, value: chrome.showNewSpace)
         .animation(reduceMotion ? nil : .ikago, value: chrome.editSpaceID)
         .animation(reduceMotion ? nil : .ikago, value: chrome.showManageSpaces)
-        .animation(reduceMotion ? nil : .ikago, value: chrome.showPageAssistant)
+        .animation(reduceMotion ? nil : .ikago, value: showsAssistantPanel)
         .animation(reduceMotion ? nil : .ikagoQuick, value: chrome.passwordSuggestions?.id)
         .animation(reduceMotion ? nil : .ikago, value: chrome.passwordSave?.id)
         .animation(reduceMotion ? nil : .ikagoQuick, value: chrome.autofillSuggestions?.id)
@@ -242,9 +248,13 @@ struct BrowserRootView: View {
         docksSidebar ? sidebarShownWidth + CGFloat(state.sidebarGap) : 0
     }
 
-    var pageAssistantWidth: CGFloat {
-        chrome.showPageAssistant && state.browserPreferences.pageIntelligence == true ? PageAssistantView.width : 0
+    /// The panel shows while Page assistance is on, except on the Assistant tab, which is the assistant itself.
+    private var showsAssistantPanel: Bool {
+        chrome.showPageAssistant && state.browserPreferences.pageIntelligence == true
+            && state.activeTab.flatMap { InternalPage(url: $0.url) } != .assistant
     }
+
+    var pageAssistantWidth: CGFloat { showsAssistantPanel ? chrome.assistantWidth : 0 }
 
     /// Everything across the window beside the page: the sidebar, the margins and the page assistant.
     private var pageSideChrome: CGFloat {

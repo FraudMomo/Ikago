@@ -2,7 +2,7 @@ import Foundation
 
 /// Ikago's own pages, shown in a tab like any site: ikago://settings, …
 enum InternalPage: String, CaseIterable {
-    case settings, history, downloads, bookmarks, welcome, performance, notes, home
+    case settings, history, downloads, bookmarks, welcome, performance, notes, home, assistant
     case splitEmpty = "split-empty"
 
     init?(url: String) {
@@ -31,6 +31,7 @@ enum InternalPage: String, CaseIterable {
         case .notes: "note.text"
         case .welcome: "hand.wave"
         case .home: "house"
+        case .assistant: "sparkles"
         }
     }
 }
