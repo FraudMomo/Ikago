@@ -36,7 +36,7 @@ struct SidebarOutlineList: View {
                                  pills: state.groupsAsPills && (rail == nil || namedRail),
                                  isDark: colors.isDark,
                                  // The rows live in other hosts: a change of mode reaches them only when they're given it.
-                                 scheme: environment.colorScheme, glass: colors.glass)
+                                 scheme: environment.colorScheme, glass: colors.glassTabs)
         OutlineRepresentable(outline: outline, style: style, state: state, chrome: chrome, colors: colors,
                              commands: commands, onSelection: onSelection, railHover: railHover, rail: rail,
                              essentialsHeight: essentials, chatsHeight: chats)

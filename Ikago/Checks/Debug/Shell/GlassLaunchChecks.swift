@@ -23,7 +23,7 @@ enum GlassLaunchChecks {
         guard let window = c.window, let content = window.contentView, let id = state.activeTabID else { check(false, "a window with an active tab"); return }
         state.browserPreferences.sidebarTopTabs = nil
         state.sidebarVisible = true
-        check(state.useGlass, "the launch has Liquid Glass on")
+        check(state.glassLevel != .off, "the launch has Liquid Glass on")
         // The selected row's picture: its recorded frame (window coordinates, top left) out of the window's image.
         func picture() async -> (pixels: [UInt8], size: CGSize)? {
             try? await Task.sleep(for: .milliseconds(1800))
@@ -39,9 +39,9 @@ enum GlassLaunchChecks {
         func difference(_ a: [UInt8], _ b: [UInt8]) -> Int { zip(a, b).map { abs(Int($0) - Int($1)) }.max() ?? 255 }
 
         guard let fresh = await picture() else { check(false, "the selected tab's row is drawn"); return }
-        state.useGlass = false
+        state.glassLevel = .off
         guard let flat = await picture() else { check(false, "the flat row is drawn"); return }
-        state.useGlass = true
+        state.glassLevel = .everywhere
         guard let again = await picture() else { check(false, "the glass row is drawn again"); return }
         check(difference(fresh.pixels, flat.pixels) > 6, "the selected row with glass on isn't the flat fill (differs by \(difference(fresh.pixels, flat.pixels)))")
         check(fresh.size == again.size && difference(fresh.pixels, again.pixels) <= 3,

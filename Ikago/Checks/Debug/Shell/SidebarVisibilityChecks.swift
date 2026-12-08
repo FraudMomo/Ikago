@@ -14,7 +14,7 @@ enum SidebarVisibilityChecks {
         defer { state.apply(saved) }
         state.sidebarVisible = true
         state.browserPreferences.sidebarCompact = false
-        state.useGlass = false
+        state.glassLevel = .off
         state.tabs = []; state.folders = []; state.splits = []
         let first = state.newTab(url: InternalPage.notes.url)!
         let second = state.newTab(url: InternalPage.history.url)!

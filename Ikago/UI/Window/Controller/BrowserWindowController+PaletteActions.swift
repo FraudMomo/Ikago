@@ -70,7 +70,9 @@ extension BrowserWindowController {
         }
     }
 
-    @objc func toggleLiquidGlass(_ sender: Any?) { withAnimation(.ikago) { state.useGlass.toggle() } }
+    @objc func cycleLiquidGlass(_ sender: Any?) {
+        withAnimation(.ikago) { state.glassLevel = GlassLevel(step: (state.glassLevel.step + 1) % GlassLevel.allCases.count) ?? .off }
+    }
 
     @objc func toggleFrostedSidebar(_ sender: Any?) {
         withAnimation(.ikago) { state.browserPreferences.translucentSidebar = state.browserPreferences.translucentSidebar == true ? false : true }

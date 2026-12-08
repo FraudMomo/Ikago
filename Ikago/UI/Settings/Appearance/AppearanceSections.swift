@@ -1,13 +1,8 @@
 import SwiftUI
 
-/// Settings ▸ Appearance: mode, colors and glass.
+/// Settings ▸ Appearance: mode, colors and Liquid Glass.
 struct AppearanceSection: View {
     let state: BrowserState
-
-    private var glassSubtitle: String {
-        !state.useGlass ? "Flat toolbars and overlays"
-            : state.glassSurface ? "Glass on toolbars, overlays and the sidebar" : "Glass on toolbars and overlays; the sidebar and tab row stay solid"
-    }
 
     var body: some View {
         PageSection(title: "Color & Theme") {
@@ -18,14 +13,9 @@ struct AppearanceSection: View {
             SpaceThemePicker(state: state)
         }
         PageSection(title: "Materials") {
-            PageRow(title: "Liquid Glass", subtitle: glassSubtitle) {
-                SettingsSegmented(selection: Binding(
-                    get: { state.useGlass ? (state.glassSurface ? 2 : 1) : 0 },
-                    set: { level in withAnimation(.ikago) {
-                        state.useGlass = level > 0
-                        if level > 0 { state.browserPreferences.glassWindow = level == 2 ? nil : false }
-                    } }),
-                    options: [(0, "Off"), (1, "Controls"), (2, "Everywhere")])
+            PageRow(title: "Liquid Glass", subtitle: state.glassLevel.summary,
+                    figure: AnyView(GlassLevelFigure(level: state.glassLevel, colors: state.palette))) {
+                GlassLevelSlider(level: Binding(get: { state.glassLevel }, set: { state.glassLevel = $0 }))
             }
             PageDivider()
             PageRow(title: "Translucent sidebar", subtitle: "Frosted material tinted with your Space color") {

@@ -22,7 +22,7 @@ enum SpaceBarChecks {
         guard c.window != nil else { check(false, "a window"); return }
         c.window?.setContentSize(NSSize(width: 1100, height: 750))
         state.browserPreferences.sidebarTopTabs = nil
-        state.sidebarVisible = true; state.useGlass = false; state.colorMode = .light
+        state.sidebarVisible = true; state.glassLevel = .off; state.colorMode = .light
         for (name, symbol) in [("Work", "briefcase"), ("Play", "gamecontroller"), ("Read", "book"), ("Shop", "cart"), ("Travel", "airplane")] {
             state.createSpace(name: name, symbol: symbol, isolated: false)
         }

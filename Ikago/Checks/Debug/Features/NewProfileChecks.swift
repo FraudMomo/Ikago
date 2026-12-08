@@ -13,7 +13,7 @@ enum NewProfileChecks {
 
         state.applyNewProfileDefaults()
         let prefs = state.browserPreferences
-        check(!state.useGlass
+        check(state.glassLevel == .off
               && prefs.translucentSidebar == true && prefs.sidebarCompact == nil, "new profiles start with the docked sidebar look")
         check(state.groupLabelStyle == .colorPill, "new profiles use color pills")
         check(prefs.preferredEngine == BrowserState.newProfileEngine && prefs.chromiumVideoTranslation == false,

@@ -97,9 +97,8 @@
   window's own surface and reaches the window's top, bottom and left edges (`BrowserState.sidebarRowTop` is its top
   row, 8 pt, also the lights' line). The surface is the window's color, its frost with the translucent sidebar, or with
   Liquid Glass (`windowIsGlass`) one full-window glass layer behind the shell that runs past the window's edges (no rim
-  shows). Liquid Glass on Controls only (`BrowserPreferences.glassWindow` false; unset is Everywhere, as before) keeps
-  glass on the controls and overlays but leaves the surface the window's color (`BrowserState.glassSurface`), and the
-  sidebar that slides in over the page is that color too (`sidebarPanel(solid:)`). The page is the only card. In the Sidebar layout it is `pageMargin` (`BrowserState.pageGap`, 3 pt) from the top,
+  shows). Below the Sidebar level of Liquid Glass (`GlassLevel`, `architecture.md`) the surface stays the window's color
+  (`BrowserState.glassSurface`), and the sidebar that slides in over the page is that color too (`sidebarPanel(solid:)`). The page is the only card. In the Sidebar layout it is `pageMargin` (`BrowserState.pageGap`, 3 pt) from the top,
   right and bottom edges, and from the left one while the sidebar or rail is hidden, with `pageCornerRadius` =
   `Radius.window` - margin (13 pt), concentric with the window's corner. A bar above the page (`showsPageAddressBar`) is
   the top of that card: the card's color, or with the frosted window see-through (`BrowserState.pageBarColor`), so it

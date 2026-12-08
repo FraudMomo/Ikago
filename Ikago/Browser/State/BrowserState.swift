@@ -39,8 +39,11 @@ final class BrowserState {
     /// macOS's own appearance, kept current by the window controller.
     var systemIsDark = false
     var sidebarWidth: Double = BrowserState.defaultSidebarWidth { didSet { scheduleSave() } }
-    /// Liquid Glass on floating surfaces; off draws flat panels.
-    var useGlass = true { didSet { scheduleSave() } }
+    /// How far Liquid Glass reaches (Settings ▸ Appearance). It lives in the shared preferences, so every window follows.
+    var glassLevel: GlassLevel {
+        get { browserPreferences.glassLevel ?? .everywhere }
+        set { browserPreferences.glassLevel = newValue }
+    }
     /// Space between the sidebar and the page (the resize handle lives in it).
     /// The gap between the sidebar and the page, fixed: none (the resize handle straddles the seam).
     var sidebarGap: Double { 0 }
@@ -144,7 +147,7 @@ final class BrowserState {
     var activeSpace: SpaceProfile { spaces.first { $0.id == activeSpaceID } ?? .defaultSpace }
 
     var isDark: Bool { colorMode == .dark || (colorMode == .system && systemIsDark) }
-    var palette: Palette { Palette(colors: activeSpace.resolvedColors, isDark: isDark, glass: useGlass) }
+    var palette: Palette { Palette(colors: activeSpace.resolvedColors, isDark: isDark, glass: glassLevel) }
 
     // The active Space only: what the sidebar shows and what keyboard selection walks.
     var spaceTabs: [TabItem] { tabs.filter { $0.spaceID == activeSpaceID } }

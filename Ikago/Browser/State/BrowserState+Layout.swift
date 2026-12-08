@@ -23,7 +23,7 @@ extension BrowserState {
     /// Top Tabs the rail is part of the window like the tab row beside it; only its controls are glass.
     var windowIsGlass: Bool { glassSurface && !frostedChrome && webApp == nil }
     /// Liquid Glass reaches the window's surface, not only its controls (Settings ▸ Appearance ▸ Liquid Glass).
-    var glassSurface: Bool { useGlass && browserPreferences.glassWindow != false }
+    var glassSurface: Bool { glassLevel.glassesSurface }
     /// The even margin around the card on the window's surface that slides in: the hidden sidebar.
     static let cardMargin: CGFloat = 6
     /// The Sidebar layout's thin margin around the page card, a hairline of the window's surface: much less than `cardMargin`

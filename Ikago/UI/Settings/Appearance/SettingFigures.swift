@@ -515,3 +515,60 @@ struct GroupOrderFigure: View {
         }
     }
 }
+
+// MARK: - Liquid Glass
+
+/// What each Liquid Glass level turns to glass, over a colorful page so the glass shows: the selected tab in the sidebar
+/// (tabs), the address field and a button (controls), the sidebar (sidebar), and a card on the page (everywhere). The rest
+/// is solid.
+struct GlassLevelFigure: View {
+    let level: GlassLevel
+    let colors: Palette
+
+    var body: some View {
+        let card = ModalMetrics.card(colors)
+        ZStack(alignment: .topLeading) {
+            LinearGradient(colors: [Color.settingsAccent.opacity(0.75), Color(hex: 0xF08FB0).opacity(0.7)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            VStack(alignment: .leading, spacing: 3) {
+                ForEach([0.9, 0.6, 0.8], id: \.self) { w in Capsule().fill(.white.opacity(0.55)).frame(width: 40 * w, height: 2.5) }
+            }
+            .offset(x: 30, y: 24)
+            piece(RoundedRectangle(cornerRadius: 4, style: .continuous), glass: level.glassesSurface, solid: colors.tint) {
+                VStack(alignment: .leading, spacing: 3) {
+                    piece(RoundedRectangle(cornerRadius: 1.5, style: .continuous), glass: level.glassesTabs, solid: colors.selected) { EmptyView() }
+                        .frame(width: 14, height: 5)
+                    ForEach(0..<2, id: \.self) { _ in RoundedRectangle(cornerRadius: 1).fill(colors.figureLine).frame(width: 12, height: 3) }
+                }
+                .padding(3).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+            .frame(width: 20, height: 44).offset(x: 4, y: 4)
+            piece(Capsule(), glass: level.glassesControls, solid: colors.pageBackground) {
+                Capsule().fill(colors.figureStrong).frame(width: 14, height: 2.5).padding(.leading, 5).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(width: 38, height: 9).offset(x: 30, y: 5)
+            piece(Circle(), glass: level.glassesControls, solid: colors.pageBackground) { EmptyView() }
+                .frame(width: 9, height: 9).offset(x: 69, y: 5)
+            piece(RoundedRectangle(cornerRadius: 4, style: .continuous), glass: level.glassesCards, solid: card) {
+                VStack(alignment: .leading, spacing: 2.5) {
+                    Capsule().fill(colors.figureStrong).frame(width: 14, height: 2.5)
+                    Capsule().fill(colors.figureLine).frame(width: 22, height: 2.5)
+                }
+                .padding(.leading, 5).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            }
+            .frame(width: 30, height: 16).offset(x: 44, y: 31)
+        }
+        .frame(width: FigureWindow<EmptyView>.size.width, height: FigureWindow<EmptyView>.size.height)
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.5))
+        .animation(.ikagoQuick, value: level)
+        .accessibilityHidden(true)
+    }
+
+    /// One part of the drawing: Liquid Glass when `glass`, else a solid fill. Both are always there, so a level change
+    /// fades one into the other instead of swapping the view.
+    private func piece<S: Shape, Content: View>(_ shape: S, glass: Bool, solid: Color, @ViewBuilder content: () -> Content) -> some View {
+        content()
+            .background(shape.fill(solid).opacity(glass ? 0 : 1))
+            .glassEffect(glass ? .regular : .identity, in: shape)
+    }
+}

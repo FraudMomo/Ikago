@@ -52,7 +52,7 @@ extension BrowserState {
         session.layout = "vertical"  // read by older builds; the Top Bar layout is gone
         session.colorMode = colorMode.rawValue
         session.sidebarWidth = sidebarWidth
-        session.ui = UISettings(glass: useGlass, inset: 1,  /* kept for older builds, which read it */ history: searchShowsHistory, devTools: developerTools,
+        session.ui = UISettings(glass: glassLevel != .off, inset: 1,  /* kept for older builds, which read it */ history: searchShowsHistory, devTools: developerTools,
                                 gap: sidebarGap, address: addressStyle.rawValue)
         session.chrome = chromeLayout
         session.chromeOther = otherChromeLayout
@@ -131,7 +131,12 @@ extension BrowserState {
         }
         colorMode = s.colorMode.flatMap(ColorMode.init(rawValue:)) ?? .system
         sidebarWidth = min(420, max(200, s.sidebarWidth ?? Self.defaultSidebarWidth))
-        useGlass = s.ui?.glass ?? true
+        // Older sessions: the Liquid Glass switch and the window's glass preference become the level.
+        if browserPreferences.glassLevel == nil, let glass = s.ui?.glass {
+            let level = GlassLevel(legacyGlass: glass, surface: browserPreferences.glassWindow)
+            if level != .everywhere { browserPreferences.glassLevel = level }  // unset already is Everywhere
+        }
+        browserPreferences.glassWindow = nil
         addressStyle = s.ui?.address.flatMap(AddressStyle.init(rawValue:)) ?? .integrated
         searchShowsHistory = s.ui?.history ?? true
         developerTools = s.ui?.devTools ?? true

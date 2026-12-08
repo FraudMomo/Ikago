@@ -29,8 +29,8 @@
   show through `ChromeModel`. The command bar is in `coversTabs` while it floats, not while it is Ikago Home's search
   field (`paletteInHome`): a new Home tab keeps its hover and × in the sidebar. Every card, prompt, sheet and dropdown is one design (`UI/Design/ModalDesign.swift`): an
   `modalSurface` with one corner for everything that floats (`Radius.card`, 12 pt, below the window's 16),
-  a deep shadow over a crisp contact line, no outline; Liquid Glass tinted with the card color while glass is on (its own
-  edge, no line of ours), opaque with glass off or Reduce Transparency, where dark cards get a faint light edge from above
+  a deep shadow over a crisp contact line, no outline; Liquid Glass tinted with the card color at the Everywhere level (its own
+  edge, no line of ours), opaque below it or with Reduce Transparency, where dark cards get a faint light edge from above
   (`softEdge`); modals dim the page (`ModalBackdrop`),
   content in `Palette.card` (ink chosen for the card, not the Space), `CardHeader` (an icon on a quiet tile, title,
   subtitle, Close), `CardActions` with `InkButtonStyle` buttons (ink for the primary, never the accent),
@@ -72,6 +72,16 @@
   X, A and Z stay with the page). Shortcuts are user-changeable (`KeyBindings`).
   The Bookmarks menu skips its dynamic rows when AppKit asks for shortcut keys without images. For a full menu
   update, each submenu uses its folder ID to load its own children.
+- **Liquid Glass level** (`GlassLevel`, `BrowserPreferences.glassLevel`, shared by every window; Settings ▸ Appearance,
+  `GlassLevelSlider`): Off, Tabs (the sidebar's tabs alone: pinned tiles, the grid, the selection: `Palette.glassTabs`;
+  tab views draw with `Palette.forTabs`, so `glass` and `glassControl` answer for tabs the same at every level),
+  Controls (adds buttons, fields, small capsules: `Palette.glass`), Sidebar (adds the window's surface,
+  the sidebar, rail and tab row: `BrowserState.glassSurface`) and Everywhere (adds cards, prompts and dropdowns:
+  `Palette.glassCards`, read by `modalSurface`). A new glass surface asks the palette which level it belongs to, never
+  the preference. Unset is Everywhere. The older switch (`UISettings.glass`, still written as "not Off") and
+  `glassWindow` are read once into the level: glass on controls and overlays with a solid window became Controls.
+  The order is `allCases` and the slider's `step`; raw values are what is saved, so Tabs, added later, is 4 and the
+  others kept theirs. `glasslevelchecks` covers the mapping, what each level reaches and the slider's detents.
 - **Settings** are `ikago://settings` pages: categories, sub-pages (`SettingsSubpage`) and sections (`PageSection`).
   A new section must be listed in its sub-page, and every setting goes into `SettingsSearch`'s index. A setting that
   does nothing in the current layout isn't shown.

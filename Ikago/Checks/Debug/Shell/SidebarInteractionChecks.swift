@@ -18,7 +18,7 @@ enum SidebarInteractionChecks {
         window.makeKeyAndOrderFront(nil)
         // The Sidebar layout: Top Tabs' page has no margin above it to drag by.
         state.browserPreferences.sidebarTopTabs = nil
-        state.sidebarVisible = true; state.useGlass = false
+        state.sidebarVisible = true; state.glassLevel = .off
         state.browserPreferences.searchEngineAutocomplete = false
         _ = state.newTab(url: InternalPage.history.url)
         try? await Task.sleep(for: .milliseconds(700))

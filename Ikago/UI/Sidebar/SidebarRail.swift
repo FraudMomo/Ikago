@@ -390,12 +390,12 @@ struct SidebarRail: View {
         }
             .frame(height: 36)
             .background {
-                if essential && !colors.glass && !magnified {
+                if essential && !colors.glassTabs && !magnified {
                     RoundedRectangle(cornerRadius: Radius.row, style: .continuous).fill(colors.hover)
                 }
             }
             // Essentials are glass tiles with Liquid Glass on, like the sidebar's pinned grid.
-            .glassControl(RoundedRectangle(cornerRadius: Radius.row, style: .continuous), colors,
+            .glassControl(RoundedRectangle(cornerRadius: Radius.row, style: .continuous), colors.forTabs,
                           active: essential && !magnified && !reduceTransparency && (namedWidth == nil || !active),
                           reacts: namedWidth == nil)
             .background {

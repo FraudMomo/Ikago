@@ -30,7 +30,7 @@ enum GroupsMotionChecks {
         }
         guard let window = c.window else { check(false, "a window"); return }
         state.browserPreferences.sidebarTopTabs = nil
-        state.sidebarVisible = true; state.useGlass = false; state.colorMode = .light
+        state.sidebarVisible = true; state.glassLevel = .off; state.colorMode = .light
         state.groupLabelStyle = .colorPill
         GroupDisclosureProbe.seed(c, perGroup: 2)
         for folder in state.spaceFolders { state.setFolderTag(folder.id, to: .blue) }

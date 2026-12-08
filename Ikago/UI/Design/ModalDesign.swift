@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// Every card, prompt, sheet and popover Ikago draws over the window shares one look (`ModalSurface`): one corner
-/// (`Radius.card`), a deep shadow with a crisp contact line under it, and no outline. With the glass setting on it is
+/// (`Radius.card`), a deep shadow with a crisp contact line under it, and no outline. With Liquid Glass at Everywhere it is
 /// Liquid Glass tinted with the card's color, which draws its own edge, so the page shows through blurred and text
-/// still reads; with glass off, or Reduce Transparency, it is opaque (white in light, a raised gray in dark) with a faint
+/// still reads; below that, or with Reduce Transparency, it is opaque (white in light, a raised gray in dark) with a faint
 /// light edge from above on dark cards. Text on it uses `Palette.card`, so it reads whatever the Space's color is.
 extension View {
     func modalCard(_ colors: Palette, width: CGFloat) -> some View {
@@ -68,10 +68,10 @@ private struct ModalSurface: ViewModifier {
             }
     }
 
-    /// Liquid Glass tinted with the card's color while glass is on: it draws its own edge, so there is no line of ours on
-    /// it. Opaque with glass off or Reduce Transparency, with a faint light edge from above on dark cards.
+    /// Liquid Glass tinted with the card's color at the Everywhere level: it draws its own edge, so there is no line of ours
+    /// on it. Opaque below it or with Reduce Transparency, with a faint light edge from above on dark cards.
     @ViewBuilder private func surfaced(_ content: Content, shape: RoundedRectangle) -> some View {
-        if colors.glass && !reduceTransparency {
+        if colors.glassCards && !reduceTransparency {
             content.glassEffect(.regular.tint(ModalMetrics.card(colors).opacity(colors.isDark ? 0.5 : 0.55)), in: shape)
         } else {
             content

@@ -22,7 +22,7 @@ struct TabSelectionHighlight<S: InsettableShape>: View {
     }
 
     @ViewBuilder private var highlight: some View {
-        if colors.glass && !drawsPicture && !reduceTransparency {
+        if colors.glassTabs && !drawsPicture && !reduceTransparency {
             // Dark: regular glass, which lifts the surface without a rim; light: clear glass tinted white, a bright chip.
             Color.clear.glassEffect(colors.isDark ? .regular.tint(Color.white.opacity(0.07)) : .clear.tint(Color.white.opacity(0.55)), in: shape)
                 .overlay {

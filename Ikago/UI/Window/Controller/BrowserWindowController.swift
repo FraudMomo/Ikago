@@ -150,7 +150,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
             guard let self else { return }
             _ = (state.palette.nsTint, state.isDark, state.sidebarVisible, chrome.peeking, state.isFullScreen, state.developerTools, state.browserPreferences.translucentSidebar,
                  state.browserPreferences.sidebarCompact,
-                 state.browserPreferences.sidebarTopTabs, state.browserPreferences.addressAbovePage, state.useGlass, state.colorMode)
+                 state.browserPreferences.sidebarTopTabs, state.browserPreferences.addressAbovePage, state.glassLevel, state.colorMode)
         } onChange: { [weak self] in self?.applyChrome() }
         // Sidebar width changes (a drag fires many) only move the traffic lights; everything
         // else in applyChrome is far heavier.

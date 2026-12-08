@@ -39,17 +39,17 @@ enum WindowChecks {
         check(state.closed.first?.id != second.id, "moving is not closing (nothing added to recently closed)")
 
         // Shared settings and bookmarks, both ways.
-        let mode = state.colorMode, glass = state.useGlass
+        let mode = state.colorMode, glass = state.glassLevel
         state.colorMode = mode == .dark ? .light : .dark
-        other.state.useGlass.toggle()
+        other.state.glassLevel = glass == .off ? .everywhere : .off
         state.addBookmark(first)
         await settle(200)
         check(other.state.colorMode == state.colorMode, "appearance set in one window applies to the other")
-        check(state.useGlass == other.state.useGlass, "a setting changed in the second window reaches the first")
+        check(state.glassLevel == other.state.glassLevel, "a setting changed in the second window reaches the first")
         check(other.state.bookmarks.contains { $0.url == first.url }, "bookmarks are shared")
-        state.colorMode = mode; state.useGlass = glass
+        state.colorMode = mode; state.glassLevel = glass
         await settle(200)
-        check(other.state.colorMode == mode && other.state.useGlass == glass, "settings settle back in every window")
+        check(other.state.colorMode == mode && other.state.glassLevel == glass, "settings settle back in every window")
 
         // The session saves the second window with its tab.
         let saved = state.snapshot().windows

@@ -12,8 +12,8 @@ struct Palette: Equatable {
     /// The Space's color is dark, whatever the mode: a Space may be white in dark mode or black in light. The chrome on that
     /// color (its ink, and the frost or glass over it) follows this, so the chosen color wins over the mode.
     let surfaceIsDark: Bool
-    /// Liquid Glass on floating surfaces, or flat panels (Settings ▸ Appearance).
-    let glass: Bool
+    /// How far Liquid Glass reaches (Settings ▸ Appearance); `glass` and `glassCards` are what a view asks.
+    private(set) var glassLevel: GlassLevel
     let tint: Color
     let nsTint: NSColor
     let text: Color
@@ -35,9 +35,10 @@ struct Palette: Equatable {
     /// strip, so the line only finishes the edge: quieter with Liquid Glass, whose own surface is softer.
     let ring: Color
 
-    init(colors: SpaceColors, isDark: Bool, glass: Bool = true) {
+    init(colors: SpaceColors, isDark: Bool, glass: GlassLevel = .everywhere) {
         self.isDark = isDark
-        self.glass = glass
+        glassLevel = glass
+        let controlsAreGlass = glass.glassesControls
         nsTint = NSColor(hex: isDark ? colors.dark : colors.light)
         tint = Color(nsColor: nsTint)
         let rgb = nsTint.usingColorSpace(.sRGB) ?? nsTint
@@ -55,12 +56,27 @@ struct Palette: Equatable {
         accent = Color(nsColor: .controlAccentColor)
         pageBackground = isDark ? Color(hex: 0x1C1C1E) : .white
         // By the Space's color, like the ink on it: a dark Space in light mode gets a dark sheet, never white under white ink.
-        tabSheet = darkSurface ? Color(nsColor: nsTint.blended(withFraction: glass ? 0.15 : 0.09, of: .white) ?? nsTint) : .white
-        ring = (darkSurface ? Color.white : Color.black).opacity(darkSurface ? (glass ? 0.07 : 0.09) : (glass ? 0.09 : 0.12))
+        tabSheet = darkSurface ? Color(nsColor: nsTint.blended(withFraction: controlsAreGlass ? 0.15 : 0.09, of: .white) ?? nsTint) : .white
+        ring = (darkSurface ? Color.white : Color.black).opacity(darkSurface ? (controlsAreGlass ? 0.07 : 0.09) : (controlsAreGlass ? 0.09 : 0.12))
     }
 }
 
 extension Palette {
+    /// Controls, capsules and the small things that float over the page are Liquid Glass; off, they are flat panels.
+    var glass: Bool { glassLevel.glassesControls }
+    /// Cards, prompts and dropdowns are Liquid Glass; below Everywhere they are opaque.
+    var glassCards: Bool { glassLevel.glassesCards }
+    /// The sidebar's tabs are Liquid Glass (from the Tabs level up).
+    var glassTabs: Bool { glassLevel.glassesTabs }
+    /// This palette for drawing the sidebar's tabs: at the Tabs level their glass is on, as controls' is from Controls up,
+    /// so a tab asks `glass` (and `glassControl`) the same way at every level.
+    var forTabs: Palette {
+        guard glassLevel == .tabs else { return self }
+        var palette = self
+        palette.glassLevel = .controls
+        return palette
+    }
+
     /// The same palette drawn over a page-colored bar: ink flips to whatever reads on `bar`. Over a photo (`onPhoto`) the
     /// quieter inks are brighter: the picture shows through them.
     init(_ base: Palette, over bar: NSColor, panelIsSurface: Bool = false, onPhoto: Bool = false) {
@@ -70,7 +86,7 @@ extension Palette {
         let ink = dark ? Color.white : Color.black
         isDark = dark
         surfaceIsDark = dark
-        glass = base.glass
+        glassLevel = base.glassLevel
         nsTint = c
         tint = Color(nsColor: c)
         text = ink.opacity(dark ? 0.92 : 0.86)

@@ -122,7 +122,7 @@ IKAGO_TEST_ACTIONS="open:http://127.0.0.1:$port/;wait:2;addressstyle:floating;wa
     run_checks
 # Feature batch: encrypted notes, manual unloading, layout placement and fullscreen restores.
 IKAGO_TEST_MODE=1 IKAGO_TEST_PROFILE="$work/feature-batch-profile" \
-IKAGO_TEST_ACTIONS="featurebatchchecks;pinassistantchecks;quit" \
+IKAGO_TEST_ACTIONS="featurebatchchecks;pinassistantchecks;glasslevelchecks;quit" \
     run_checks
 # Website data across a relaunch. Give the test copy its own bundle ID so WebKit's on-disk
 # stores are separate from the installed app's storage, including any app-group symlink.
@@ -139,6 +139,7 @@ done
 cat "$work/checks.log"
 if ! grep -q 'pinassistantchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'featurebatchchecks PASS failures=0' "$work/checks.log" \
+    || ! grep -q 'glasslevelchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'featurechecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'chromechecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'importchecks PASS failures=0' "$work/checks.log" \

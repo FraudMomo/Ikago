@@ -19,7 +19,7 @@ enum PinAssistantChecks {
             if let size { browser.window?.setContentSize(size) }
         }
         browser.dismissCommandPalette()
-        state.sidebarVisible = true; state.useGlass = false
+        state.sidebarVisible = true; state.glassLevel = .off
         let pin = state.newTab(url: InternalPage.history.url)!
         let peer = state.newTab(url: InternalPage.bookmarks.url)!
         state.togglePin(pin.id)

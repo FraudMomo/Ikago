@@ -98,7 +98,7 @@ enum BookmarkBarChecks {
         }
         seed(browser)
         let state = browser.state
-        state.useGlass = false; state.showsBookmarksBar = true
+        state.glassLevel = .off; state.showsBookmarksBar = true
         state.sidebarBookmarksExpanded = true
         browser.window?.setContentSize(NSSize(width: 1100, height: 750))
         try? await Task.sleep(for: .milliseconds(500))

@@ -41,8 +41,10 @@ struct BrowserPreferences: Codable, Equatable {
     var bookmarkMatchDomain: Bool? = nil
     var loadBackgroundTabs: Bool? = nil
     var translucentSidebar: Bool? = nil
-    /// With Liquid Glass on, the window's own surface (the sidebar, the rail, the tab row) is glass too, not only the
-    /// controls and overlays on it. Unset: on.
+    /// How far Liquid Glass reaches (`GlassLevel`). Unset: Everywhere.
+    var glassLevel: GlassLevel? = nil
+    /// Retired: Liquid Glass on the window's own surface or only on controls and overlays. Read once from an older
+    /// session into `glassLevel` (`BrowserState.apply`), then cleared.
     var glassWindow: Bool? = nil
     /// What a launch shows (`StartupBehavior`). Unset: continue where you left off.
     var onStartup: StartupBehavior? = nil

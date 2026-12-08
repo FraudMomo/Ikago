@@ -164,7 +164,7 @@ extension BrowserState {
 
     func applyNewProfileDefaults() {
         sidebarVisible = true
-        useGlass = false
+        glassLevel = .off
         addressStyle = .floating
         searchEngine = .google
         groupLabelStyle = .colorPill

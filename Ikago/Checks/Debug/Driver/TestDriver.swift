@@ -1011,12 +1011,11 @@ enum TestDriver {
             } else if let root = c.window?.contentView?.layer { walk(root, in: root) }
             print("IKTEST glasscensus \(arg) count=\(list.count)")
             for line in list.sorted() { print("IKTEST glasscensus   \(line)") }
-        case "glass": state.useGlass = arg != "off"
+        case "glass": state.glassLevel = GlassLevel.allCases.first { $0.name.lowercased() == arg } ?? .everywhere  // off|tabs|controls|sidebar|everywhere (on: everywhere)
         case "startup":  // <continueSession|newTab|pages>[|<page>,<page>…]: On Startup's choice and pages
             let parts = arg.split(separator: "|", maxSplits: 1).map(String.init)
             state.browserPreferences.onStartup = StartupBehavior(rawValue: parts[0])
             if parts.count > 1 { state.browserPreferences.startupPages = parts[1].split(separator: ",").map(String.init) }
-        case "glasswindow": state.browserPreferences.glassWindow = arg == "off" ? false : nil  // off: glass on the controls only
         case "addressbuttons":  // <reload|site>:<on|off>
             let p = arg.split(separator: ":").map(String.init)
             let item: ChromeItem? = p.first == "reload" ? .reload : p.first == "site" ? .siteInfo : nil
