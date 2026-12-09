@@ -311,11 +311,22 @@ final class OutlineHostingCell: NSTableCellView {
         if event == .rightMouseDown || event == .otherMouseDown || event == .otherMouseUp { return hit }
         if let railInset {
             let local = convert(point, from: superview)
-            let corner = isFlipped ? local.y > bounds.height - 16 : local.y < 16
-            if case .tabs = kind {
+            let yFromTop = isFlipped ? local.y : bounds.height - local.y
+            if case .tabs(let ids) = kind {
                 if namedRail {
                     if local.x > bounds.width - railInset - 64 { return hit }
-                } else if corner && local.x > railInset + 22 { return hit }
+                } else {
+                    // Bottom-trailing audio badge.
+                    if yFromTop > bounds.height - 16 && local.x > railInset + 22 { return hit }
+                    // Top-leading Separate Tabs badge on split pairs.
+                    if ids.count > 1 && yFromTop >= 0 && yFromTop < 16 && local.x >= railInset && local.x <= railInset + 16 { return hit }
+                    // Top-trailing Close Tab badge on each tab tile (single or split pane).
+                    let step = SidebarRail.splitTileHeight + SidebarRail.splitTileGap
+                    for index in 0..<max(1, ids.count) {
+                        let paneY = yFromTop - CGFloat(index) * step
+                        if paneY >= 0 && paneY < 16 && local.x >= railInset + 20 && local.x <= railInset + 36 { return hit }
+                    }
+                }
             }
             if namedRail, hasTrailingControl, local.x > bounds.width - railInset - 60 { return hit }
             // The Chats section: its header is the list's (fold, move), its tiles their own.

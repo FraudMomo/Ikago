@@ -225,7 +225,8 @@ struct SidebarRail: View {
                                      width: $0 - 2 * Self.tileInset)
                 })
                 .environment(\.inGlassGroup, namedWidth != nil && place == "foot")
-                .modifier(RailTileHover(colors: colors, quiet: quietHover, named: namedWidth != nil))
+                .modifier(RailTileHover(colors: colors, quiet: quietHover, named: namedWidth != nil,
+                                        circularGlass: namedWidth == nil && colors.glass && !reduceTransparency))
                 .padding(.leading, namedWidth == nil ? 0 : Self.tileInset)
                 .transition(.opacity.combined(with: .scale(scale: 0.8)))
                 .recordLayout("rail-\(place)-\(item.rawValue)", enabled: !isCopy)
@@ -328,6 +329,9 @@ struct SidebarRail: View {
                     }
                 }
                 .railTileChrome(ids.map { .tab($0) })
+                .modifier(RailSplitUnsplitBadge(enabled: !magnified && !isCopy, colors: colors) {
+                    if let first = ids.first { state.unsplitGroup(containing: first) }
+                })
                 .recordLayout("rail-split-\(ids.joined(separator: ","))", enabled: !isCopy))
             }
             return AnyView(VStack(alignment: .leading, spacing: 4) {
@@ -498,8 +502,9 @@ struct SidebarRail: View {
                 .accessibilityLabel(tab.spokenTitle)
                 .accessibilityAddTraits(.isButton)
         } else {
+            let glassTile = essential && colors.glassTabs && !magnified && !reduceTransparency && namedWidth == nil
             Button { if NSEvent.modifierFlags.contains(.option) { commands?.peekTab(tab.id) } else { state.select(tab.id) } } label: { face }
-                .buttonStyle(RailButtonStyle(colors: colors, quiet: quietHover, named: namedWidth != nil))
+                .buttonStyle(RailButtonStyle(colors: colors, quiet: quietHover, named: namedWidth != nil, glass: glassTile))
                 .modifier(RailTileExtras(tab: tab, colors: colors, magnified: magnified, named: namedWidth != nil, state: state, commands: commands))
                 // Essentials' drags: reorder among them, onto the page to split it, or out of the window into a new one.
                 .onDrag {
@@ -698,17 +703,81 @@ private struct RailTileExtras: ViewModifier {
                 }
                 .sidebarHover($hovering)
             } else {
-                content.overlay(alignment: .bottomTrailing) {
-                    if !magnified {
-                        TabAudioButton(tab: tab, colors: colors, commands: commands)
-                            .background { if tab.isMuted || tab.isPlayingAudio { Circle().fill(colors.panel) } }
-                            .offset(x: 5, y: 3)
+                content
+                    .overlay(alignment: .bottomTrailing) {
+                        if !magnified {
+                            TabAudioButton(tab: tab, colors: colors, commands: commands)
+                                .background { if tab.isMuted || tab.isPlayingAudio { Circle().fill(colors.panel) } }
+                                .offset(x: 5, y: 3)
+                        }
                     }
-                }
+                    .overlay(alignment: .topTrailing) {
+                        if !magnified && hovering {
+                            RailCornerBadge(symbol: "xmark", label: tab.pinned ? "Unload Tab" : "Close Tab", colors: colors) {
+                                commands?.closeTab(tab.id)
+                            }
+                            .padding(1)
+                            .transition(.opacity.combined(with: .scale(scale: 0.85)))
+                        }
+                    }
+                    .sidebarHover($hovering)
+                    .animation(.easeOut(duration: 0.12), value: hovering)
             }
         }
         .tabPeek(tab, commands: commands)
         .contextMenu { TabContextMenu(tab: tab, state: state, commands: commands) }
+    }
+}
+
+/// Small circular badge anchored at the outer corner of a 36 pt icon-rail tile so hover actions never block clicking the tab.
+private struct RailCornerBadge: View {
+    let symbol: String
+    let label: String
+    let colors: Palette
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 7.5, weight: .bold))
+                .foregroundStyle(hovering ? colors.text : colors.secondary)
+                .frame(width: 15, height: 15)
+                .background {
+                    Circle().fill(colors.panel)
+                    Circle().fill(hovering ? colors.hover.opacity(1.6) : .clear)
+                    Circle().strokeBorder(colors.ring, lineWidth: 0.75)
+                }
+        }
+        .buttonStyle(.plain)
+        .sidebarHover($hovering)
+        .help(label)
+        .accessibilityLabel(label)
+    }
+}
+
+/// Shows a small top-leading Separate Tabs badge when hovering a split pair in the icon rail.
+private struct RailSplitUnsplitBadge: ViewModifier {
+    let enabled: Bool
+    let colors: Palette
+    let action: () -> Void
+    @State private var hovering = false
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content
+                .overlay(alignment: .topLeading) {
+                    if hovering {
+                        RailCornerBadge(symbol: "rectangle.split.2x1", label: "Separate Tabs", colors: colors, action: action)
+                            .padding(1)
+                            .transition(.opacity.combined(with: .scale(scale: 0.85)))
+                    }
+                }
+                .sidebarHover($hovering)
+                .animation(.easeOut(duration: 0.12), value: hovering)
+        } else {
+            content
+        }
     }
 }
 
@@ -717,12 +786,23 @@ struct RailTileHover: ViewModifier {
     let colors: Palette
     var quiet = false
     var named = false
+    /// Circular Liquid Glass rail controls highlight inside their own `Circle()` instead of drawing a rounded square behind them.
+    var circularGlass = false
     @State private var hovering = false
 
     func body(content: Content) -> some View {
+        let fill: Color = quiet || !hovering ? .clear : named ? colors.hover : colors.text.opacity(circularGlass ? 0.10 : 0.12)
         content
-            .background(RoundedRectangle(cornerRadius: Radius.row, style: .continuous)
-                .fill(quiet || !hovering ? .clear : named ? colors.hover : colors.text.opacity(0.12)))
+            .background {
+                if !circularGlass {
+                    RoundedRectangle(cornerRadius: Radius.row, style: .continuous).fill(fill)
+                }
+            }
+            .overlay {
+                if circularGlass {
+                    Circle().fill(fill).allowsHitTesting(false)
+                }
+            }
             .sidebarHover($hovering)
             .animation(.easeOut(duration: hovering ? 0.1 : 0.2), value: hovering)
     }
@@ -734,14 +814,27 @@ private struct RailButtonStyle: ButtonStyle {
     /// Magnify's copy draws no fill: the rail's own tile under it does.
     var quiet = false
     var named = false
+    /// Liquid Glass tiles draw their hover/press fill over the glass surface so it isn't hidden behind it.
+    var glass = false
     @State private var hovering = false
 
     func makeBody(configuration: Configuration) -> some View {
         let hover = named ? colors.hover : colors.text.opacity(0.12)
         let pressed = named ? colors.hover.opacity(1.6) : colors.text.opacity(0.19)
+        let fill: Color = quiet ? .clear : configuration.isPressed ? pressed : hovering ? hover : .clear
         return configuration.label
-            .background(RoundedRectangle(cornerRadius: Radius.row, style: .continuous)
-                .fill(quiet ? .clear : configuration.isPressed ? pressed : hovering ? hover : .clear))
+            .background {
+                if !glass {
+                    RoundedRectangle(cornerRadius: Radius.row, style: .continuous).fill(fill)
+                }
+            }
+            .overlay {
+                if glass {
+                    RoundedRectangle(cornerRadius: Radius.row, style: .continuous)
+                        .fill(fill)
+                        .allowsHitTesting(false)
+                }
+            }
             .sidebarHover($hovering)
             .animation(.easeOut(duration: hovering ? 0.1 : 0.2), value: hovering)
     }
