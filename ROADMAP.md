@@ -62,7 +62,7 @@ still draws every part of the interface.
 
 - Finds installed browser profiles automatically and imports with one click: Chrome, Edge, Brave, Arc, Dia,
   Vivaldi, Opera, Comet, Chromium, Firefox, Zen, LibreWolf, Waterfox, Floorp and Safari, each shown with its own icon
-- Bookmarks, history, open tabs, tab groups and website logins where the source format allows
+- Bookmarks, history, open tabs, tab groups, website logins, saved addresses and payment cards where the source format allows
 - Exported files: bookmark HTML/JSON/plist, session files, and cookie exports
 - Password import from a CSV export, after which the export file is overwritten and deleted
 - Reports unsupported or encrypted data instead of claiming a complete import
@@ -87,6 +87,9 @@ Features people expect from a daily browser.
 - ✅ Address and payment card autofill
 - ✅ Web apps: open a site in its own window, with a launcher for the Dock
 - ✅ Save a page as a web archive or PDF
+- ✅ Reading List, Find in All Tabs, View Source, and Watch a Page for Changes
+- ✅ Sticky notes on sites, Quick Note, and a searchable Notes board per Space
+- ✅ Live folders from web feeds and GitHub, a Chats section for AI chat sites, and an on-device Page Assistant that can chat across open tabs
 
 ## Phase 8: Extension compatibility 🚧
 
@@ -98,7 +101,7 @@ per-extension patches.
 - ✅ Safari web extensions found in installed apps as soon as they arrive, each with a switch
 - A published capability matrix: implemented, partial and unavailable APIs
 - Runtime update events, offscreen documents and consistent extension resource origins
-- Native messaging between extensions and their companion Mac apps
+- ✅ Native messaging between extensions and their companion Mac apps on Chromium
 - On Chromium: popups that see the current tab, tab and window creation, toolbar icons and
   badges, context menus, side panels and commands
 - A permission sheet for Web Store installs on Chromium
@@ -150,10 +153,6 @@ visibly.
 - **Browser sign-in prompts on Chromium.** The automatic "Sign in with Google" prompt (FedCM) and digital ID
   requests are off: both need Chrome's own windows, and FedCM crashed Ikago. Sites fall back to their ordinary
   sign-in buttons, as in Safari and Firefox.
-- **Sites that ask for a username and password** (HTTP authentication). On Chromium, its own Sign in box opens on
-  the window; while it is open the page behind it reads "Can't open this page". WebKit pages can't sign in to these
-  sites yet.
-- **Printing on Chromium** opens the macOS print panel on its own instead of on the window, as WebKit pages do.
 - **Sound indicator on Chromium.** The tab's speaker comes from an isolated script that watches `<audio>` and
   `<video>` players, including those in open shadow roots. It can't see players embedded from another site (a
   YouTube or Spotify embed runs in its own process under site isolation), Web Audio (games, synths, some music
