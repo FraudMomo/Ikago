@@ -139,8 +139,6 @@ def package_acknowledgements(folder):
         'Third-Party Notices.md': ROOT/'THIRD_PARTY_NOTICES.md',
         'Chromium Credits.html': ROOT/'.cef/distribution/CREDITS.html',
         'CEF License.txt': ROOT/'.cef/distribution/LICENSE.txt',
-        'SVT-AV1 License.md': ROOT/'.svtav1/source/LICENSE.md',
-        'SVT-AV1 Patent License.md': ROOT/'.svtav1/source/PATENTS.md',
         'Sparkle License.txt': ROOT/'.sparkle/Sparkle/LICENSE',
     }
     for name, source in files.items():
@@ -206,14 +204,17 @@ def main():
 
     framework = contents/'Frameworks/Chromium Embedded Framework.framework'
     source_framework = ROOT/'.cef/distribution/Release/Chromium Embedded Framework.framework'
-    if framework.exists():
-        # Reused app bundles must pick up SDK updates too, rather than keep an older signed framework.
-        bundled = plistlib.loads((framework/'Resources/Info.plist').read_bytes())
-        pinned = plistlib.loads((source_framework/'Resources/Info.plist').read_bytes())
-        if bundled.get('CFBundleVersion') != pinned.get('CFBundleVersion'):
-            shutil.rmtree(framework)
+    # Reused app bundles must pick up SDK updates too, rather than keep an older signed framework. The stock and the
+    # system-decoder CEF share a version, so the copy is tied to the installed SDK's own binary, not its version.
+    source_binary = (source_framework/'Chromium Embedded Framework').resolve().stat()
+    installed = f'{source_binary.st_size}:{source_binary.st_mtime_ns}'
+    stamp = ROOT/'out/cef-framework'/(hashlib.sha256(str(app.resolve()).encode()).hexdigest()[:16] + '.stamp')
+    if framework.exists() and (not stamp.exists() or stamp.read_text() != installed):
+        shutil.rmtree(framework)
     if not framework.exists():
         shutil.copytree(source_framework, framework, symlinks=True)
+        stamp.parent.mkdir(parents=True, exist_ok=True)
+        stamp.write_text(installed)
     package_cef_locales(framework, source_framework)
     for suffix in HELPERS:
         name = 'Ikago Helper' + suffix

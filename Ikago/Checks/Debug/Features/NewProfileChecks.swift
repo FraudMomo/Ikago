@@ -16,8 +16,8 @@ enum NewProfileChecks {
         check(state.glassLevel == .off
               && prefs.translucentSidebar == true && prefs.sidebarCompact == nil, "new profiles start with the docked sidebar look")
         check(state.groupLabelStyle == .colorPill, "new profiles use color pills")
-        check(prefs.preferredEngine == BrowserState.newProfileEngine && prefs.chromiumVideoTranslation == false,
-              "new profiles start on Chromium with video translation off")
+        check(prefs.preferredEngine == BrowserState.newProfileEngine,
+              "new profiles start on Chromium")
         check(prefs.resourcePolicy == .balanced, "new profiles start on Balanced: unused tabs sleep after 2 hours, warnings reclaim")
         check(state.searchEngine == .google && state.addressStyle == .floating && !state.showsBookmarksBar && state.showsPinnedGrid,
               "new profiles search with Google from the floating bar")
@@ -41,7 +41,7 @@ enum NewProfileChecks {
         check(InternalPage(url: "ikago://welcome") == .welcome && !BrowserState.isReopenableInternalPage(InternalPage.welcome.url),
               "the welcome page opens from ikago://welcome and isn't reopened")
         check(SettingsSearch.results(for: "https").first?.title == "Always require HTTPS"
-              && SettingsSearch.results(for: "translate x").contains { $0.category == .general }
+              && SettingsSearch.results(for: "uninstall").contains { $0.category == .general }
               && SettingsSearch.results(for: "zzzz").isEmpty, "Settings search finds settings by title and keyword")
         check(Set(SettingsSearch.index.map(\.id)).count == SettingsSearch.index.count, "Settings search entries are unique")
         let lost = SettingsSearch.index.filter { !$0.category.subpages.isEmpty && $0.category.subpage(containing: $0.section) == nil }

@@ -30,13 +30,11 @@ struct EngineSuggestions {
     /// Sites put away for this window only: Close, and every choice in a private window.
     private(set) var hidden: Set<String> = []
 
-    /// The site a Chromium page at `url` suggests WebKit for, or nil: the setting is off, X (its video is translated
-    /// or played natively), or a site the person turned it off for (the card's ×) or closed it for. A Chromium rule
-    /// doesn't silence it: a site switched to Chromium by hand is the one whose video can then fail, and the card only
-    /// asks (a WebKit rule never reaches here, its page isn't on Chromium).
+    /// The site a Chromium page at `url` suggests WebKit for, or nil: the setting is off, or a site the person turned it off for (the card's ×) or closed it
+    /// for. A Chromium rule doesn't silence it: a site switched to Chromium by hand is the one whose video can then
+    /// fail, and the card only asks (a WebKit rule never reaches here, its page isn't on Chromium).
     static func site(for url: String, preferences: BrowserPreferences, hidden: Set<String> = []) -> String? {
         guard preferences.suggestsWebKit ?? true, let site = BrowserState.siteForRule(url),
-              !MediaTranslationShim.hosts.contains(site),
               !hidden.contains(site), !(preferences.siteSuggestionsOff ?? []).contains(site) else { return nil }
         return site
     }

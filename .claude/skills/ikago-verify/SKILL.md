@@ -55,7 +55,7 @@ It must end with every check passing and no visible Chromium window.
 
 ## Crashes and outside data
 
-- The fuzz checks: `parserfuzzchecks` (import and extension files) and `mediaparserchecks` (X's video).
+- The fuzz checks: `parserfuzzchecks` (import and extension files, feeds and photo answers).
 - Random walks: `python3 scripts/crash_explore.py --runs 10 --engine both`. A failing walk is saved; shrink it with
   `--replay <walk.json> --minimize`. `--focus` switches apps (takes focus), so ask first. `--import 97` starts from
   a large import.

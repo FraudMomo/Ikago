@@ -67,8 +67,7 @@ struct AcknowledgementsSection: View {
 
     private static var files: [URL] {
         guard let folder = Bundle.main.resourceURL?.appending(path: "Acknowledgements", directoryHint: .isDirectory) else { return [] }
-        let order = ["Ikago License", "Third-Party Notices", "Chromium Credits", "CEF License", "SVT-AV1 License",
-                     "SVT-AV1 Patent License", "Sparkle License"]
+        let order = ["Ikago License", "Third-Party Notices", "Chromium Credits", "CEF License", "Sparkle License"]
         let found = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
         return found.sorted { (order.firstIndex(of: $0.deletingPathExtension().lastPathComponent) ?? 99)
             < (order.firstIndex(of: $1.deletingPathExtension().lastPathComponent) ?? 99) }

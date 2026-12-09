@@ -30,18 +30,13 @@ add_library(IKCEFBridge STATIC
   "${BRIDGE}/IKCEFPage+DevTools.mm"
   "${BRIDGE}/IKCEFRuntime.mm"
   "${BRIDGE}/IKCEFSecurity.mm"
-  "${BRIDGE}/IKAV1Encoder.mm"
-  "${BRIDGE}/IKCEFMediaBridge.mm"
 )
 target_include_directories(IKCEFBridge PUBLIC "${BRIDGE}" PRIVATE "${CEF_ROOT}")
 target_compile_features(IKCEFBridge PRIVATE cxx_std_20)
 target_compile_options(IKCEFBridge PRIVATE -fobjc-arc)
 target_compile_definitions(IKCEFBridge PRIVATE CEF_API_VERSION=15600)
 set_target_properties(IKCEFBridge PROPERTIES OSX_DEPLOYMENT_TARGET "26.0")
-# SVT-AV1 (pinned in svtav1-lock.json, built by scripts/build.py) for the media translation layer.
-set(SVTAV1 "${CMAKE_CURRENT_SOURCE_DIR}/../out/svtav1/install")
-target_include_directories(IKCEFBridge PRIVATE "${SVTAV1}/include/svt-av1")
-target_link_libraries(IKCEFBridge PUBLIC libcef_dll_wrapper "-framework AppKit" "${SVTAV1}/lib/libSvtAv1Enc.a")
+target_link_libraries(IKCEFBridge PUBLIC libcef_dll_wrapper "-framework AppKit")
 
 # IKCEFHelper.cc has its own main(); packaging copies this binary into each helper app.
 add_executable(IkagoHelper "${BRIDGE}/IKCEFHelper.cc")

@@ -5,6 +5,9 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 
 ## Unreleased
 
+- **Common videos play in Chromium tabs, using your Mac's decoders.** Chromium tabs now play H.264, HEVC and AAC video and audio with the hardware decoders built into your Mac, for smoother playback and less battery use.
+- **The "Translate X videos" setting is gone.** X's videos now just play.
+
 ## 0.13.0 — 2026-12-09
 
 - **Reliable light and dark tab icons.** Tab icons now refresh right away when you switch between light and dark mode, monochrome icons stay legible on dark surfaces, and modern SVG icons styled on `:root` or with `light-dark()` render cleanly instead of blank.

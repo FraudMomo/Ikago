@@ -9,10 +9,7 @@ enum CEFPageDump {
         setvbuf(stdout, nil, _IOLBF, 0)
         do {
             try CEFSessions.prepare("Dump")
-            let translate = CommandLine.arguments.contains("--cef-smoke-translate")
-            if translate { MediaTranslation.apply(true) }
             let page = try IKCEFPage.make(profile: "Dump")
-            if translate { page.documentStartScript = MediaTranslation.documentStartScript }
             defer { page.close() }
             let host = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1200, height: 900), styleMask: [.borderless], backing: .buffered, defer: false)
             host.contentView = page
@@ -97,32 +94,6 @@ enum CEFPageDump {
             })()
             """)
             print("CEF_DUMP \(result ?? "nil")")
-            if translate {
-                // X's own player, fed through the translation layer: is it really playing?
-                let playback = try await tab.evaluate("""
-                (async () => JSON.stringify({videos: [...document.querySelectorAll('video')].map(v => ({
-                  time: v.currentTime, paused: v.paused, ready: v.readyState, error: v.error && v.error.code,
-                  buffered: [...Array(v.buffered.length).keys()].map(i => [v.buffered.start(i), v.buffered.end(i)]),
-                  size: [v.videoWidth, v.videoHeight], src: (v.currentSrc || '').slice(0, 30),
-                  frames: v.getVideoPlaybackQuality ? [v.getVideoPlaybackQuality().totalVideoFrames, v.getVideoPlaybackQuality().droppedVideoFrames] : null
-                })),
-                // powerEfficient: Chromium decodes the translated AV1 in hardware.
-                av1: await navigator.mediaCapabilities.decodingInfo({type: 'media-source', video: {contentType: 'video/mp4; codecs="av01.0.13M.08"',
-                  width: 1280, height: 720, bitrate: 4000000, framerate: 30}}).then(r => ({supported: r.supported, smooth: r.smooth, powerEfficient: r.powerEfficient}))
-                }))()
-                """)
-                print("CEF_DUMP_PLAYBACK \(playback ?? "nil")")
-            }
-            // The native player's view of the page: what the script reports and the stream it resolves to.
-            let scan = try await tab.evaluate(NativeVideoScript.source + "\n;JSON.stringify(window.__ikagoMedia.scan())")
-            print("CEF_DUMP_SCAN \(scan ?? "nil")")
-            if let text = scan as? String, let data = text.data(using: .utf8),
-               let list = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
-                for report in list.compactMap(NativeVideoReport.init) {
-                    let stream = await NativeVideoSource.stream(for: report.request)
-                    print("CEF_DUMP_STREAM key=\(report.key) shown=\(report.shown) covered=\(report.covered) hiddenTop=\(report.hiddenTop) -> \(stream?.url.absoluteString ?? "none") gif=\(stream?.isGIF ?? false)")
-                }
-            }
             tab.tearDown()
             try? await Task.sleep(for: .seconds(1))  // let Chromium finish closing before shutdown
             return 0

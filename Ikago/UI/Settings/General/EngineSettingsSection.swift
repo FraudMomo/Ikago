@@ -32,13 +32,6 @@ struct EngineSettingsSection: View {
         // General ▸ Advanced: shown whichever engine is chosen, since sites can use Chromium by their own rule.
         do {
             PageSection(title: "Advanced", footer: "Applies to pages that open in Chromium.") {
-                PageRow(title: "Translate X videos", subtitle: "Converts X’s H.264 video to AV1 on this Mac so it plays") {
-                    Toggle("", isOn: Binding(get: { state.browserPreferences.chromiumVideoTranslation ?? true }, set: { on in
-                        state.browserPreferences.chromiumVideoTranslation = on
-                        state.saveNow()
-                        MediaTranslation.apply(on)
-                    })).labelsHidden().toggleStyle(.switch).controlSize(.small)
-                }
                 PageRow(title: "Suggest WebKit for video that won’t play",
                         subtitle: "A card offers to open the site in WebKit when Chromium can’t play its video or music. Nothing changes unless you choose it.") {
                     HStack(spacing: 8) {

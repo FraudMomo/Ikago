@@ -176,7 +176,6 @@ extension BrowserState {
         browserPreferences.sidebarCompact = nil
         browserPreferences.showPinnedGrid = true
         browserPreferences.preferredEngine = Self.newProfileEngine
-        browserPreferences.chromiumVideoTranslation = false
         browserPreferences.resourcePolicy = .balanced
         newTabMode = .home
         chromeLayout = addressInBar ? .addressInBar : .addressInSidebar

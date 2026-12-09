@@ -108,7 +108,6 @@ extension CEFWebTab {
             if !floatingVideo.isActive { Task { @MainActor [weak self] in try? await self?.pictureInPicture() } }
         }
         updatePlayback(Array(pageFrameReports.values))
-        if media["unsupportedVideo"] as? Bool == true { nativeVideoRequested = true; nativeVideo.inject() }
         guard context == pageStateRoot else { return }
         let color = (state["color"] as? [Double]).flatMap { values -> NSColor? in
             guard values.count == 4 else { return nil }

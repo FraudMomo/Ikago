@@ -39,7 +39,6 @@ enum SettingsSearch {
     static let index: [SettingsSearchEntry] = [
         .init(title: "Page assistance", category: .general, section: "Apple Intelligence", keywords: "ai summarize chat local model"),
         .init(title: "Browser engine", category: .general, section: "Browser Engine", keywords: "webkit chromium relaunch"),
-        .init(title: "Translate X videos", category: .general, section: "Advanced", keywords: "twitter video h.264 av1 chromium"),
         .init(title: "Engine by site", category: .general, section: "Engine by Site", keywords: "webkit chromium rules"),
         .init(title: "Sites that open in WebKit or Chromium", category: .general, section: "Engine by Site", keywords: "list tiktok netflix youtube spotify streaming social music video sports search sites"),
         .init(title: "Suggest WebKit for video that won’t play", category: .general, section: "Advanced", keywords: "chromium drm h.264 streaming suggestion card tiktok netflix"),

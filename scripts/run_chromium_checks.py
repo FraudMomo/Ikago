@@ -66,6 +66,7 @@ def main():
         if 'CEF_EXTENSION_ACCESS_OK' not in log.read_text(): raise SystemExit('Extension website access fixture did not pass')
         if 'CEF_COOKIE_ISOLATION_OK' not in log.read_text(): raise SystemExit('Cookie isolation fixture did not pass')
         if log.read_text().count('CEF_AUDIO_OK') < 2: raise SystemExit('Native audio fixture did not pass both launches')
+        if log.read_text().count('CEF_CODECS_OK') != 2: raise SystemExit('Codec fixture did not pass both launches')
         if log.read_text().count('CEF_PAGE_STATE_OK') != 2: raise SystemExit('Event-driven page state fixture did not pass both launches')
         if log.read_text().count('CEF_LOCALES_OK') != 2: raise SystemExit('Packaged locale fixture did not pass both launches')
     finally:

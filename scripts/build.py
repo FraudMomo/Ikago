@@ -41,8 +41,8 @@ def compile_swift(app, flavor, threads):
             *SWIFT_FLAGS[flavor], '-whole-module-optimization', '-num-threads', str(threads),
             '-target', 'arm64-apple-macos26.0', '-I', str(ROOT/'CEF/Bridge'), '-I', str(cef_build(flavor)),
             '-L', str(cef_build(flavor)), '-lIKCEFBridge', '-L', str(cef_build(flavor)/'libcef_dll_wrapper'), '-lcef_dll_wrapper',
-            '-L', str(ROOT/'out/svtav1/install/lib'), '-lSvtAv1Enc', '-lc++', '-Xlinker', '-ObjC', '-framework', 'AppKit', '-framework', 'WebKit', '-framework', 'Security',
-            '-framework', 'CoreAudio', '-framework', 'AVFoundation', '-framework', 'Accelerate',
+            '-lc++', '-Xlinker', '-ObjC', '-framework', 'AppKit', '-framework', 'WebKit', '-framework', 'Security',
+            '-framework', 'CoreAudio', '-framework', 'AVFoundation',
             '-F', str(ROOT/'.sparkle/Sparkle'), '-framework', 'Sparkle', '-Xlinker', '-rpath', '-Xlinker', '@executable_path/../Frameworks', '-o', str(app/'Contents/MacOS/Ikago'), *map(str, sorted(snapshot.rglob('*.swift')))]
 
 
@@ -97,13 +97,7 @@ def main():
     STATE.write_text(json.dumps({'pid': os.getpid()}))
     commands = [
         [sys.executable, str(ROOT/'scripts/fetch_cef.py')],
-        [sys.executable, str(ROOT/'scripts/fetch_svtav1.py')],
         [sys.executable, str(ROOT/'scripts/fetch_sparkle.py')],
-        # SVT-AV1: encoder library only, static, for the media translation layer. Not Chromium.
-        ['cmake', '-S', str(ROOT/'.svtav1/source'), '-B', str(ROOT/'out/svtav1/build'), '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release',
-         '-DCMAKE_OSX_ARCHITECTURES=arm64', '-DCMAKE_OSX_DEPLOYMENT_TARGET=26.0', '-DBUILD_SHARED_LIBS=OFF', '-DBUILD_APPS=OFF',
-         '-DBUILD_TESTING=OFF', '-DREPRODUCIBLE_BUILDS=ON', '-DLOG_QUIET=ON', '-DCMAKE_INSTALL_PREFIX=' + str(ROOT/'out/svtav1/install')],
-        ['cmake', '--build', str(ROOT/'out/svtav1/build'), '--target', 'install', '--parallel', str(args.jobs)],
         ['cmake', '-S', str(ROOT/'CEF'), '-B', str(cef_build(args.flavor)), '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_OSX_ARCHITECTURES=arm64',
          *([f'-DCMAKE_{lang}_FLAGS=-fsanitize=address -fno-omit-frame-pointer' for lang in ('C', 'CXX', 'OBJCXX')]
            + ['-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address'] if args.flavor == 'asan' else [])],

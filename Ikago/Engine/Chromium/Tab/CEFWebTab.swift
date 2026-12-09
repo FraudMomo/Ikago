@@ -32,7 +32,6 @@ final class CEFWebTab: WebTab {
     /// Each page-state context's count of Picture in Picture requests the page made itself.
     var pagePictureInPictureCounts: [Int: Int] = [:]
     var stateScriptInstalls = 0
-    var nativeVideoRequested = false
     /// The document that already reported media Chromium can't play (`UnplayableMedia`): once per document.
     var unplayableMediaGeneration = -1
     /// Last theme color reported by the document observer.
@@ -42,8 +41,6 @@ final class CEFWebTab: WebTab {
     /// Whether this document has the password key, and its isolated world.
     var passwordKeyState = PasswordKeyState()
     private var externalLinks = ExternalLinkOpener()
-    /// H.264/AAC videos Chromium can't play, played by macOS over the page.
-    lazy var nativeVideo = NativeVideoOverlay(tab: self)
     /// "Add to Ikago" on the Chrome Web Store.
     private lazy var storeBridge = ChromiumStoreBridge(tab: self)
     /// A page's element fullscreen (YouTube's fullscreen button).
@@ -75,7 +72,6 @@ final class CEFWebTab: WebTab {
         page = try adopting ?? IKCEFPage.make(profile: profileID)
         dock = DevToolsDock(page: page)
         page.devToolsWindowHandler = { [weak self] window in self?.dock.attach(window) }
-        if !page.ready { page.documentStartScript = MediaTranslation.documentStartScript }
         dock.close = { [weak page] in page?.toggleDevTools() }
         dock.isAway = { [weak self] in self.map { $0.fullscreen.isActive || $0.floatingVideo.isActive } ?? false }
         page.eventHandler = { [weak self] name, payload in
@@ -179,7 +175,6 @@ final class CEFWebTab: WebTab {
     func load(_ url: String) { documentGeneration += 1; page.loadURL(url) }
     func visibilityChanged() {
         guard !isTornDown else { return }
-        nativeVideo.visibilityChanged()
         // The first time a page shows (a link's new tab, adopted while out of sight), Chromium may not have painted at
         // the real size yet and the tab stayed blank until reloaded in the other engine: give it a fresh resize.
         if !hasBeenShown, isPageShown {
@@ -199,7 +194,6 @@ final class CEFWebTab: WebTab {
         isTornDown = true; documentGeneration += 1
         stateTask?.cancel(); stateTask = nil
         removePasswordMonitor()
-        nativeVideo.tearDown()
         storeBridge.tearDown()
         fullscreen.tearDown()
         floatingVideo.tearDown()
@@ -222,7 +216,6 @@ final class CEFWebTab: WebTab {
     func setCaptureMuted(_ muted: Bool, microphone: Bool) { }
     func setMuted(_ muted: Bool) {
         page.audioMuted = muted
-        nativeVideo.setTabMuted(muted)
         updatePlayback(lastMediaReports)
     }
     /// Ikago's own print sheet on the tab's window, with macOS's preview, from Chromium's paginated print of the page
@@ -272,16 +265,14 @@ final class CEFWebTab: WebTab {
             documentGeneration += 1; currentURL = text; hasTypedInput = false
             stateTask?.cancel()
             pageStateContexts.removeAll(); pageFrameReports.removeAll(); pagePictureInPictureCounts.removeAll(); pageStateRoot = nil
-            nativeVideoRequested = false
             updatePlayback([])
             observePageState()
             injectPasswordKey()
-            nativeVideo.documentChanged()
             delegate?.webTab(self, didChangeSecureContent: false)
             delegate?.webTab(self, didCommit: text)
         case "progress": delegate?.webTab(self, didChangeProgress: payload["value"] as? Double ?? 0)
         case "loading":
-            if !page.loading { injectPasswordKey(); nativeVideo.inject(); storeBridge.pageChanged() }
+            if !page.loading { injectPasswordKey(); storeBridge.pageChanged() }
             delegate?.webTab(self, didChangeLoading: page.loading, canGoBack: page.canGoBack, canGoForward: page.canGoForward)
         case "favicon": pickFavicon(fallback: URL(string: text))
         case "security": delegate?.webTab(self, didChangeSecureContent: payload["value"] as? Bool ?? false)

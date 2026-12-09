@@ -5,7 +5,5 @@ module IKCEFBridge {
   header "IKCEFNativeTools.h"
   header "IKCEFRuntime.h"
   header "IKCEFDownloads.h"
-  header "IKAV1Encoder.h"
-  header "IKCEFMediaBridge.h"
   export *
 }
