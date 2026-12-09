@@ -65,7 +65,7 @@ struct FaviconView: View {
                 }
             }
         }
-        .task(id: pageURL + "|" + (url?.absoluteString ?? "") + "|\(colorScheme == .dark)") {
+        .task(id: pageURL + "|" + (url?.absoluteString ?? "") + "|\(colorScheme == .dark)|\(FaviconCache.shared.revision)") {
             let dark = colorScheme == .dark
             let site = FaviconCache.siteKey(pageURL)
             if let own = ExtensionPageIcon.image(for: pageURL) { cachedImage = own; displayedSite = site; return }

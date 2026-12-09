@@ -5,10 +5,12 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 
 ## Unreleased
 
+- **Reliable light and dark tab icons.** Tab icons now refresh right away when you switch between light and dark mode, monochrome icons stay legible on dark surfaces, and modern SVG icons styled on `:root` or with `light-dark()` render cleanly instead of blank.
+- **Icon sidebar hover and quick actions.** Hovering any tile in the icon sidebar — including pinned tiles and circular Liquid Glass buttons — now highlights cleanly, with corner buttons to close a tab or separate a split view.
 - **Agents spot clickable labels and click by position.** Agent outlines now include clickable controls styled with a pointer cursor without bloating the list, send full pointer and mouse events to parent handlers, and support clicking viewport coordinates directly when needed.
 - **Agents reuse idle tabs and clean up after finishing.** Calling an agent back reuses its open tabs instead of duplicating them, hides finished Agents groups right away, and closes untouched tabs after five minutes while keeping any tab you clicked open.
 - **Lower CPU when hovering the sidebar.** Magnify and the other icon sidebar effects no longer poll continuously while resting on a tab, and moving the pointer down the full sidebar avoids redrawing favicons and titles on every row.
-- **Page-colored Top Tabs and rounded corners.** With Match page color on, the active tab, address bar, bookmarks bar and split view bars in Top Tabs now take each page's color, and the Top Tabs address bar keeps rounded corners on both sides even when the sidebar is hidden.
+- **Page-colored Top Tabs, group reveal, and cleaner splits.** With Match page color on (now also in Settings for Top Tabs), the active tab, address bar, bookmarks bar and split view bars in Top Tabs cleanly match each page's color with readable ink and rounded corners; opening a tab group brings its chip into view, and split tabs keep their close and separate buttons clear without overlapping.
 - **Return switches to open tabs.** Pressing Return on any result marked Switch to Tab in the address bar or command bar now switches to that tab instead of opening a copy of it.
 - **Cleaner entry into split view.** Entering split view no longer slides the page up from the bottom of the window.
 - **Split view in the icon sidebar.** Split tabs in the icon sidebar now sit together inside one shared highlight, and clicking either icon switches to that pane.

@@ -9,8 +9,15 @@ extension TabController {
             guard await FaviconCache.shared.image(for: url, persist: persist, dark: dark) != nil,
                   let self, let page, self.page === page, self.tab.url == pageURL else { return }
             _ = await FaviconCache.shared.image(pageURL: pageURL, iconURL: url, persist: persist, dark: dark)
-            // The other mode's icon too, so a switch to light or dark shows it on tabs asleep by then.
-            if let otherMode { _ = await FaviconCache.shared.image(pageURL: pageURL, iconURL: otherMode, persist: persist, dark: !dark) }
+            // Only populate the other mode's slot when the site explicitly declared a separate icon for it or an SVG
+            // with `prefers-color-scheme`; otherwise we'd poison `!dark` with a single-mode icon.
+            if let otherMode {
+                let raw = FaviconCache.shared.originals.object(forKey: otherMode.absoluteString as NSString).map { $0 as Data }
+                let distinctOrAdaptive = otherMode != url || raw.map(FaviconCache.isColorSchemeSVG) == true
+                if distinctOrAdaptive {
+                    _ = await FaviconCache.shared.image(pageURL: pageURL, iconURL: otherMode, persist: persist, dark: !dark)
+                }
+            }
             // Unchanged icon: nothing new for the tab, its bookmarks or the session.
             guard self.tab.faviconURL != url else { return }
             self.tab.faviconURL = url

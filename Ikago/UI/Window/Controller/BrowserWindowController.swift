@@ -201,6 +201,14 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
         if FaviconCache.shared.dark != colors.isDark {
             FaviconCache.shared.dark = colors.isDark
             for controller in content.controllers.values { controller.page?.refreshFavicon() }
+            // Sites that swap `<link rel="icon">` via JS on `prefers-color-scheme` change (e.g. GitHub) update shortly
+            // after the engine's appearance flips; re-pick once it settles.
+            let targetDark = colors.isDark
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .milliseconds(350))
+                guard let self, FaviconCache.shared.dark == targetDark else { return }
+                for controller in self.content.controllers.values { controller.page?.refreshFavicon() }
+            }
         }
         positionTrafficLights(glide: true)
     }

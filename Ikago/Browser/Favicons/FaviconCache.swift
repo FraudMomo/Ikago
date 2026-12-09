@@ -3,26 +3,29 @@ import CryptoKit
 
 /// Persistent cache with bounded memory; no third-party favicon service and no cookies on requests.
 @MainActor
+@Observable
 final class FaviconCache {
     static let shared = FaviconCache()
-    private let images = NSCache<NSString, NSImage>()
+    /// Bumped whenever a new icon is stored so live `FaviconView`s refresh across all tabs, pins, and grids.
+    private(set) var revision = 0
+    @ObservationIgnored private let images = NSCache<NSString, NSImage>()
     /// The bytes each image was decoded from, so page/site copies store the original format, not TIFF.
-    let originals = NSCache<NSString, NSData>()
+    @ObservationIgnored let originals = NSCache<NSString, NSData>()
     /// Page/site key → the icon URL last stored under it, so an unchanged icon isn't sealed and written again.
-    var storedIcons: [String: String] = [:]
+    @ObservationIgnored var storedIcons: [String: String] = [:]
     /// Keys with no file on disk, so rows without icons don't read the disk on every render.
-    private var misses: Set<String> = []
+    @ObservationIgnored private var misses: Set<String> = []
     /// Images whose sealed file is still being written, so an evicted entry isn't mistaken for a miss.
-    private var writing: [String: (token: Int, image: NSImage, dark: Bool)] = [:]
+    @ObservationIgnored private var writing: [String: (token: Int, image: NSImage, dark: Bool)] = [:]
     /// Ikago's appearance (set by the window): picks a site's light or dark icon and how SVG icons draw.
-    var dark = false
-    private var writeToken = 0
+    @ObservationIgnored var dark = false
+    @ObservationIgnored private var writeToken = 0
     /// Sealing and writing happen here, in order, off the main thread.
     nonisolated private static let writer = DispatchQueue(label: "app.ikago.favicons.write", qos: .utility)
-    private var pending: [URL: Task<NSImage?, Never>] = [:]
-    private let session: URLSession
-    private let directory: URL
-    private var generation = 0
+    @ObservationIgnored private var pending: [URL: Task<NSImage?, Never>] = [:]
+    @ObservationIgnored private let session: URLSession
+    @ObservationIgnored private let directory: URL
+    @ObservationIgnored private var generation = 0
 
     private init() {
         images.countLimit = 256
@@ -149,6 +152,7 @@ final class FaviconCache {
         writeToken += 1
         let token = writeToken, directory = directory
         writing[key] = (token, image, dark)
+        revision += 1
         Self.writer.async {
             try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             // Icons reveal which sites were visited, so they're encrypted like history. Never written in plain text.

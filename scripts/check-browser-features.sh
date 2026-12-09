@@ -117,7 +117,7 @@ IKAGO_TEST_ACTIONS="open:http://127.0.0.1:$port/;wait:2;new:http://127.0.0.1:$po
 # Split fixtures exercise native pane controls in a separate window/profile so their
 # temporary tab/session state cannot influence the long-running chrome geometry fixtures.
 IKAGO_TEST_MODE=1 IKAGO_TEST_PROFILE="$work/split-profile" \
-IKAGO_TEST_ACTIONS="glass:off;page:settings;wait:1;engine:chromium;wait:1;engine:webkit;wait:1;glass:on;wait:1;engine:chromium;wait:1;engine:webkit;wait:1;downloadpopupchecks;extensionstoragechecks;faviconstabilitychecks;sidebarinteractionchecks;tabreorderingchecks;essentialschecks;bookmarknavigationchecks;protectedaddresschecks;bookmarkbarchecks;bookmarkschecks;splitinteractionchecks;panebarchecks;quit" \
+IKAGO_TEST_ACTIONS="glass:off;page:settings;wait:1;engine:chromium;wait:1;engine:webkit;wait:1;glass:on;wait:1;engine:chromium;wait:1;engine:webkit;wait:1;downloadpopupchecks;extensionstoragechecks;faviconappearancechecks;faviconstabilitychecks;sidebarinteractionchecks;tabreorderingchecks;essentialschecks;bookmarknavigationchecks;protectedaddresschecks;bookmarkbarchecks;bookmarkschecks;splitinteractionchecks;panebarchecks;quit" \
     run_checks
 IKAGO_TEST_MODE=1 IKAGO_TEST_PROFILE="$work/background-profile" \
 IKAGO_TEST_ACTIONS="backgroundtabchecks:http://127.0.0.1:$port;quit" \
@@ -170,7 +170,9 @@ if ! grep -q 'pinassistantchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'railhit zoom fullscreen=true' "$work/checks.log" \
     || ! grep -q 'railhit close .*visible=false' "$work/checks.log" \
     || ! grep -q 'extensionstoragechecks PASS failures=0' "$work/checks.log" \
+    || ! grep -q 'faviconappearancechecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'faviconstabilitychecks PASS failures=0' "$work/checks.log" \
+    || ! grep -q 'panebarchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'sidebarinteractionchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'tabreorderingchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'essentialschecks PASS failures=0' "$work/checks.log" \

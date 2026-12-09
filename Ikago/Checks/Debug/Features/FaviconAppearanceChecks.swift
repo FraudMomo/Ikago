@@ -30,6 +30,59 @@ enum FaviconAppearanceChecks {
         let nested = FaviconCache.resolvingColorScheme("a@media (prefers-color-scheme: light){b{c}}d@media print{e}", dark: true)
         check(nested == "ad@media print{e}", "only color-scheme blocks are resolved, other @media rules stay")
 
+        // SVG with fill="none" on <svg> and :root fill in <style> (CoreSVG ignores :root/<svg> rules unless inlined).
+        func centerPixel(_ image: NSImage?) -> (luma: Double, alpha: Double)? {
+            guard let image, let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
+                  let color = NSBitmapImageRep(cgImage: cg).colorAt(x: cg.width / 2, y: cg.height / 2)?.usingColorSpace(.deviceRGB) else { return nil }
+            let luma = 0.2126 * Double(color.redComponent) + 0.7152 * Double(color.greenComponent) + 0.0722 * Double(color.blueComponent)
+            return (luma, Double(color.alphaComponent))
+        }
+        let rootSVG = Data("""
+        <!-- leading comment -->
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <style>
+            :root { fill: #000; }
+            @media (prefers-color-scheme: dark) { :root { fill: #fff; } }
+          </style>
+          <path d="M0 0 H16 V16 H0 Z"/>
+        </svg>
+        """.utf8)
+        let rootLight = centerPixel(FaviconCache.decode(rootSVG, dark: false))
+        let rootDark = centerPixel(FaviconCache.decode(rootSVG, dark: true))
+        check(rootLight.map { $0.alpha > 0.9 && $0.luma < 0.1 } == true, ":root SVG with fill=none draws opaque dark in light mode")
+        check(rootDark.map { $0.alpha > 0.9 && $0.luma > 0.9 } == true, ":root SVG with fill=none draws opaque light in dark mode")
+
+        let lightDarkSVG = Data("""
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none">
+          <style>rect { fill: light-dark(#000, #fff); }</style>
+          <rect width="16" height="16"/>
+        </svg>
+        """.utf8)
+        let ldLight = centerPixel(FaviconCache.decode(lightDarkSVG, dark: false))
+        let ldDark = centerPixel(FaviconCache.decode(lightDarkSVG, dark: true))
+        check(ldLight.map { $0.alpha > 0.9 && $0.luma < 0.1 } == true, "light-dark() SVG draws dark in light mode")
+        check(ldDark.map { $0.alpha > 0.9 && $0.luma > 0.9 } == true, "light-dark() SVG draws light in dark mode")
+
+        // Monochrome icons without color-scheme rules adapt contrast in dark mode; colorful icons stay untouched.
+        let monoBlackSVG = Data("""
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="#111111"/></svg>
+        """.utf8)
+        let monoLight = centerPixel(FaviconCache.decode(monoBlackSVG, dark: false))
+        let monoDark = centerPixel(FaviconCache.decode(monoBlackSVG, dark: true))
+        check(monoLight.map { $0.alpha > 0.9 && $0.luma < 0.15 } == true, "monochrome dark icon stays dark in light mode")
+        check(monoDark.map { $0.alpha > 0.9 && $0.luma > 0.85 } == true, "monochrome dark icon adapts to light in dark mode")
+
+        let colorfulSVG = Data("""
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="#0088ff"/></svg>
+        """.utf8)
+        let colorfulPixel: NSColor? = {
+            guard let img = FaviconCache.decode(colorfulSVG, dark: true),
+                  let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+            return NSBitmapImageRep(cgImage: cg).colorAt(x: cg.width / 2, y: cg.height / 2)?.usingColorSpace(.deviceRGB)
+        }()
+        check(colorfulPixel.map { $0.blueComponent > $0.redComponent + 0.5 } == true,
+              "colorful icon is not inverted in dark mode")
+
         // A site offering an icon per mode: the picker follows Ikago's mode.
         let file = SessionStore.testDirectory.appending(path: "favicon-modes.html")
         let html = """
