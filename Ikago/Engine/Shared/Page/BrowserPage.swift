@@ -42,11 +42,13 @@ protocol WebTab: AnyObject {
     func controlMedia(_ action: MediaPlaybackAction) async
     func evaluate(_ script: String) async throws -> Any?
     func callAsync(_ body: String) async throws -> Any?
-    func printPage()
     /// Tells the page's Notification shim (permission, or a notification's show, click and close).
     func sendNotificationMessage(_ message: [String: Any])
     /// The page as a file's contents in `format` (Save Page, `PageSaveFormat`); `savePage(as:to:)` writes it.
     func exportPage(_ format: PageSaveFormat) async throws -> Data
+    /// The page as paginated PDF on paper as `layout` says (the Print card, and Save Page's PDF): Chromium prints it,
+    /// WebKit sets slices of the page on paper. Headers, footers and the page range come after (`PrintPDF.finish`).
+    func exportPDF(_ layout: PrintLayout) async throws -> Data
     /// The page's source as it was received (View Source, `PageSource`); nil when there is none to show.
     func pageSource() async -> String?
     /// Looks up the page's icon again for Ikago's current light or dark mode (`FaviconScript`).

@@ -90,10 +90,19 @@
   The bridge always answers (true), counts refused tries per host and realm, and cancels when the page is gone. The
   engines remember a sign-in for the session. Cancel shows the site's own 401 page (`.rejectProtectionSpace` on
   WebKit). `signinchecks:<base>`.
-- **Printing.** ⌘P on Chromium prints through Ikago: Chromium's paginated PDF of the page (`exportPage(.pdf)`) in a
-  PDFKit print operation, a sheet on the tab's window with macOS's preview. A page's own `window.print()` gets macOS's
-  print panel from Chromium (`PrintingContextMac` runs it modally; it can't be a sheet), which is the system's panel,
-  not a Chromium window. Neither engine stacks a second print sheet. `printchecks:<base>`.
+- **Printing.** ⌘P (File ▸ Print, the page menu, the command bar) opens Ikago's own Print card (`PrintPageSheet`, a
+  sibling of Save Page), on both engines. `WebTab.exportPDF(PrintLayout)` makes the paginated PDF: Chromium prints it
+  (`IKCEFPage.savePDF`: paper, landscape, 0.5 inch margins, scale, backgrounds; its own headers are off), WebKit cuts
+  `createPDF` slices of the page and sets them on paper pages (`PrintPDF.compose`; a print operation hangs without its
+  sheet). WebKit lays the page out at the window's width and only fits that width to the paper, so it has no Scale
+  and no Backgrounds choice (`BrowserEngine.scalesPrints`, `printsBackgroundChoice`; the card hides them). Headers,
+  footers and the page range are done afterwards, the same for both engines, on the PDF's bytes off the main thread
+  (`PrintPDF.finish`). `PrintJob` runs both steps and drops a stale result. Print sends those pages to a PDFKit
+  `NSPrintOperation` configured from the card (`PagePrinter`: printer, copies, paper, no panel); Show System Dialog
+  runs the same operation with macOS's panel as a sheet. Nothing prints while the window has a sheet, so none stacks. A
+  page's own `window.print()` still gets macOS's print panel from Chromium (`PrintingContextMac` runs it modally; it
+  can't be a sheet), the system's panel and not a Chromium window; it is meant to reach the card through a CEF patch
+  later. `printchecks:<base>` (both engines), `PrintPageRange` is in `parserfuzzchecks`.
 - **Chromium's own dialogs** that remain are top-level windows placed over Ikago's. `ChromiumWindowGuard` attaches
   them to that window, and the page on screen closes them before it goes (`closeDialogs(on:)`): left open, Chromium
   closed one after its page was freed and crashed.

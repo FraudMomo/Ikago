@@ -234,17 +234,24 @@ NSMutableSet<IKCEFPage *> *IKCEFUnsettledPages() {
   _lastFind = nil;
   if (self.ready) _browser->GetHost()->StopFinding(true);
 }
-- (void)printPage { if (self.ready) _browser->GetHost()->Print(); }
 - (void)sourceWithCompletion:(void (^)(NSString *))completion {
   CefRefPtr<CefFrame> frame = self.ready ? _browser->GetMainFrame() : nullptr;
   if (!frame) return completion(nil);
   frame->GetSource(new SourceVisitor(completion));
 }
-- (void)savePDFToPath:(NSString *)path completion:(void (^)(BOOL))completion {
-  if (!self.ready) return completion(NO);
+- (void)savePDFToPath:(NSString *)path landscape:(BOOL)landscape paperInches:(CGSize)paper marginInches:(double)margin
+               scale:(double)scale backgrounds:(BOOL)backgrounds completion:(void (^)(BOOL))completion {
+  if (!self.ready || paper.width <= 0 || paper.height <= 0 || margin < 0 || scale <= 0) return completion(NO);
   CefPdfPrintSettings settings;
-  settings.print_background = true;
+  settings.landscape = landscape;
+  settings.print_background = backgrounds;
   settings.generate_tagged_pdf = true;
+  settings.scale = scale;
+  settings.paper_width = paper.width;
+  settings.paper_height = paper.height;
+  settings.margin_type = PDF_PRINT_MARGIN_CUSTOM;
+  settings.margin_top = settings.margin_right = settings.margin_bottom = settings.margin_left = margin;
+  settings.prefer_css_page_size = false;
   _browser->GetHost()->PrintToPDF(path.UTF8String, settings, new PDFCallback(completion));
 }
 - (void)saveLongPDFToPath:(NSString *)path inches:(CGSize)inches completion:(void (^)(BOOL))completion {

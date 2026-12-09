@@ -95,23 +95,13 @@ extension CEFWebTab {
             return try PageExport.string(result["data"])
         case .html: return try PageExport.string(try await evaluate(PageExport.htmlScript))
         case .text: return try PageExport.string(try await evaluate(PageExport.textScript))
-        case .pdf, .longPDF:
-            // Chromium's own print (headful DevTools can't print): letter pages, or one page the document's size (CSS
-            // pixels at 96 per inch, a hair taller so nothing spills onto a second page).
-            let inches = format == .longPDF ? try await contentSize().applying(CGAffineTransform(scaleX: 1 / 96, y: 1 / 96)) : nil
-            let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".pdf")
-            defer { try? FileManager.default.removeItem(at: file) }
-            let ok: Bool = await withCheckedContinuation { continuation in
-                if let inches {
-                    page.saveLongPDF(to: file.path, inches: CGSize(width: inches.width, height: inches.height + 0.05)) {
-                        continuation.resume(returning: $0)
-                    }
-                } else {
-                    page.savePDF(to: file.path) { continuation.resume(returning: $0) }
-                }
+        case .pdf: return try await exportPDF(.standard)
+        case .longPDF:
+            // One page the document's size (CSS pixels at 96 per inch, a hair taller so nothing spills onto a second page).
+            let inches = try await contentSize().applying(CGAffineTransform(scaleX: 1 / 96, y: 1 / 96))
+            return try await writePDF { file, done in
+                page.saveLongPDF(to: file, inches: CGSize(width: inches.width, height: inches.height + 0.05), completion: done)
             }
-            guard ok else { throw PageSaveError.failed }
-            return try Data(contentsOf: file)
         case .fullPNG, .fullJPEG:
             let size = try await contentSize()
             let height = min(size.height, PageExport.longestImage)
@@ -122,6 +112,25 @@ extension CEFWebTab {
         case .visiblePNG, .visibleJPEG:
             return try PageExport.encode(try await snapshot(), jpeg: format.isJPEG)
         }
+    }
+
+    /// Chromium's own print (headful DevTools can't print) on paper as `layout` says, margins all round; the headers and
+    /// footers are drawn afterwards, the same on both engines (`PrintPDF.finish`).
+    func exportPDF(_ layout: PrintLayout) async throws -> Data {
+        try await writePDF { file, done in
+            page.savePDF(to: file, landscape: layout.landscape, paperInches: layout.paper.size.applying(CGAffineTransform(scaleX: 1 / 72, y: 1 / 72)),
+                         marginInches: PrintLayout.margin / 72, scale: Double(layout.scalePercent) / 100, backgrounds: layout.backgrounds,
+                         completion: done)
+        }
+    }
+
+    /// The PDF Chromium writes to a temporary file when `write` starts it.
+    private func writePDF(_ write: (String, @escaping (Bool) -> Void) -> Void) async throws -> Data {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".pdf")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let ok: Bool = await withCheckedContinuation { continuation in write(file.path) { continuation.resume(returning: $0) } }
+        guard ok else { throw PageSaveError.failed }
+        return try Data(contentsOf: file)
     }
 
     /// The whole document's size in CSS pixels.

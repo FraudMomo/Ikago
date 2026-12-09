@@ -2,6 +2,7 @@
 import Compression
 import CryptoKit
 import Foundation
+import PDFKit
 
 /// Every parser of data Ikago didn't write: other browsers' files, export archives, extension packages. A damaged
 /// or hostile file must throw or yield less, never trap and end Ikago. Each parser gets valid seeds that a seeded
@@ -83,6 +84,16 @@ enum ParserFuzzChecks {
 
         let nativeHost = Data(#"{"name":"com.example.host","path":"/bin/cat","type":"stdio","allowed_origins":["chrome-extension://abcdefghijklmnopabcdefghijklmnop/"]}"#.utf8)
 
+        // The Print card's page range as typed, and the PDF the engine hands it (page counts and pages of damaged bytes).
+        let rangeText = Data("1-3, 5; 7–9".utf8)
+        let printDocument = PDFDocument()
+        printDocument.insert(PDFPage(), at: 0)
+        let printPDF = printDocument.dataRepresentation() ?? Data()
+        for text in ["", "  ", "0", "99999999999999999999", "3-1", "1-99999999999999999999", "-", "1--2", ",", "٣", "1e5", "९"] {
+            _ = PrintPageRange.parse(text).pages(count: 7)
+        }
+        print("IKTEST parserfuzz PASS page ranges past every integer type don't end Ikago")
+
         var alive = 0
         var rng = MediaParserChecks.SeededRandom(seed: 0x1CA61)
         for index in 0..<iterations {
@@ -100,6 +111,10 @@ enum ParserFuzzChecks {
             _ = try? AutofillImport.firefox(mutate(firefoxAutofill, &rng))
             _ = ChromiumNativeHosts.host(mutate(nativeHost, &rng))
             if index % 10 == 0 { _ = HistoryStore.records(HistoryStore.frame((try? SealedStorage.seal(mutate(historyRecord, &rng))) ?? Data())) }
+            _ = PrintPageRange.parse(String(decoding: mutate(rangeText, &rng), as: UTF8.self)).pages(count: index % 12)
+            let damagedPDF = mutate(printPDF, &rng)
+            _ = PrintPDF.pageCount(of: damagedPDF)
+            _ = PrintPDF.finish(damagedPDF, pages: [1, 2, 0, -1, .max], decoration: .init(title: "T", address: "A", date: "D"))
             _ = LiveFeedParser.parse(mutate(feed, &rng), base: feedBase)
             _ = LiveFeedParser.parse(mutate(atom, &rng), base: feedBase)
             _ = GitHubSearch.parse(mutate(search, &rng))
@@ -110,7 +125,7 @@ enum ParserFuzzChecks {
             _ = HomePhotoBackoff.retryAfter(String(decoding: mutate(Data("Wed, 21 Oct 2015 07:28:00 GMT".utf8), &rng), as: UTF8.self))
             alive += 1
         }
-        print("IKTEST parserfuzz PASS \(alive) rounds of corrupted session, archive, bookmark, history, cookie, password, extension, photo-answer, notes, history journal, autofill and live folder feed files")
+        print("IKTEST parserfuzz PASS \(alive) rounds of corrupted session, archive, bookmark, history, cookie, password, extension, photo-answer, notes, history journal, autofill, live folder feed, page range and print PDF files")
         // The seeds themselves must still parse, or the fuzz would only be testing the first check.
         let seedsParse = files.allSatisfy { name, data in
             let url = folder.appending(path: "seed-\(name)")
@@ -125,6 +140,8 @@ enum ParserFuzzChecks {
           && (try? HomePhotoSource.parse(photoAnswer, endpoints: photoEndpoints).get())?.candidates.count == 1
           && LiveFeedParser.parse(feed, base: feedBase)?.count == 2 && LiveFeedParser.parse(atom, base: feedBase)?.count == 1
           && GitHubSearch.parse(search)?.count == 1 && LiveFeedDiscovery.feedURL(inHTML: linkPage, page: feedBase) != nil
+          && PrintPageRange.parse("1-3, 5; 7–9").pages(count: 8) == [1, 2, 3, 5, 7, 8]
+          && PrintPDF.pageCount(of: printPDF) == 1 && PrintPDF.finish(printPDF, pages: [1], decoration: nil) != nil
           && LiveFeedDate.parse("Wed, 01 May 2024 12:30:00 +0200") != nil && LiveFeedDate.parse("2024-05-01T10:30:00.250+02:00") != nil
           && HomePhotoSource.plainText(fromHTML: String(decoding: photoHTML, as: UTF8.self), limit: 40) == "René & A Co <3 &bogus; &#99999999999;"
         print("IKTEST parserfuzz \(seedsParse ? "PASS" : "FAIL") every valid seed parses")

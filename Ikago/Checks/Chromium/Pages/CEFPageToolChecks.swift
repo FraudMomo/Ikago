@@ -1,4 +1,5 @@
 import AppKit
+import PDFKit
 import WebKit
 
 /// Website notifications and Save Page on Chromium: the page-world shim talks to Ikago and is told back, a page can't
@@ -97,7 +98,29 @@ enum CEFPageToolChecks {
               (try await tab.exportPage(.visibleJPEG)).starts(with: Data([0xFF, 0xD8])) else {
             throw CEFError.script("The page images are missing.")
         }
-        print("CEF_PAGETOOLS_OK notifications mhtml pdf html text longpdf images")
+        // The Print card's pages: paper, orientation and scale change what Chromium draws, and headers go on afterwards.
+        func sizes(_ layout: PrintLayout) async throws -> (pages: Int, size: CGSize) {
+            guard let document = PDFDocument(data: try await tab.exportPDF(layout)), let first = document.page(at: 0) else {
+                throw CEFError.script("The print pages are missing.")
+            }
+            return (document.pageCount, first.bounds(for: .mediaBox).size)
+        }
+        var layout = PrintLayout()
+        layout.paper = .a4
+        let portrait = try await sizes(layout)
+        layout.landscape = true
+        let landscape = try await sizes(layout)
+        guard abs(portrait.size.width - 595.28) < 2, abs(landscape.size.width - 841.89) < 2, landscape.size.width > landscape.size.height else {
+            throw CEFError.script("Paper size or orientation didn't reach the pages (\(portrait.size), \(landscape.size)).")
+        }
+        layout.landscape = false
+        layout.scalePercent = 200
+        guard try await sizes(layout).pages >= portrait.pages else { throw CEFError.script("A larger scale didn't take more pages.") }
+        let source = try await tab.exportPDF(PrintLayout())
+        let finished = PrintPDF.finish(source, pages: [1], decoration: .init(title: "Title", address: "Address", date: "Date"))
+        guard let finished, let document = PDFDocument(data: finished), document.pageCount == 1,
+              document.string?.contains("Page 1 of") == true else { throw CEFError.script("Headers and footers didn't reach the pages.") }
+        print("CEF_PAGETOOLS_OK notifications mhtml pdf html text longpdf images printlayout")
     }
 
     private static func wait(_ predicate: @MainActor () async -> Bool) async throws {

@@ -22,6 +22,11 @@ A map of the features around the page. Each one works on both engines unless it 
   whole when shortening, and moves to the other corner (or sinks below the page's edge) when the pointer comes within
   20 pt. It follows the pointer through a local mouse-moved monitor only while shown. The address is never decoded.
 - **Save Page** (`SavePageSheet`, `WebTab.exportPage`): document, PDF or image, from each engine's own export.
+- **Print** (`PrintPageSheet`, `PrintJob`, `PagePrinter`): Save Page's sibling card. Preview (PDFKit) beside the choices; layout
+  choices have the engine draw again (`WebTab.exportPDF`), range and headers only finish its pages (`PrintPDF.finish`).
+  Print, Save as PDF and Show System Dialog use the pages the preview shows. One card per window, and it replaces Save
+  Page rather than stacking. The last choices are kept for the session (`PrintPageSheet.lastOptions`). How it is
+  built per engine: engines.md ▸ Printing.
 - **Notifications:** a page-world shim stands in for `Notification`; the site's saved permission decides, and
   `UNUserNotificationCenter` delivers.
 - **Web apps** (`WebApp`, `WebAppLauncher`): a launcher in ~/Applications that opens a sidebar-less Ikago window.
@@ -192,7 +197,8 @@ what changed, never HTML.
   straight into the tab's view. Otherwise Chromium's layers drift.
 - **Reader's and other pills near the title bar** need `safeAreaRegions = []`.
 - **Import `Translation` with `@preconcurrency`;** its session isn't `Sendable`.
-- **Save Page on WebKit:** a print operation hangs without its sheet, so paged PDF is built from `createPDF` slices.
+- **Save Page on WebKit:** a print operation hangs without its sheet, so paged PDF is built from `createPDF` slices
+  (`WebTab.exportPDF`, shared with the Print card).
 - **Clearing download history never deletes files.**
 - **Delayed previews and Peek never wake unloaded tabs.**
 - **Page assistance** reads the page only on an explicit request. Page content is untrusted data, and it has no

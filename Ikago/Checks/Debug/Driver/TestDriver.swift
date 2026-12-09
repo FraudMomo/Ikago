@@ -1171,6 +1171,20 @@ enum TestDriver {
         case "overlayactive": RailOverlayPanel.looksActiveForChecks = arg != "off"  // Magnify's islands drawn as in an active window
         case "railhover": state.browserPreferences.railHoverEffect = RailHoverEffect(rawValue: arg)  // magnify | expand | off
         case "savepage": c.chrome.showSavePage = arg != "off"  // Save Page's choices
+        case "printcard":  // off | [landscape+a4+headers+nobackgrounds+scale=75+pages=1-2]: the Print card, with those choices
+            if arg == "off" { c.chrome.showPrintPage = false; break }
+            var options = PrintOptions()
+            for word in arg.split(separator: "+").map(String.init) {
+                if word == "landscape" { options.layout.landscape = true }
+                else if word == "headers" { options.headersAndFooters = true }
+                else if word == "nobackgrounds" { options.layout.backgrounds = false }
+                else if word.hasPrefix("scale="), let percent = Int(word.dropFirst(6)) { options.layout.scalePercent = percent }
+                else if word.hasPrefix("pages=") { options.pages = String(word.dropFirst(6)) }
+                else if let paper = PrintPaper(rawValue: word) { options.layout.paper = paper }
+            }
+            PrintPageSheet.lastOptions = options
+            if c.chrome.showPrintPage { c.chrome.showPrintPage = false; try? await Task.sleep(for: .milliseconds(500)) }  // a new card takes the choices
+            c.printCurrentPage(nil)
         case "agent":  // on | off: agent access; prints the test token and address
             state.browserPreferences.agentAccess = arg == "on" ? true : nil
             BrowserSecurity.shared.apply(state.browserPreferences)

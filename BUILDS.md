@@ -5,6 +5,7 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 
 ## Unreleased
 
+- **A print window of Ikago's own.** ⌘P now opens a Print card like Save Page: a preview of the pages on the left, and the printer, copies, pages, orientation, paper size, scale, backgrounds and headers and footers on the right. Save as PDF… saves exactly what the preview shows, and Show System Dialog… hands the same pages to macOS's print panel when you need a printer setting the card doesn't have.
 - **Choose the greeting's name.** With the greeting on, Customize ▸ Greeting Name lets you keep your Mac's first name, type a name of your own, or show the greeting with no name at all.
 
 ## 0.13.0 — 2026-12-09

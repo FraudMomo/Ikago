@@ -30,6 +30,11 @@ struct BrowserRootView: View {
                 SavePageSheet(state: state, commands: commands) { chrome.showSavePage = false }
                     .frame(maxWidth: .infinity, maxHeight: .infinity).transition(.opacity.combined(with: .scale(scale: 0.98)))
             }
+            if chrome.showPrintPage {
+                ModalBackdrop(isDark: state.isDark).onTapGesture { chrome.showPrintPage = false }
+                PrintPageSheet(state: state, commands: commands) { chrome.showPrintPage = false }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity).transition(.opacity.combined(with: .scale(scale: 0.98)))
+            }
             // An import is about to ask macOS for access: say so first, in the frontmost window.
             if let kind = ImportAccessPrompt.shared.kind {
                 ModalBackdrop(isDark: state.isDark)
@@ -177,7 +182,7 @@ struct BrowserRootView: View {
         }
         // The assistant talks about the tab in front, or the one before its own page.
         .onChange(of: [state.activeTabID, state.activeTab?.url], initial: true) { chrome.assistant.follow(state.activeTab) }
-        .onChange(of: state.activeTabID) { _, _ in if !chrome.peekExpanding { commands?.closePeek() }; chrome.hoverTabID = nil; chrome.showClearData = false; chrome.showSavePage = false; chrome.showSiteInfo = false; chrome.translationJob = nil; chrome.extensionAccessOffer = nil; PasswordSuggestionsPresenter.shared.dismiss(); AutofillSuggestionsPresenter.shared.dismiss() }
+        .onChange(of: state.activeTabID) { _, _ in if !chrome.peekExpanding { commands?.closePeek() }; chrome.hoverTabID = nil; chrome.showClearData = false; chrome.showSavePage = false; chrome.showPrintPage = false; chrome.showSiteInfo = false; chrome.translationJob = nil; chrome.extensionAccessOffer = nil; PasswordSuggestionsPresenter.shared.dismiss(); AutofillSuggestionsPresenter.shared.dismiss() }
         // Every way of switching Spaces ends here: the capsule names the one the window is now in.
         .onChange(of: state.activeSpaceID) { _, _ in chrome.spaceCapsule.show(state.activeSpace, colors: state.palette) }
         .onChange(of: chrome.inlineAddress) { _, editing in if editing { chrome.hoverTabID = nil } }
@@ -189,6 +194,7 @@ struct BrowserRootView: View {
         .animation(reduceMotion ? nil : .ikago, value: chrome.quickNote?.id)
         .animation(reduceMotion ? nil : .ikago, value: chrome.showClearData)
         .animation(reduceMotion ? nil : .ikago, value: chrome.showSavePage)
+        .animation(reduceMotion ? nil : .ikago, value: chrome.showPrintPage)
         .animation(reduceMotion ? nil : .ikagoQuick, value: chrome.showSiteInfo)
         .animation(reduceMotion ? nil : .ikago, value: chrome.textPrompt?.id)
         .animation(reduceMotion ? nil : .ikago, value: chrome.editFolderID)

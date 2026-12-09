@@ -34,6 +34,8 @@ final class ChromeModel {
     var showClearData = false
     /// Save Page's choices (`SavePageSheet`).
     var showSavePage = false
+    /// The Print card (`PrintPageSheet`).
+    var showPrintPage = false
     /// The site card (`SiteInfoOverlay`) and where its button was clicked, in the shell's coordinates.
     var showSiteInfo = false
     /// The permission prompt over the page (`PermissionPrompt`); one at a time, queued by the window.
@@ -92,7 +94,7 @@ final class ChromeModel {
     /// Something floats over the sidebar and the tab row: tabs underneath draw no hover and show no card. The command bar
     /// does, except as Ikago Home's own search field, which covers nothing: the Home tab can still be closed from its ×.
     var coversTabs: Bool {
-        showSiteInfo || showDevices || showDownloads || showClearData || showSavePage || showWhatsNew || showsUpdateNotes || showNewSpace || editSpaceID != nil || showManageSpaces || (showPalette && !paletteInHome)
+        showSiteInfo || showDevices || showDownloads || showClearData || showSavePage || showPrintPage || showWhatsNew || showsUpdateNotes || showNewSpace || editSpaceID != nil || showManageSpaces || (showPalette && !paletteInHome)
             || textPrompt != nil || editFolderID != nil || liveFolderSheet != nil || passwordSuggestions != nil || autofillSuggestions != nil || previewTabID != nil || nativePopovers > 0
     }
     /// The two-finger swipe between Spaces: the gesture starts over the sidebar (`SidebarSpaceSwipe`), the Space's list moves.

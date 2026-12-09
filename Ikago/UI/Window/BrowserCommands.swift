@@ -1,10 +1,18 @@
 import AppKit
+import PDFKit
 
 /// Commands the SwiftUI chrome can issue; implemented by BrowserWindowController.
 @MainActor
 protocol BrowserCommands: AssistantTabReading {
     /// Saves the active page in `format` (asking where), or copies it; false when the person cancelled the save panel.
     func savePage(_ format: PageSaveFormat, copy: Bool) async throws -> Bool
+    /// What the Print card shows and prints for the active page (`PrintJob`); nil without a page.
+    func printJob() -> PrintJob?
+    /// Prints the card's pages (`PagePrinter.print`), through macOS's print panel when `panel`; false when the window has a
+    /// sheet open already.
+    func printDocument(_ document: PDFDocument, options: PrintOptions, panel: Bool) -> Bool
+    /// Saves the card's pages as a PDF (asking where); false when the person cancelled the save panel.
+    func savePrintedPDF(_ data: Data) async throws -> Bool
     /// Answers the permission prompt on screen (`PermissionPrompt`).
     func finishPermission(_ choice: PermissionChoice)
     func goBack()

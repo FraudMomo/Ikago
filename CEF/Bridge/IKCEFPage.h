@@ -75,12 +75,15 @@ NS_SWIFT_UI_ACTOR
 - (void)focusPage;
 - (void)findText:(NSString *)text forward:(BOOL)forward matchCase:(BOOL)matchCase;
 - (void)clearFind;
-- (void)printPage NS_SWIFT_NAME(printPage());
 /// The main frame's source as Chromium received it (View Source); nil when the page isn't ready. Runs on the main thread.
 - (void)sourceWithCompletion:(void (^)(NSString *_Nullable source))completion NS_SWIFT_NAME(source(completion:));
-/// Writes the whole page as a PDF to `path` (Chromium's own paginated print, with backgrounds). `completion` runs on
-/// the main thread; NO when the page isn't ready or Chromium couldn't write the file.
-- (void)savePDFToPath:(NSString *)path completion:(void (^)(BOOL ok))completion NS_SWIFT_NAME(savePDF(to:completion:));
+/// Writes the whole page as a paginated PDF to `path` (Chromium's own print): paper of `paper` inches in portrait (swapped
+/// when `landscape`), `margin` inches all round, the page laid out at `scale` (1 is the paper's width), with or without
+/// backgrounds. `completion` runs on the main thread; NO when the page isn't ready, the numbers are out of range, or
+/// Chromium couldn't write the file.
+- (void)savePDFToPath:(NSString *)path landscape:(BOOL)landscape paperInches:(CGSize)paper marginInches:(double)margin
+               scale:(double)scale backgrounds:(BOOL)backgrounds completion:(void (^)(BOOL ok))completion
+    NS_SWIFT_NAME(savePDF(to:landscape:paperInches:marginInches:scale:backgrounds:completion:));
 /// The page as one PDF page of `inches` (the document's size), with no margins: Save Page's Long PDF.
 - (void)saveLongPDFToPath:(NSString *)path inches:(CGSize)inches completion:(void (^)(BOOL ok))completion
     NS_SWIFT_NAME(saveLongPDF(to:inches:completion:));

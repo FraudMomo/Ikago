@@ -1,6 +1,5 @@
 import AppKit
 import WebKit
-import PDFKit
 
 // MARK: - Safety
 /// Guards against pages abusing the browser: opening other apps, dialog loops, crash loops.
@@ -108,7 +107,7 @@ extension WebKitTab {
             }
         case .html: return try PageExport.string(try await evaluate(PageExport.htmlScript))
         case .text: return try PageExport.string(try await evaluate(PageExport.textScript))
-        case .pdf: return try await pagedPDF()
+        case .pdf: return try await exportPDF(.standard)
         case .longPDF: return try await longPDF()
         case .fullPNG, .fullJPEG: return try PageExport.encode(try PageExport.rasterize(pdf: try await longPDF()), jpeg: format.isJPEG)
         case .visiblePNG, .visibleJPEG: return try PageExport.encode(try await snapshot(), jpeg: format.isJPEG)
@@ -122,25 +121,30 @@ extension WebKitTab {
         }
     }
 
-    /// The document in letter-shaped pages: WebKit draws each slice of the page as it is laid out, and the slices are
-    /// joined into one PDF (a print operation can't run without its sheet).
-    private func pagedPDF() async throws -> Data {
+    /// The document on paper as `layout` says: WebKit draws each slice of the page as it is laid out (a slice is one paper
+    /// page at the page's width fitted to the paper), and the slices are set on paper pages off the main thread. A print
+    /// operation can't run without its sheet, so this is built from `createPDF`. Backgrounds always print as the window
+    /// shows them, and the scale is the one that fits the page's width (`BrowserEngine.scalesPrints`).
+    func exportPDF(_ layout: PrintLayout) async throws -> Data {
         let size = try await evaluate(PageExport.sizeScript) as? [Double] ?? []
         guard size.count == 2, size[0] > 0, size[1] > 0 else { throw PageSaveError.failed }
-        let width = min(size[0], 2400), height = min(size[1], 60 * width * 11 / 8.5)
-        let pageHeight = width * 11 / 8.5
-        let document = PDFDocument()
+        let width = min(size[0], 2400)
+        let sliceHeight = PrintPDF.fit(layout, width: width).sliceHeight
+        let height = min(size[1], 60 * sliceHeight)
+        var slices: [Data] = []
         var top = 0.0
         while top < height {
+            try Task.checkCancellation()
             let configuration = WKPDFConfiguration()
-            configuration.rect = CGRect(x: 0, y: top, width: width, height: min(pageHeight, height - top))
-            let data: Data = try await withCheckedThrowingContinuation { continuation in
+            configuration.rect = CGRect(x: 0, y: top, width: width, height: min(sliceHeight, height - top))
+            slices.append(try await withCheckedThrowingContinuation { continuation in
                 webView.createPDF(configuration: configuration) { continuation.resume(with: $0) }
-            }
-            if let page = PDFDocument(data: data)?.page(at: 0) { document.insert(page, at: document.pageCount) }
-            top += pageHeight
+            })
+            top += sliceHeight
         }
-        guard let data = document.dataRepresentation(), document.pageCount > 0 else { throw PageSaveError.failed }
+        try Task.checkCancellation()
+        let data = await Task.detached { PrintPDF.compose(slices: slices, layout: layout, width: width) }.value
+        guard let data else { throw PageSaveError.failed }
         return data
     }
 }

@@ -25,6 +25,17 @@ cat > "$work/fixtures/source.html" <<'HTML'
 <script>document.title = "script-ran"; document.addEventListener("DOMContentLoaded", () => document.body.insertAdjacentHTML("beforeend", "<p id=added>added-by-script</p>"))</script>
 </head><body><!-- source-comment-marker --><p class="note" data-x='1'>source-body-marker &amp; more</p></body></html>
 HTML
+cat > "$work/fixtures/print.html" <<'HTML'
+<!doctype html><title>Print fixture</title>
+<style>body{font:16px/1.5 -apple-system,sans-serif;margin:24px}header{background:#2b6cb0;color:#fff;padding:16px;border-radius:8px}
+section{margin:24px 0}section:nth-of-type(even){background:#fef3c7;padding:12px;border-radius:8px}h2{margin:0 0 8px}</style>
+<header><h1>Print fixture</h1><p>A page long enough for several sheets of paper, with colored blocks.</p></header>
+<script>
+for (let i = 1; i <= 14; i++) {
+  document.body.insertAdjacentHTML('beforeend', '<section><h2>Section ' + i + '</h2><p>' + 'Paragraph of words that wraps across the page and gives the layout something to do. '.repeat(9) + '</p></section>')
+}
+</script>
+HTML
 cat > "$work/fixtures/unread.html" <<'HTML'
 <!doctype html><title>Test</title><p>Unread badge fixture</p>
 HTML
@@ -138,6 +149,13 @@ IKAGO_TEST_ACTIONS="engine:chromium;wait:1;quit" \
 IKAGO_TEST_MODE=1 IKAGO_TEST_PROFILE="$work/devtools-profile" \
 IKAGO_TEST_ACTIONS="new:http://127.0.0.1:$port/;wait:5;devtoolsdockchecks;quit" \
     run_checks
+# The Print card's pages and printing on Chromium: the same checks as the WebKit run above, in a profile that chose it.
+IKAGO_TEST_MODE=1 IKAGO_TEST_PROFILE="$work/print-profile" \
+IKAGO_TEST_ACTIONS="engine:chromium;wait:1;quit" \
+    run_checks
+IKAGO_TEST_MODE=1 IKAGO_TEST_PROFILE="$work/print-profile" \
+IKAGO_TEST_ACTIONS="new:http://127.0.0.1:$port/print.html;wait:5;printchecks:http://127.0.0.1:$port;quit" \
+    run_checks
 # Feature batch: encrypted notes, manual unloading, layout placement and fullscreen restores.
 IKAGO_TEST_MODE=1 IKAGO_TEST_PROFILE="$work/feature-batch-profile" \
 IKAGO_TEST_ACTIONS="featurebatchchecks;pinassistantchecks;glasslevelchecks;quit" \
@@ -189,7 +207,7 @@ if ! grep -q 'pinassistantchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'historystorechecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'viewsourcechecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'signinchecks PASS failures=0' "$work/checks.log" \
-    || ! grep -q 'printchecks PASS failures=0' "$work/checks.log" \
+    || [[ $(grep -c 'printchecks PASS failures=0' "$work/checks.log") -ne 2 ]] \
     || ! grep -q 'groupnewtabchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'homegreetingchecks PASS failures=0' "$work/checks.log" \
     || ! grep -q 'linkstatuschecks PASS failures=0' "$work/checks.log" \

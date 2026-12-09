@@ -107,7 +107,7 @@ def steps():
         (2, lambda m: m.tabs > 0, lambda m, r: r.choice(['zoomin', 'mute', 'bookmark']), None),
         (2, lambda m: m.tabs > 0, lambda m, r: f'pagescroll:{r.choice([0, 0.5, 1])}', None),
         (1, lambda m: True, lambda m, r: 'page:' + r.choice(['history', 'bookmarks', 'downloads', 'performance', 'settings']), None),
-        (1, lambda m: True, lambda m, r: r.choice(['downloads', 'settings', 'savepage', 'savepage:off', 'assistant:off']), None),
+        (1, lambda m: True, lambda m, r: r.choice(['downloads', 'settings', 'savepage', 'savepage:off', 'printcard', 'printcard:off', 'assistant:off']), None),
         (3, lambda m: m.focus, lambda m, r: f'apptoggle:{r.randint(1, 6)}', None),
         (2, lambda m: m.focus, lambda m, r: r.choice(['deactivate', 'activate']), None),
         # Prompts, popups, downloads, previews, Settings and memory pressure: the paths random tab work never reaches.

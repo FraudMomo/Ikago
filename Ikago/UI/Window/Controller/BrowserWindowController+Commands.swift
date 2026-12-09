@@ -1,4 +1,5 @@
 import AppKit
+import PDFKit
 import SwiftUI
 
 /// Menu / keyboard actions. They travel the responder chain (window → this controller),
@@ -249,12 +250,19 @@ extension BrowserWindowController: BrowserCommands, NSMenuItemValidation {
     /// ⌘G with the bar closed opens this tab's own find (another tab's search never carries over).
     @objc func findNextMatch(_ sender: Any?) { chrome.showFind ? find.search(forward: true, next: true) : showFindBar() }
     @objc func findPreviousMatch(_ sender: Any?) { chrome.showFind ? find.search(forward: false, next: true) : showFindBar() }
-    @objc func printCurrentPage(_ sender: Any?) { activeController?.page?.printPage() }
+    /// The Print card over the window (`PrintPageSheet`): one at a time, and not with another card.
+    @objc func printCurrentPage(_ sender: Any?) {
+        guard activeController?.page != nil, !chrome.showPrintPage else { return }
+        chrome.showSiteInfo = false
+        chrome.showSavePage = false
+        chrome.showPrintPage = true
+    }
     @objc func toggleReader(_ sender: Any?) { activeController?.toggleReader() }
     /// Save Page's choices over the window (`SavePageSheet`).
     @objc func savePageAs(_ sender: Any?) {
         guard activeController?.page != nil, state.activeTab.map({ AddressResolver.isWebURL($0.url) }) == true else { return }
         chrome.showSiteInfo = false
+        chrome.showPrintPage = false
         chrome.showSavePage = true
     }
 
@@ -262,6 +270,19 @@ extension BrowserWindowController: BrowserCommands, NSMenuItemValidation {
         guard let page = activeController?.page, let tab = state.activeTab else { throw PageSaveError.failed }
         if copy { try await PageSaver.copy(page, format: format); return true }
         return try await PageSaver.save(page, format: format, title: tab.title, in: window)
+    }
+    func printJob() -> PrintJob? {
+        guard let page = activeController?.page, let tab = state.activeTab else { return nil }
+        return PrintJob(page: page, title: tab.displayTitle, address: tab.url)
+    }
+
+    func printDocument(_ document: PDFDocument, options: PrintOptions, panel: Bool) -> Bool {
+        PagePrinter.print(document, options: options, title: state.activeTab?.displayTitle ?? "", panel: panel, in: window)
+    }
+
+    func savePrintedPDF(_ data: Data) async throws -> Bool {
+        guard let tab = state.activeTab else { throw PageSaveError.failed }
+        return try await PagePrinter.savePDF(data, title: tab.title, address: tab.url, in: window)
     }
     @objc func nextTab(_ sender: Any?) { state.selectAdjacent(1) }
     @objc func previousTab(_ sender: Any?) { state.selectAdjacent(-1) }

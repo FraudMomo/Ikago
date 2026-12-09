@@ -258,13 +258,6 @@ final class WebKitTab: NSObject, WebTab {
         try await webView.callAsyncJavaScript(body, arguments: [:], in: nil, contentWorld: .defaultClient)
     }
 
-    func printPage() {
-        guard let window = webView.window, window.attachedSheet == nil else { return }
-        let operation = webView.printOperation(with: NSPrintInfo.shared)
-        operation.view?.frame = webView.bounds
-        operation.runModal(for: window, delegate: nil, didRun: nil, contextInfo: nil)
-    }
-
     // MARK: Developer tools (Web Inspector inside Ikago)
 
     /// Adds Inspect Element to the page's context menu.
