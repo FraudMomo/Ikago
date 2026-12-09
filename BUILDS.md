@@ -6,6 +6,7 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 ## Unreleased
 
 - **Common videos play in Chromium tabs, using your Mac's decoders.** Chromium tabs now play H.264, HEVC and AAC video and audio with the hardware decoders built into your Mac, for smoother playback and less battery use.
+- **Faster Chromium tabs.** Pages in Chromium tabs run about 10% faster, from building Chromium the way Chrome's own release is built.
 - **The "Translate X videos" setting is gone.** X's videos now just play.
 
 ## 0.13.0 — 2026-12-09

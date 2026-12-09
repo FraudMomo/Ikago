@@ -21,6 +21,9 @@
 - **Appearance.** Chromium pages follow Ikago's light/dark mode through `NSApp.appearance` (`ChromiumAppearance`).
   macOS's own mode comes from `SystemAppearance`.
 - **Media.** Ikago always ships its own CEF (`scripts/build_cef.py`: unforked, pinned Chromium, patches in `CEF/patches/`).
+  It builds like Chrome's release: official, PGO with Google's profiles, ThinLTO, and `framework-link-optimization.patch`
+  links the framework at Chrome's `thinlto_optimize_max` (CEF's default link does no cross-module optimization: about
+  10% on Speedometer). Benchmark a copy of `cefclient.app`: launching it from the build folder can hang.
   It decodes H.264, HEVC and AAC through macOS (VideoToolbox, AudioToolbox): FFmpeg keeps Chromium's branding, so no
   software H.264/AAC decoder is compiled in (the script audits this). It installs to the main checkout's `.cef/private/`
   with `cef-private.json`; `fetch_cef.py` copies it into `.cef/distribution` only when its Chromium equals
