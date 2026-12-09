@@ -12,8 +12,26 @@ enum HomeGreetingChecks {
             if !value { failures += 1 }
         }
         let preferences = BrowserPreferences()
-        check(preferences.homeGreeting == nil && preferences.homeQuote == nil && preferences.homeGreetingBelow == nil,
+        check(preferences.homeGreeting == nil && preferences.homeQuote == nil && preferences.homeGreetingBelow == nil
+              && preferences.homeGreetingName == nil && preferences.homeGreetingHidesName == nil,
               "a profile without the settings keeps Home as it was")
+        var named = BrowserPreferences()
+        check(HomeGreeting.name(for: named, macName: "Sam") == "Sam", "no choice of name: the Mac's first name")
+        named.homeGreetingName = "  Alex  "
+        check(HomeGreeting.name(for: named, macName: "Sam") == "Alex", "a custom name is used, trimmed")
+        named.homeGreetingName = String(repeating: "a", count: 100)
+        check(HomeGreeting.name(for: named, macName: "Sam").count == HomeGreeting.nameLimit, "a long custom name is cut")
+        named.homeGreetingName = "   "
+        check(HomeGreeting.name(for: named, macName: "Sam") == "Sam", "an empty custom name falls back to the Mac's")
+        named.homeGreetingName = nil
+        named.homeGreetingHidesName = true
+        check(HomeGreeting.name(for: named, macName: "Sam").isEmpty, "no name: the greeting alone")
+        named.homeGreetingName = "Alex"
+        check(HomeGreeting.name(for: named, macName: "Sam").isEmpty, "no name wins over a custom one")
+        check(IntegratedTextPrompt.confirmed("  Alex  ", placeholder: "Your name", limit: 40, allowsEmpty: true) == "Alex"
+              && IntegratedTextPrompt.confirmed("   ", placeholder: "Your name", limit: 40, allowsEmpty: true) == ""
+              && IntegratedTextPrompt.confirmed("   ", placeholder: "", limit: 40, allowsEmpty: false) == nil,
+              "the name editor trims, and an empty field answers empty when allowed")
         check(HomeGreeting.text(hour: 8, name: "Sam") == "Good morning, Sam" && HomeGreeting.text(hour: 14, name: "") == "Good afternoon"
               && HomeGreeting.text(hour: 19, name: "Sam") == "Good evening, Sam" && HomeGreeting.text(hour: 2, name: "Sam") == "Hello, Sam",
               "the greeting follows the time of day")

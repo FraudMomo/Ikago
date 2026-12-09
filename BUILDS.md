@@ -5,6 +5,8 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 
 ## Unreleased
 
+- **Choose the greeting's name.** With the greeting on, Customize ▸ Greeting Name lets you keep your Mac's first name, type a name of your own, or show the greeting with no name at all.
+
 ## 0.13.0 — 2026-12-09
 
 - **Reliable light and dark tab icons.** Tab icons now refresh right away when you switch between light and dark mode, monochrome icons stay legible on dark surfaces, and modern SVG icons styled on `:root` or with `light-dark()` render cleanly instead of blank.

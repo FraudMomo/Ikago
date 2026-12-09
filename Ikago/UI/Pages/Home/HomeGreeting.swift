@@ -1,8 +1,10 @@
+import AppKit
 import Foundation
 import SwiftUI
 
 /// Ikago Home's greeting ("Good morning, Sam") over or under the search field, and its quote of the day at the bottom.
-/// Both are the person's choice in Customize and off until chosen. The quotes are Ikago's own short list of old,
+/// Both are the person's choice in Customize and off until chosen. The greeting's name is the Mac account's first name
+/// unless the person types their own or chooses none (`name(for:)`). The quotes are Ikago's own short list of old,
 /// public-domain lines, one a day, the same all day.
 enum HomeGreeting {
     static func text(hour: Int, name: String) -> String {
@@ -18,6 +20,26 @@ enum HomeGreeting {
     /// The first name macOS has for the person, or nothing.
     static var firstName: String {
         String(NSFullUserName().split(separator: " ").first ?? "").trimmingCharacters(in: .whitespaces)
+    }
+
+    /// The longest custom name taken.
+    static let nameLimit = 40
+
+    /// The name the greeting uses: the one the person typed, none when they chose none, else the Mac's first name
+    /// (also when what they typed is empty). A profile that never chose has both unset and keeps the Mac's.
+    static func name(for preferences: BrowserPreferences, macName: String = firstName) -> String {
+        if preferences.homeGreetingHidesName == true { return "" }
+        let custom = String((preferences.homeGreetingName ?? "").prefix(nameLimit)).trimmingCharacters(in: .whitespacesAndNewlines)
+        return custom.isEmpty ? macName : custom
+    }
+
+    /// Opens the window's small text editor for the name; Return saves, Esc leaves things as they are, and an empty
+    /// name goes back to the Mac's.
+    @MainActor static func askName(in window: NSWindow, state: BrowserState) async {
+        guard let name = await TextPrompt.ask("Greeting Name", value: "Your name", text: state.browserPreferences.homeGreetingName ?? "",
+                                              limit: nameLimit, allowsEmpty: true, in: window) else { return }
+        state.browserPreferences.homeGreetingName = name.isEmpty ? nil : name
+        state.browserPreferences.homeGreetingHidesName = nil
     }
 
     struct Quote: Equatable {
@@ -64,9 +86,10 @@ enum HomeGreeting {
 /// The greeting line, large and light, centered over the search field's width.
 struct HomeGreetingLine: View {
     let colors: Palette
+    let name: String
     var body: some View {
         TimelineView(.everyMinute) { context in
-            Text(HomeGreeting.text(hour: Calendar.current.component(.hour, from: context.date), name: HomeGreeting.firstName))
+            Text(HomeGreeting.text(hour: Calendar.current.component(.hour, from: context.date), name: name))
                 .font(.system(size: 30, weight: .semibold, design: .rounded))
                 .foregroundStyle(colors.text)
                 .lineLimit(1).fadeTruncated()

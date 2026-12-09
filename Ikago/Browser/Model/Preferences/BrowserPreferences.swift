@@ -96,6 +96,10 @@ struct BrowserPreferences: Codable, Equatable {
     var homeQuote: Bool? = nil
     /// The greeting under the search field rather than over it. Unset: over.
     var homeGreetingBelow: Bool? = nil
+    /// The name the greeting uses: one the person typed (`homeGreetingName`), or none (`homeGreetingHidesName`).
+    /// Both unset: the Mac account's first name.
+    var homeGreetingName: String? = nil
+    var homeGreetingHidesName: Bool? = nil
     /// Frequently Visited above Favorites on Ikago Home (a section's header dragged, or its menu). Unset: Favorites first.
     var homeFrequentFirst: Bool? = nil
     /// Ikago Home's background (`HomeBackground`): a picked colour (0xRRGGBB), the person's own image (saved beside the

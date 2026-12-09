@@ -89,14 +89,17 @@ extension BrowserWindowController {
     }
 }
 
-/// One-line text input as a sheet. Returns nil when cancelled or empty.
+/// One-line text input as a sheet. Returns nil when cancelled or empty. `text` fills the field to begin with; with
+/// `allowsEmpty` an empty field answers "" (so the caller can clear a setting) instead of nil.
 @MainActor
 enum TextPrompt {
-    static func ask(_ title: String, value: String, in window: NSWindow?) async -> String? {
+    static func ask(_ title: String, value: String, text: String = "", limit: Int = 60, allowsEmpty: Bool = false,
+                    in window: NSWindow?) async -> String? {
         guard let browser = window?.windowController as? BrowserWindowController else { return nil }
         return await withCheckedContinuation { continuation in
             browser.chrome.textPrompt?.finish(nil)
-            browser.chrome.textPrompt = IntegratedTextPrompt(title: title, placeholder: value) { result in
+            browser.chrome.textPrompt = IntegratedTextPrompt(title: title, placeholder: value, text: text, limit: limit,
+                                                             allowsEmpty: allowsEmpty) { result in
                 browser.chrome.textPrompt = nil
                 continuation.resume(returning: result)
             }

@@ -1068,13 +1068,19 @@ enum TestDriver {
         case "newtabfocus": state.focusAddressBarOnNewTab = arg == "on"
         case "newtab": c.newTab()
         case "homepage": state.homepage = arg
-        case "homegreeting":  // greeting,below,quote,nosections (any of them) | off: Ikago Home's greeting, quote and sections (screenshots)
+        case "homegreeting":  // greeting,below,quote,nosections,noname,name=Alex (any of them) | off: Ikago Home's greeting, quote and sections (screenshots)
             let parts = Set(arg.split(separator: ",").map(String.init))
             state.browserPreferences.homeGreeting = parts.contains("greeting") ? true : nil
             state.browserPreferences.homeGreetingBelow = parts.contains("below") ? true : nil
+            state.browserPreferences.homeGreetingHidesName = parts.contains("noname") ? true : nil
+            state.browserPreferences.homeGreetingName = parts.first { $0.hasPrefix("name=") }.map { String($0.dropFirst("name=".count)) }
             state.browserPreferences.homeQuote = parts.contains("quote") ? true : nil
             state.browserPreferences.homeShowsFavorites = parts.contains("nosections") ? false : nil
             state.browserPreferences.homeShowsFrequent = parts.contains("nosections") ? false : nil
+        case "greetingnameprompt":  // Customize ▸ Greeting Name ▸ Custom Name…'s editor, left open (screenshots); prints the field it opened with
+            if let window = c.window { Task { await HomeGreeting.askName(in: window, state: state) } }
+            try? await Task.sleep(for: .seconds(0.3))
+            print("IKTEST greetingnameprompt open=\(c.chrome.textPrompt != nil) title=\(c.chrome.textPrompt?.title ?? "-") text=\(c.chrome.textPrompt?.text ?? "-") limit=\(c.chrome.textPrompt?.limit ?? 0)")
         case "separate": if let id = state.activeTabID { state.separate(id) }
         case "unsplitall": state.splits = []
         case "panes":  // each visible pane's size, in pane order

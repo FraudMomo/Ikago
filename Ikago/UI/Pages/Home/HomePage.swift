@@ -36,9 +36,9 @@ struct HomePage: View {
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: 40) {
                     VStack(spacing: 20) {
-                        if showsGreeting && !greetingBelow { HomeGreetingLine(colors: colors) }
+                        if showsGreeting && !greetingBelow { HomeGreetingLine(colors: colors, name: HomeGreeting.name(for: state.browserPreferences)) }
                         search(colors).zIndex(1)
-                        if showsGreeting && greetingBelow { HomeGreetingLine(colors: colors) }
+                        if showsGreeting && greetingBelow { HomeGreetingLine(colors: colors, name: HomeGreeting.name(for: state.browserPreferences)) }
                     }
                     .zIndex(1)
                     if hasSections {
@@ -96,7 +96,34 @@ struct HomePage: View {
     private var hasSections: Bool { showsFavorites || (showsFrequent && !frequent.isEmpty) }
     private var showsGreeting: Bool { state.browserPreferences.homeGreeting == true }
     private var greetingBelow: Bool { state.browserPreferences.homeGreetingBelow == true }
+    private var customGreetingName: String { state.browserPreferences.homeGreetingName ?? "" }
     private var showsQuote: Bool { state.browserPreferences.homeQuote == true }
+
+    private enum GreetingNameChoice: Hashable { case mac, custom, none }
+
+    /// What the greeting's name is now: none, the one typed (an empty one counts as the Mac's), or the Mac's.
+    private var greetingNameChoice: GreetingNameChoice {
+        if state.browserPreferences.homeGreetingHidesName == true { return .none }
+        return customGreetingName.isEmpty ? .mac : .custom
+    }
+
+    private func greetingName(_ choice: GreetingNameChoice) -> Binding<Bool> {
+        Binding(get: { greetingNameChoice == choice }, set: { _ in chooseGreetingName(choice) })
+    }
+
+    private func chooseGreetingName(_ choice: GreetingNameChoice) {
+        switch choice {
+        case .mac:
+            state.browserPreferences.homeGreetingName = nil
+            state.browserPreferences.homeGreetingHidesName = nil
+        case .none:
+            state.browserPreferences.homeGreetingName = nil
+            state.browserPreferences.homeGreetingHidesName = true
+        case .custom:
+            guard let window = (commands as? BrowserWindowController)?.window else { return }
+            Task { await HomeGreeting.askName(in: window, state: state) }
+        }
+    }
 
     /// The pages visited most, one per address, web pages only.
     private var frequent: [Visit] {
@@ -347,6 +374,14 @@ struct HomePage: View {
                                                            set: { state.browserPreferences.homeShowsFrequent = $0 ? nil : false }))
                 Toggle("Greeting", isOn: Binding(get: { showsGreeting }, set: { state.browserPreferences.homeGreeting = $0 ? true : nil }))
                 if showsGreeting {
+                    // Toggles, so choosing Change Name… again opens the editor again; one checkmark.
+                    Menu("Greeting Name") {
+                        Toggle(HomeGreeting.firstName.isEmpty ? "Mac Name" : "Mac Name (\(HomeGreeting.firstName))",
+                               isOn: greetingName(.mac))
+                        Toggle(customGreetingName.isEmpty ? "Custom Name…" : "Change Name… (\(customGreetingName))",
+                               isOn: greetingName(.custom))
+                        Toggle("No Name", isOn: greetingName(.none))
+                    }
                     Picker("Greeting Position", selection: Binding(get: { greetingBelow },
                                                                    set: { state.browserPreferences.homeGreetingBelow = $0 ? true : nil })) {
                         Text("Above Search").tag(false)

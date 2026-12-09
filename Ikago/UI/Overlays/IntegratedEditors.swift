@@ -5,15 +5,25 @@ final class IntegratedTextPrompt: Identifiable {
     let id = UUID()
     let title: String
     let placeholder: String
-    var text = ""
+    var text: String
+    /// The longest name taken.
+    let limit: Int
+    /// An empty field is an answer ("") rather than the placeholder's value, or nothing.
+    let allowsEmpty: Bool
     private var completion: ((String?) -> Void)?
-    init(title: String, placeholder: String, completion: @escaping (String?) -> Void) {
-        self.title = title; self.placeholder = placeholder; self.completion = completion
+    init(title: String, placeholder: String, text: String = "", limit: Int = 60, allowsEmpty: Bool = false,
+         completion: @escaping (String?) -> Void) {
+        self.title = title; self.placeholder = placeholder; self.text = text
+        self.limit = limit; self.allowsEmpty = allowsEmpty; self.completion = completion
     }
     func finish(_ value: String?) { let reply = completion; completion = nil; reply?(value) }
-    func confirm() {
+    func confirm() { finish(Self.confirmed(text, placeholder: placeholder, limit: limit, allowsEmpty: allowsEmpty)) }
+    /// What Done answers for the typed `text`: trimmed and cut to `limit`; for nothing typed, "" when allowed, else the
+    /// placeholder (nil when it has none).
+    static func confirmed(_ text: String, placeholder: String, limit: Int, allowsEmpty: Bool) -> String? {
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        finish(value.isEmpty ? (placeholder.isEmpty ? nil : placeholder) : String(value.prefix(60)))
+        if value.isEmpty { return allowsEmpty ? "" : (placeholder.isEmpty ? nil : placeholder) }
+        return String(value.prefix(limit)).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 
