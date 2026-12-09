@@ -5,6 +5,8 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 
 ## Unreleased
 
+## 0.13.0 — 2026-12-09
+
 - **Reliable light and dark tab icons.** Tab icons now refresh right away when you switch between light and dark mode, monochrome icons stay legible on dark surfaces, and modern SVG icons styled on `:root` or with `light-dark()` render cleanly instead of blank.
 - **Icon sidebar hover and quick actions.** Hovering any tile in the icon sidebar — including pinned tiles and circular Liquid Glass buttons — now highlights cleanly, with corner buttons to close a tab or separate a split view.
 - **Agents spot clickable labels and click by position.** Agent outlines now include clickable controls styled with a pointer cursor without bloating the list, send full pointer and mouse events to parent handlers, and support clicking viewport coordinates directly when needed.
