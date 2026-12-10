@@ -25,15 +25,24 @@ struct BrowserRootView: View {
             overlays
             IntegratedEditors(state: state, chrome: chrome, commands: commands)
             if chrome.showSiteInfo { SiteInfoOverlay(state: state, chrome: chrome, commands: commands) }
-            if chrome.showSavePage {
-                ModalBackdrop(isDark: state.isDark).onTapGesture { chrome.showSavePage = false }
-                SavePageSheet(state: state, commands: commands) { chrome.showSavePage = false }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity).transition(.opacity.combined(with: .scale(scale: 0.98)))
-            }
-            if chrome.showPrintPage {
-                ModalBackdrop(isDark: state.isDark).onTapGesture { chrome.showPrintPage = false }
-                PrintPageSheet(state: state, commands: commands) { chrome.showPrintPage = false }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity).transition(.opacity.combined(with: .scale(scale: 0.98)))
+            if chrome.showSavePage || chrome.showPrintPage {
+                let mode = Binding<PrintPageSheet.Mode>(
+                    get: { chrome.showSavePage ? .save : .print },
+                    set: { next in
+                        chrome.showSavePage = next == .save
+                        chrome.showPrintPage = next == .print
+                    }
+                )
+                ModalBackdrop(isDark: state.isDark).onTapGesture {
+                    chrome.showSavePage = false
+                    chrome.showPrintPage = false
+                }
+                PrintPageSheet(state: state, commands: commands, mode: mode) {
+                    chrome.showSavePage = false
+                    chrome.showPrintPage = false
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .transition(.opacity.combined(with: .scale(scale: 0.98)))
             }
             // An import is about to ask macOS for access: say so first, in the frontmost window.
             if let kind = ImportAccessPrompt.shared.kind {

@@ -1,15 +1,16 @@
 import SwiftUI
 
-/// Save Page (⌘S, the site card's Save tile): what to make of the page, in three groups. Document: a web archive with
-/// everything (opens offline), the HTML alone, or the text. PDF: printable pages, or one long page. Image: the whole page
-/// or what is on screen, as PNG or JPEG. Save asks where; Copy puts images and text on the clipboard instead.
-struct SavePageSheet: View {
+/// Save Page body inside the unified Print & Save modal (`PrintPageSheet`): PDF (printable pages or one continuous
+/// single-page PDF), Document (web archive, HTML, or text), and Image (full page or visible area, as PNG or JPEG).
+struct SavePageContent: View {
     let state: BrowserState
     weak var commands: BrowserCommands?
+    let colors: Palette
     let close: () -> Void
+
     /// The last choice, for the next time this session.
-    @MainActor private static var lastFormat: PageSaveFormat = .archive
-    @State private var format = SavePageSheet.lastFormat
+    @MainActor private static var lastFormat: PageSaveFormat = .longPDF
+    @State private var format = SavePageContent.lastFormat
     @State private var busy: Busy?
     @State private var problem: String?
     @State private var copied = false
@@ -17,93 +18,96 @@ struct SavePageSheet: View {
     private enum Busy { case saving, copying }
 
     private var engine: BrowserEngine { state.activeTab?.engine ?? BrowserRuntime.engine }
+    private var isVisible: Bool { format == .visiblePNG || format == .visibleJPEG }
 
     var body: some View {
-        let colors = state.palette.card
-        VStack(alignment: .leading, spacing: 16) {
-            header(colors)
-            section("Document", colors: colors) {
-                option(.archive, symbol: "archivebox.fill", tint: .green, detail: "Everything, opens offline", colors: colors)
-                option(.html, symbol: "chevron.left.forwardslash.chevron.right", tint: .orange, detail: "The page’s markup", colors: colors)
-                option(.text, symbol: "text.alignleft", tint: .gray, detail: "Just the words", colors: colors)
+        VStack(alignment: .leading, spacing: 14) {
+            section("PDF") {
+                option(.longPDF, title: "Single-Page PDF", symbol: "scroll.fill", tint: .pink, detail: "Whole page on one continuous page")
+                option(.pdf, title: "Paginated PDF", symbol: "doc.richtext.fill", tint: .red, detail: "Pages to print or share")
             }
-            section("PDF", colors: colors) {
-                option(.pdf, symbol: "doc.richtext.fill", tint: .red, detail: "Pages to print or share", colors: colors)
-                option(.longPDF, symbol: "scroll.fill", tint: .pink, detail: "One continuous page", colors: colors)
+            section("Document") {
+                option(.archive, symbol: "archivebox.fill", tint: .green, detail: "Everything, opens offline")
+                option(.html, symbol: "chevron.left.forwardslash.chevron.right", tint: .orange, detail: "The page’s markup")
+                option(.text, symbol: "text.alignleft", tint: .gray, detail: "Just the words")
             }
-            section("Image", colors: colors) {
+            section("Image") {
                 option(format.isImage && !isVisible ? format : .fullPNG, symbol: "photo.fill", tint: .blue,
-                       detail: "The whole page in one image", colors: colors)
-                option(isVisible ? format : .visiblePNG, symbol: "rectangle.dashed", tint: .teal, detail: "What’s on screen", colors: colors)
+                       detail: "The whole page in one image")
+                option(isVisible ? format : .visiblePNG, symbol: "rectangle.dashed", tint: .teal, detail: "What’s on screen")
             }
             if format.isImage {
                 HStack(spacing: 10) {
-                    Text("File type").font(.system(size: 12)).foregroundStyle(colors.secondary)
-                    Picker("File type", selection: Binding(get: { format.isJPEG }, set: { format = format.withJPEG($0) })) {
-                        Text("PNG").tag(false)
-                        Text("JPEG").tag(true)
+                    Text("Image format").font(.system(size: 12)).foregroundStyle(colors.secondary)
+                    HStack(spacing: 2) {
+                        imageTypePill("PNG", selected: !format.isJPEG) { format = format.withJPEG(false) }
+                        imageTypePill("JPEG", selected: format.isJPEG) { format = format.withJPEG(true) }
                     }
-                    .pickerStyle(.segmented).labelsHidden().frame(width: 140)
-                    Text(format.isJPEG ? "Smaller file" : "Sharpest").font(.system(size: 11)).foregroundStyle(colors.tertiary)
+                    .padding(2)
+                    .background(RoundedRectangle(cornerRadius: Radius.inner, style: .continuous).fill(colors.text.opacity(0.06)))
+                    Text(format.isJPEG ? "Smaller file" : "Sharpest")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(colors.tertiary)
                 }
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
-            footer(colors)
+            footer
         }
-        .padding(20)
-        .frame(width: 520)
-        .modalSurface(colors)
-        .foregroundStyle(colors.text)
-        .environment(\.colorScheme, colors.isDark ? .dark : .light)
-        .onExitCommand(perform: close)
         .animation(.ikagoQuick, value: format)
         .animation(.ikagoQuick, value: problem)
+        .animation(.ikagoQuick, value: copied)
     }
 
-    private var isVisible: Bool { format == .visiblePNG || format == .visibleJPEG }
-
-    private func header(_ colors: Palette) -> some View {
-        CardHeader(title: "Save Page", subtitle: state.activeTab?.displayTitle, colors: colors, close: close) {
-            if let tab = state.activeTab { FaviconView(tab: tab, size: 16) } else { CardSymbol(name: "globe", colors: colors) }
-        }
-    }
-
-    private func section<Content: View>(_ title: String, colors: Palette, @ViewBuilder content: () -> Content) -> some View {
+    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             SiteCardHeading(title: title, colors: colors)
             HStack(spacing: 8) { content() }
         }
     }
 
-    private func option(_ choice: PageSaveFormat, symbol: String, tint: Color, detail: String, colors: Palette) -> some View {
-        let selected = choice == format
-        let shape = RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-        return Button { format = choice; problem = nil; copied = false } label: {
-            VStack(alignment: .leading, spacing: 8) {
-                SettingTile(symbol: symbol, tint: tint)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(choice.title(for: engine)).font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                    Text(detail).font(.system(size: 11)).foregroundStyle(colors.secondary).lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .frame(maxWidth: .infinity, minHeight: 86, alignment: .topLeading)
-            .padding(10)
-            .background(shape.fill(ModalMetrics.field(colors)))
-            .overlay(shape.strokeBorder(colors.ink, lineWidth: 1.5).opacity(selected ? 1 : 0))
-            .contentShape(shape)
+    private func option(_ choice: PageSaveFormat, title: String? = nil, symbol: String, tint: Color, detail: String) -> some View {
+        SaveOptionTile(
+            title: title ?? choice.title(for: engine),
+            detail: detail,
+            symbol: symbol,
+            tint: tint,
+            selected: choice == format,
+            colors: colors
+        ) {
+            format = choice
+            problem = nil
+            copied = false
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    private func footer(_ colors: Palette) -> some View {
+    private func imageTypePill(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 11.5, weight: selected ? .semibold : .medium))
+                .foregroundStyle(selected ? colors.text : colors.secondary)
+                .padding(.horizontal, 12)
+                .frame(height: 22)
+                .background(
+                    RoundedRectangle(cornerRadius: Radius.inner - 2, style: .continuous)
+                        .fill(selected ? ModalMetrics.card(colors) : .clear)
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var footer: some View {
         HStack(spacing: 8) {
             if let problem {
-                Label(problem, systemImage: "exclamationmark.triangle").font(.system(size: 11.5)).foregroundStyle(colors.attention)
-                    .lineLimit(2).transition(.opacity)
+                Label(problem, systemImage: "exclamationmark.triangle")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(colors.attention)
+                    .lineLimit(2)
+                    .transition(.opacity)
             } else if copied {
-                Label("Copied", systemImage: "checkmark").font(.system(size: 12, weight: .medium)).foregroundStyle(colors.secondary)
+                Label("Copied to clipboard", systemImage: "checkmark")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(colors.secondary)
                     .transition(.opacity)
             }
             Spacer(minLength: 0)
@@ -114,6 +118,7 @@ struct SavePageSheet: View {
                 }
                 .buttonStyle(InkButtonStyle(colors: colors))
                 .disabled(busy != nil)
+                .help("Copy to clipboard")
             }
             Button { run(copy: false) } label: {
                 if busy == .saving { ProgressView().controlSize(.small) } else { Text("Save…") }
@@ -121,7 +126,9 @@ struct SavePageSheet: View {
             .buttonStyle(InkButtonStyle(colors: colors, prominent: true))
             .keyboardShortcut(.defaultAction)
             .disabled(busy != nil)
+            .help("Choose where to save this file")
         }
+        .padding(.top, 2)
     }
 
     private func run(copy: Bool) {
@@ -139,5 +146,46 @@ struct SavePageSheet: View {
                 problem = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             }
         }
+    }
+}
+
+private struct SaveOptionTile: View {
+    let title: String
+    let detail: String
+    let symbol: String
+    let tint: Color
+    let selected: Bool
+    let colors: Palette
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 8) {
+                SettingTile(symbol: symbol, tint: tint)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(colors.text)
+                        .lineLimit(1)
+                    Text(detail)
+                        .font(.system(size: 11))
+                        .foregroundStyle(colors.secondary)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 86, alignment: .topLeading)
+            .padding(11)
+            .background(shape.fill(selected ? ModalMetrics.inset(colors) : ModalMetrics.inset(colors).opacity(hovering ? 0.95 : 0.72)))
+            .overlay(shape.strokeBorder(selected ? colors.ink : ModalMetrics.insetBorder(colors), lineWidth: selected ? 1.5 : 0.5))
+            .contentShape(shape)
+        }
+        .buttonStyle(SiteCardPressStyle(scale: 0.98))
+        .onHover { hovering = $0 }
+        .animation(.ikagoQuick, value: hovering)
+        .animation(.ikagoQuick, value: selected)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
