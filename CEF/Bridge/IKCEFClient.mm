@@ -263,8 +263,13 @@ class Client final : public CefClient, public CefLifeSpanHandler,
       const CefString& origin, uint32_t permissions, CefRefPtr<CefMediaAccessCallback> callback) override {
     IKCEFPage *page = page_;
     constexpr uint32_t devices = CEF_MEDIA_PERMISSION_DEVICE_AUDIO_CAPTURE | CEF_MEDIA_PERMISSION_DEVICE_VIDEO_CAPTURE;
-    // Cross-origin subframes and screen capture remain denied. CEF still checks
-    // secure contexts, Permissions Policy and macOS device authorization.
+    constexpr uint32_t screen = CEF_MEDIA_PERMISSION_DESKTOP_VIDEO_CAPTURE | CEF_MEDIA_PERMISSION_DESKTOP_AUDIO_CAPTURE;
+    // Cross-origin subframes are denied. Camera and microphone, or a screen share (desktop video, with desktop audio
+    // only alongside it, and only from the top frame), go to Ikago's prompt; a mix of devices and desktop is denied.
+    // CEF still checks secure contexts, Permissions Policy and macOS device authorization.
+    BOOL deviceRequest = permissions && !(permissions & ~devices);
+    BOOL screenRequest = (permissions & CEF_MEDIA_PERMISSION_DESKTOP_VIDEO_CAPTURE) && !(permissions & ~screen) &&
+        frame && frame->IsMain();
     NSURL *requestURL = [NSURL URLWithString:IKCEFString(origin)];
     NSURL *top = page && page->_browser ? [NSURL URLWithString:IKCEFString(page->_browser->GetMainFrame()->GetURL())] : nil;
     NSNumber *requestPort = requestURL.port ?: ([requestURL.scheme isEqual:@"https"] ? @443 : @80);
@@ -272,7 +277,7 @@ class Client final : public CefClient, public CefLifeSpanHandler,
     BOOL sameOrigin = top && [requestURL.scheme isEqual:top.scheme] &&
         [requestURL.host isEqual:top.host] && [requestPort isEqual:topPort];
     if (!page || page.isClosed || page->_captureBlocked || !page.mediaPermissionHandler ||
-        !frame || !sameOrigin || !permissions || (permissions & ~devices)) { callback->Cancel(); return true; }
+        !frame || !sameOrigin || !(deviceRequest || screenRequest)) { callback->Cancel(); return true; }
     IKCEFMediaRequest *request = [[IKCEFMediaRequest alloc] initWithOrigin:IKCEFString(origin) permissions:permissions callback:callback];
     for (IKCEFMediaRequest *old in [page->_mediaRequests copy])
       if (old.resolved) [page->_mediaRequests removeObject:old];

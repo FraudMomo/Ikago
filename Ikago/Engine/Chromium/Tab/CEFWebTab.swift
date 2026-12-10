@@ -85,8 +85,14 @@ final class CEFWebTab: WebTab {
                 var kinds: PermissionRequest.Kinds = []
                 if native.camera { kinds.insert(.camera) }
                 if native.microphone { kinds.insert(.microphone) }
-                let request = PermissionRequest(origin: native.origin, kinds: kinds) { decision in
-                    native.resolve(decision == .grant)
+                // Sharing the screen: the answer names the kind of macOS picker; Chromium asks the system for it.
+                let request: PermissionRequest
+                if native.screen {
+                    request = PermissionRequest.screenShare(origin: native.origin) { native.resolveScreen(ScreenShareSource.chromium($0)) }
+                } else {
+                    request = PermissionRequest(origin: native.origin, kinds: kinds) { decision in
+                        native.resolve(decision == .grant)
+                    }
                 }
                 native.cancellationHandler = { [weak request] in
                     MainActor.assumeIsolated { request?.invalidate() }
@@ -282,6 +288,17 @@ final class CEFWebTab: WebTab {
             passwordKeyState.context = nil; passwordKeyState.injectedGeneration = -1; passwordKeyState.frames = [:]
             delegate?.webTab(self, didFailLoad: "The Chromium page process stopped. Reload to try again.", url: currentURL)
         default: break
+        }
+    }
+}
+
+extension ScreenShareSource {
+    /// What the bridge hands Chromium (it turns the kind into permission bits): nil denies.
+    static func chromium(_ source: ScreenShareSource?) -> IKCEFScreenSource {
+        switch source {
+        case nil: IKCEFScreenSource.none
+        case .screen?: IKCEFScreenSource.screen
+        case .window?: IKCEFScreenSource.window
         }
     }
 }

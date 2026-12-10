@@ -27,7 +27,10 @@
   WebKit's own stores need a signed build.
 - **Permissions.** Every kind is in one catalog (`PermissionKinds.swift`). Requests go through `PermissionRequest`,
   which denies itself if dropped. The window asks with its own prompt (`PermissionPrompt`); answers are stored in
-  `SitePermissions`.
+  `SitePermissions`. Sharing the screen is the exception: it has its own prompt (Share Window… / Share Screen… /
+  Don't Allow), is asked every time, and is never saved or listed on the site card (`PermissionRequest.Kinds.screen`
+  is outside the catalog, so `applyPermission`, `noteRequested` and `rememberedDecision` ignore it; it never joins
+  another request's prompt). See `engines.md`.
 - **Network.** HTTPS policies, tracker and cookie rules are WebKit content rule lists, plus CEF request handlers on
   Chromium. Third-party cookies are blocked on both. Phishing lists (`SiteSafety`, `ThreatHosts`) download and match
   on this Mac; no address is sent anywhere.

@@ -23,6 +23,18 @@ enum CEFCaptureChecks {
         try await flag(page, equals: "denied")
         guard !active else { throw CEFError.script("Denied capture became active.") }
         request = nil
+        // Sharing the screen reaches Ikago as a screen request, never as a camera or microphone, and only an answer that
+        // names a picker can allow it (a plain allow denies). The page is only ever denied: no macOS picker opens.
+        let share = "window.fixtureCapture='';navigator.mediaDevices.getDisplayMedia({video:true}).then(s=>{window.fixtureCapture='allowed'},e=>{window.fixtureCapture='denied'});true"
+        _ = try await CEFSmoke.method(page, "Runtime.evaluate", ["expression": share, "userGesture": true])
+        try await wait { request != nil }
+        guard request?.screen == true, request?.camera == false, request?.microphone == false else {
+            throw CEFError.script("A screen-sharing request arrived as something else.")
+        }
+        request?.resolve(true)
+        try await flag(page, equals: "denied")
+        guard !active else { throw CEFError.script("A plain allow shared the screen.") }
+        request = nil
         // Even fake devices need macOS authorization, and requesting it shows a real
         // system prompt, so an unattended fixture only exercises allow when already granted.
         let authorized = AVCaptureDevice.authorizationStatus(for: .video) == .authorized && AVCaptureDevice.authorizationStatus(for: .audio) == .authorized

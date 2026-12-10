@@ -157,6 +157,8 @@ enum PermissionChoice: Equatable {
     case allow(PermissionGrant)
     case block
     case dismiss
+    /// Screen sharing's Share Window… / Share Screen…: this request only, never saved.
+    case share(ScreenShareSource)
 }
 
 /// Per site (host): unset kinds ask. Camera, microphone and notifications keep their own fields (saved before the
@@ -284,7 +286,7 @@ extension BrowserState {
         guard let host = URL(string: origin)?.host?.lowercased() else { return }
         let asked = PermissionRequest.Kinds.each.filter { kinds.contains($0) }
         switch choice {
-        case .dismiss: return
+        case .dismiss, .share: return
         case .allow(.visit):
             var grant = visitGrants[tabID].flatMap { $0.host == host ? $0 : nil } ?? VisitGrant(host: host, kinds: [])
             grant.kinds.formUnion(kinds)

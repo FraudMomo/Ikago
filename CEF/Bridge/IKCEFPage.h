@@ -1,14 +1,24 @@
 #import <AppKit/AppKit.h>
 
 NS_ASSUME_NONNULL_BEGIN
+/// What a screen-sharing site may share: the kind of macOS picker that opens (`None` denies).
+typedef NS_ENUM(NSInteger, IKCEFScreenSource) { IKCEFScreenSourceNone, IKCEFScreenSourceScreen, IKCEFScreenSourceWindow };
 NS_SWIFT_UI_ACTOR
 @interface IKCEFMediaRequest : NSObject
 @property(nonatomic, readonly) NSString *origin;
 @property(nonatomic, readonly) BOOL camera;
 @property(nonatomic, readonly) BOOL microphone;
+/// A `getDisplayMedia` request (desktop video, optionally with desktop audio). Answer it with `resolveScreen:`;
+/// `resolve:YES` on one denies.
+@property(nonatomic, readonly) BOOL screen;
+@property(nonatomic, readonly) BOOL systemAudio;
 @property(nonatomic, readonly) BOOL resolved;
 @property(nonatomic, copy, nullable) void (^cancellationHandler)(void);
 - (void)resolve:(BOOL)allow;
+- (void)resolveScreen:(IKCEFScreenSource)source;
+/// The permission bits an answer to a screen request hands to Chromium: desktop video, the window-picker bit for a
+/// window, and desktop audio when the site asked for it and `audio` is set. 0 for `None`.
++ (uint32_t)screenPermissionsForSource:(IKCEFScreenSource)source audio:(BOOL)audio;
 @end
 /// A site's permission prompt from Chromium (location, clipboard, MIDI and the rest): the CEF permission bits it asks
 /// for. Fail-closed: resolved once; dropped unresolved, it denies.

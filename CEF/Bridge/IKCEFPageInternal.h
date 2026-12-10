@@ -55,6 +55,7 @@ NSError *IKCEFError(NSString *message);
 @end
 @interface IKCEFMediaRequest (Internal)
 - (instancetype)initWithOrigin:(NSString *)origin permissions:(uint32_t)permissions callback:(CefRefPtr<CefMediaAccessCallback>)callback;
+- (void)finish:(uint32_t)permissions;
 - (void)cancel;
 @end
 @interface IKCEFPage (DevToolsInternal)

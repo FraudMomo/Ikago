@@ -43,6 +43,11 @@ class Application final : public CefApp, public CefBrowserProcessHandler {
     // run in the background: `IKAGO_TEST_FULLSCREEN` in test mode); Ikago itself keeps the rule.
     if (fixture_ || (getenv("IKAGO_TEST_MODE") && getenv("IKAGO_TEST_FULLSCREEN"))) disabled += ",SuppressFullscreenFromUnfocusedView";
     command->AppendSwitchWithValue("disable-features", disabled);
+    // Sharing the screen (getDisplayMedia) uses macOS's own content sharing picker, which the private CEF build opens
+    // (CEF/patches/screen-share-picker.patch); without it Chromium would share the whole desktop at once.
+    std::string enabled = "UseSCContentSharingPicker";
+    if (command->HasSwitch("enable-features")) enabled = command->GetSwitchValue("enable-features").ToString() + "," + enabled;
+    command->AppendSwitchWithValue("enable-features", enabled);
     // A site's sign-in (HTTP Basic, Digest, NTLM) goes to CefRequestHandler::GetAuthCredentials, so Ikago shows its
     // own prompt; without this, Chrome's dialog opens as a window of its own.
     command->AppendSwitch("disable-chrome-login-prompt");

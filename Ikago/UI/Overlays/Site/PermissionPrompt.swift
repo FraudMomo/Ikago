@@ -19,8 +19,38 @@ struct PermissionPrompt: View {
     let onChoice: (PermissionChoice) -> Void
 
     var body: some View {
+        if item.kinds.contains(.screen) { screenShare } else { permission }
+    }
+
+    /// Sharing the screen: asked every time and never saved. The two buttons open macOS's own picker of that kind.
+    private var screenShare: some View {
         let colors = state.palette.card
-        VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 14) {
+            CardHeader(title: ScreenShareText.title(host: host), subtitle: "Then macOS lets you pick what to share",
+                       colors: colors, close: { onChoice(.dismiss) }, closeLabel: "Not Now") {
+                if let tab = state.tab(item.tabID) { FaviconView(tab: tab, size: 16) } else { CardSymbol(name: "globe", colors: colors) }
+            }
+            VStack(spacing: 6) {
+                HStack(spacing: 6) {
+                    choice(ScreenShareText.window, primary: true, colors: colors) { onChoice(.share(.window)) }
+                    choice(ScreenShareText.screen, colors: colors) { onChoice(.share(.screen)) }
+                }
+                choice(ScreenShareText.decline, colors: colors) { onChoice(.dismiss) }
+            }
+            Text("Ikago asks every time. The site sees only what you pick.")
+                .font(.system(size: 11.5)).foregroundStyle(colors.secondary)
+        }
+        .padding(ModalMetrics.padding)
+        .frame(width: 360)
+        .modalSurface(colors)
+        .foregroundStyle(colors.text)
+        .environment(\.colorScheme, colors.isDark ? .dark : .light)
+        .onExitCommand { onChoice(.dismiss) }
+    }
+
+    private var permission: some View {
+        let colors = state.palette.card
+        return VStack(alignment: .leading, spacing: 14) {
             CardHeader(title: host, subtitle: "wants to \(item.kinds.phrase)", colors: colors, close: { onChoice(.dismiss) }, closeLabel: "Not Now") {
                 if let tab = state.tab(item.tabID) { FaviconView(tab: tab, size: 16) } else { CardSymbol(name: "globe", colors: colors) }
             }

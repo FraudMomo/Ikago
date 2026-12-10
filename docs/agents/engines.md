@@ -90,6 +90,19 @@
   The bridge always answers (true), counts refused tries per host and realm, and cancels when the page is gone. The
   engines remember a sign-in for the session. Cancel shows the site's own 401 page (`.rejectProtectionSpace` on
   WebKit). `signinchecks:<base>`.
+- **Sharing the screen** (`getDisplayMedia`) asks through the same prompt on both engines but never saves the answer:
+  `PermissionRequest.screenShare` (kind `.screen`, not in the catalog) is answered with `ScreenShareSource` (window or
+  screen) or nil, and only the top frame's own site may ask. The answer chooses the kind of macOS sharing picker and
+  the page gets only what is picked there. WebKit: the private `_webView:requestDisplayCapturePermissionFor…` delegate
+  method answers Deny 0, ScreenPrompt 1, WindowPrompt 2 (`ScreenShareSource.webKitDecision`) and WebKit opens its
+  ScreenCaptureKit picker; `WKPreferences._screenCaptureEnabled` is already on, and there is no picker preference to
+  set. Chromium: `IKCEFMediaRequest.resolveScreen:` allows `DESKTOP_VIDEO` (with `DESKTOP_AUDIO` only when the site
+  asked) and adds Ikago's private bit `1 << 30` for a window; the private CEF build opens `SCContentSharingPicker`
+  for that (`CEF/patches/screen-share-picker.patch`, with `UseSCContentSharingPicker` enabled in `IKCEFRuntime`).
+  **Screen sharing on Chromium needs that private CEF build:** stock CEF, given `DESKTOP_VIDEO`, shares the whole
+  desktop with no picker. A mix of devices and desktop capture is denied, and a plain `resolve:YES` on a screen
+  request denies. `screensharechecks:<base>` answers at the mapping layer (it never opens macOS's picker; the real
+  page is only ever given Don't Allow); `CEFCaptureChecks` covers the Chromium request.
 - **Printing.** ⌘P (File ▸ Print, the page menu, the command bar) opens Ikago's own Print card (`PrintPageSheet`, a
   sibling of Save Page), on both engines. `WebTab.exportPDF(PrintLayout)` makes the paginated PDF: Chromium prints it
   (`IKCEFPage.savePDF`: paper, landscape, 0.5 inch margins, scale, backgrounds; its own headers are off), WebKit cuts

@@ -208,6 +208,22 @@ extension WebKitTab: WKUIDelegate {
         if let delegate { delegate.webTab(self, requestsPermission: request) } else { request.resolve(.deny) }
     }
 
+    // SPI: WKUIDelegatePrivate. Sharing the screen (`getDisplayMedia`) has no public delegate method. The answer is the
+    // prompt's kind of picker (`WKDisplayCapturePermissionDecision`: Deny 0, ScreenPrompt 1, WindowPrompt 2); WebKit then
+    // opens macOS's own sharing picker. Without this method WebKit denies every request.
+    @objc(_webView:requestDisplayCapturePermissionForOrigin:initiatedByFrame:withSystemAudio:decisionHandler:)
+    func webView(_ webView: WKWebView, requestDisplayCapturePermissionFor origin: WKSecurityOrigin, initiatedBy frame: WKFrameInfo,
+                 withSystemAudio: Bool, decisionHandler: @escaping @MainActor @Sendable (Int) -> Void) {
+        let origin = "\(origin.protocol)://\(origin.host)\(origin.port > 0 ? ":\(origin.port)" : "")"
+        requestScreenShare(origin: origin, isMainFrame: frame.isMainFrame) { decisionHandler(ScreenShareSource.webKitDecision($0)) }
+    }
+
+    /// Only the top frame's own site may ask; the prompt answers with what to share, or nil.
+    func requestScreenShare(origin: String, isMainFrame: Bool, answer: @escaping @MainActor @Sendable (ScreenShareSource?) -> Void) {
+        guard isMainFrame, let delegate else { return answer(nil) }
+        delegate.webTab(self, requestsPermission: PermissionRequest.screenShare(origin: origin, answer: answer))
+    }
+
     /// Location goes through the same prompt as every other permission (public from macOS 27; before it, WebKit denies).
     /// Only the top frame's own site may ask.
     @available(macOS 27.0, *)

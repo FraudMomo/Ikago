@@ -9,6 +9,7 @@ feature off instead of crashing. Mark new uses `// SPI:` and add them here.
 | `WKWebView._inspector` (`show`, `close`, `isVisible`) | `WebTab` | the docked Web Inspector (⌥⌘I) |
 | `WKHTTPCookieStore._flushCookiesToDiskWithCompletionHandler:` | `WebProfiles.flushCookies` | write cookies before quit; no public flush |
 | `WKUIDelegatePrivate` `_webView:saveDataToFile:…` | `WebTab+Delegates` | the PDF viewer's download button |
+| `WKUIDelegatePrivate` `_webView:requestDisplayCapturePermissionForOrigin:initiatedByFrame:withSystemAudio:decisionHandler:` | `WebTab+Delegates` | sharing the screen (`getDisplayMedia`): the answer (Deny 0, ScreenPrompt 1, WindowPrompt 2) opens macOS's picker; without the method WebKit denies every request |
 | Edit ▸ AutoFill ▸ Passwords… (`_handleInsertFromPasswordsCommand:`) | `PasswordAutoFill.swift` | Apple Passwords' panel |
 | `responsibility_get_pid_responsible_for_pid` | `PerformanceSampler` | find WebKit processes that belong to Ikago |
 | `WKWebView._isPlayingAudio` | `PlayingAudioObserver` | the tab's speaker for every kind of audio |

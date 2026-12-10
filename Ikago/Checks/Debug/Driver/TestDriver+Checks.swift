@@ -222,6 +222,7 @@ extension TestDriver {
         case "historychecks": await HistoryChecks.run(c)
         case "selectionpeekchecks": await SelectionPeekChecks.run(c)
         case "permissionchecks": await PermissionChecks.run(c)
+        case "screensharechecks": await ScreenShareChecks.run(c, base: arg)
         case "tabreorderingchecks": await TabReorderingChecks.run(c)
         case "essentialschecks": await EssentialsChecks.run(c)
         case "bookmarknavigationchecks": await BookmarkNavigationChecks.run(c)

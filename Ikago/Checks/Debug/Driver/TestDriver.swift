@@ -233,10 +233,16 @@ enum TestDriver {
             let level: BrowserMemoryPressure = arg == "critical" ? .critical : arg == "normal" ? .normal : .warning
             for window in [c] + BrowserWindows.others { await window.content.memoryManagement.reclaim(level) }
             print("IKTEST pressure \(arg) tabs=\(state.tabs.count) live=\(state.tabs.filter(\.hasLivePage).count) sleeping=\(state.tabs.filter(\.isHibernating).count)")
-        case "ask":  // <location|notifications>: the page asks; walks answer with permission:block|dismiss, never a macOS prompt
-            let request = arg == "notifications" ? "Notification.requestPermission()" : "navigator.geolocation.getCurrentPosition(() => {}, () => {})"
+        case "ask":  // <location|notifications|screen>: the page asks; walks answer with permission:block|dismiss, never a macOS prompt
+            let request = arg == "notifications" ? "Notification.requestPermission()"
+                : arg == "screen" ? "navigator.mediaDevices.getDisplayMedia({video: true}).catch(() => {})"
+                : "navigator.geolocation.getCurrentPosition(() => {}, () => {})"
             if let tab = c.activeController?.page as? CEFWebTab {
                 _ = try? await tab.devTools("Runtime.evaluate", ["expression": request, "userGesture": true])
+            } else if arg == "screen", let tab = c.activeController?.page as? WebKitTab {
+                // A background test run's page has no focus, and getDisplayMedia refuses such a page: ask as the delegate would.
+                let url = URL(string: tab.currentURL)
+                tab.requestScreenShare(origin: "\(url?.scheme ?? "http")://\(url?.host ?? "")", isMainFrame: true) { _ in }
             } else { _ = try? await c.activeController?.page?.callAsync("\(request); return true") }
         case "popup":  // <url>: the page opens a window; Chromium with a click's activation, WebKit's blocker without one
             let open = "window.open(\(String(reflecting: arg))) !== null"

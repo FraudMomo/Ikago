@@ -434,9 +434,11 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate {
         guard !permissionQueue.isEmpty else { return }
         let entry = permissionQueue.removeFirst()
         state.applyPermission(choice, kinds: entry.kinds, origin: entry.origin, tabID: entry.tab.tab.id)
-        let decision: PermissionRequest.Decision
-        if case .allow = choice { decision = .allow } else { decision = .deny }
-        entry.requests.forEach { $0.resolve(decision) }
+        switch choice {
+        case .allow: entry.requests.forEach { $0.resolve(.allow) }
+        case .share(let source): entry.requests.forEach { $0.resolve(sharing: source) }
+        case .block, .dismiss: entry.requests.forEach { $0.resolve(.deny) }
+        }
         withAnimation(.ikagoQuick) { chrome.permissionPrompt = nil }
         // A queued request the answer now covers (the same site in another tab, allowed for good) needs no prompt.
         permissionQueue.removeAll { pending in
@@ -515,6 +517,16 @@ extension BrowserWindowController: TabHost {
     }
 
     func tabController(_ tab: TabController, requestsPermission request: PermissionRequest) {
+        // Sharing the screen is asked every time, on its own prompt: nothing remembered answers it, and it never joins
+        // another request's prompt (or has one join it).
+        if request.kinds.contains(.screen) {
+            request.onInvalidated = { [weak self, weak tab] in
+                if let tab { self?.discardPermissions(for: tab) }
+            }
+            permissionQueue.append(PendingPermission(tab: tab, origin: request.origin, kinds: .screen, requests: [request]))
+            presentNextPermission()
+            return
+        }
         // The site card lists what a site has asked for, whatever the answer.
         state.noteRequested(request.kinds, origin: request.origin)
         if let remembered = state.rememberedDecision(origin: request.origin, kinds: request.kinds, tabID: tab.tab.id) {
@@ -525,7 +537,7 @@ extension BrowserWindowController: TabHost {
         }
         // The same tab and site already waiting: one prompt answers both (sites often ask again, or for the camera and
         // then the microphone). The prompt on screen widens to what both asked for.
-        if let index = permissionQueue.firstIndex(where: { $0.tab === tab && $0.origin == request.origin }) {
+        if let index = permissionQueue.firstIndex(where: { $0.tab === tab && $0.origin == request.origin && !$0.kinds.contains(.screen) }) {
             permissionQueue[index].requests.append(request)
             permissionQueue[index].kinds.formUnion(request.kinds)
             if index == 0, chrome.permissionPrompt != nil { chrome.permissionPrompt?.kinds = permissionQueue[0].kinds }
