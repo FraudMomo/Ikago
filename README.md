@@ -64,7 +64,7 @@ python3 scripts/build.py
 open build/Ikago.app
 ```
 
-The first build downloads and verifies the pinned CEF SDK. Run `scripts/install.sh` to build and install into `/Applications`.
+The first build downloads and verifies the pinned CEF SDK. Released builds use Ikago's own CEF, built from unforked Chromium by `scripts/build_cef.py` with a few small patches (`CEF/patches/`) so Chromium tabs play H.264, HEVC and AAC through the Mac's own decoders. Building it takes a few hours and about 100 GB, and isn't needed to work on Ikago. Run `scripts/install.sh` to build and install into `/Applications`.
 
 [Contributing](CONTRIBUTING.md) · [Architecture](AGENTS.md) · [Security](SECURITY.md) · [Privacy](PRIVACY.md)
 
