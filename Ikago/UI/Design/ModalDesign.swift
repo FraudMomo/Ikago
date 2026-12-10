@@ -99,18 +99,12 @@ private struct ModalSurface: ViewModifier {
     }
 
     /// Liquid Glass at Everywhere (genuine optical refraction and Apple's glass rim, tinted enough to stay crisp and
-    /// weighty over busy pages); heavy native `.thickMaterial` frost below Everywhere; solid only under Reduce Transparency.
+    /// weighty over busy pages); solid with a crisp dual-rim bezel below Everywhere or under Reduce Transparency.
     @ViewBuilder private func surfaced(_ content: Content, shape: RoundedRectangle, isGlass: Bool) -> some View {
-        if reduceTransparency {
-            content.background(shape.fill(ModalMetrics.card(colors)))
-        } else if isGlass {
+        if isGlass {
             content.glassEffect(.regular.tint(ModalMetrics.card(colors).opacity(colors.isDark ? 0.48 : 0.58)), in: shape)
         } else {
-            content.background {
-                shape.fill(.thickMaterial)
-                    .environment(\.colorScheme, colors.isDark ? .dark : .light)
-                    .overlay(shape.fill(ModalMetrics.card(colors).opacity(colors.isDark ? 0.55 : 0.68)))
-            }
+            content.background(shape.fill(ModalMetrics.card(colors)))
         }
     }
 }
