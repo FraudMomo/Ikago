@@ -107,7 +107,6 @@ extension TestDriver {
                 _ = await state.applyImport(BrowserImportData(tabs: tabs), selection: ImportSelection(), to: state.activeSpaceID)
             } catch { print("IKTEST groupdemo FAIL \(error)") }
         case "importchecks": await BrowserImportChecks.run(c)
-        case "mediaparserchecks": MediaParserChecks.run(iterations: Int(arg) ?? 4000)
         case "homephotochecks": await HomePhotoChecks.run(base: arg)
         case "homegreetingchecks": HomeGreetingChecks.run(c)
         case "linkstatuschecks": await LinkStatusChecks.run(c)

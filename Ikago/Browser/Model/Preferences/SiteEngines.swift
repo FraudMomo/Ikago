@@ -85,11 +85,11 @@ struct SiteEngineList: Identifiable, Sendable {
     /// (Settings ▸ Engine by Site ▸ Your Sites, or a site's card) cover the rest.
     static let all: [SiteEngineList] = [
         SiteEngineList(id: "social", title: "Social", symbol: "bubble.left.and.bubble.right", suggested: .webkit,
-                       reason: "Their videos use H.264, which Chromium here can’t play.",
+                       reason: "Apple Passwords fill here.",
                        sites: ["x.com", "twitter.com", "instagram.com", "facebook.com", "threads.com", "threads.net", "tiktok.com",
                                "linkedin.com", "reddit.com", "bsky.app", "pinterest.com", "tumblr.com", "snapchat.com", "mastodon.social"]),
         SiteEngineList(id: "video", title: "Movies & TV", symbol: "film", suggested: .webkit,
-                       reason: "Protected video (DRM) and H.264 streams play only in WebKit.",
+                       reason: "Protected video (DRM) plays only in WebKit.",
                        sites: ["youtube.com", "youtu.be", "netflix.com", "primevideo.com", "disneyplus.com", "max.com", "hbomax.com",
                                "hulu.com", "tv.apple.com", "paramountplus.com", "peacocktv.com", "crunchyroll.com", "twitch.tv",
                                "vimeo.com", "dailymotion.com", "plex.tv", "mubi.com", "dazn.com", "skyshowtime.com", "viaplay.com",

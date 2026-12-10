@@ -36,19 +36,17 @@ extension CEFWebTab {
 
     func updatePlayback(_ reports: [[String: Any]]) {
         lastMediaReports = reports
-        let states = reports.map(MediaPlaybackState.init) + [nativeVideo.playback]
+        let states = reports.map(MediaPlaybackState.init)
         var next = states.first { $0.available && $0.playing } ?? states.first { $0.available } ?? MediaPlaybackState()
         next.hasVideo = states.contains { $0.available && $0.hasVideo }
         if playback != next { playback = next; delegate?.webTab(self, didChangePlayback: playback) }
-        let audible = (reports.contains { $0["audible"] as? Bool == true } || nativeVideo.isAudible) && !isMuted
+        let audible = reports.contains { $0["audible"] as? Bool == true } && !isMuted
         if isAudible != audible { isAudible = audible; reportMedia() }
     }
 
     func pictureInPicture() async throws {
         if floatingVideo.isActive { floatingVideo.end(); return }
-        if nativeVideo.pictureInPicture(page: self) { return }
         if try await floatVideo() { return }
-        // A video Chromium can't play itself (H.264 files): AVKit's player, for direct addresses.
         // CEF stays embedded; never create a Chromium-owned PiP window.
         let reports = try await devTools("Page.getFrameTree", [:])
         guard let tree = reports["frameTree"] as? [String: Any] else { throw MediaPictureInPicture.Issue.noVideo }
@@ -107,7 +105,6 @@ extension CEFWebTab {
 
     func controlMedia(_ action: MediaPlaybackAction) async {
         let generation = documentGeneration
-        nativeVideo.control(action)
         let reports = await mediaFrames(action: action)
         guard generation == documentGeneration, !isTornDown else { return }
         updatePlayback(reports)

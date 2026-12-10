@@ -20,9 +20,18 @@
   follow: `EngineCookieSync` copies a site's cookies to its new engine.
 - **Appearance.** Chromium pages follow Ikago's light/dark mode through `NSApp.appearance` (`ChromiumAppearance`).
   macOS's own mode comes from `SystemAppearance`.
-- **Media.** Chromium here can't decode H.264, AAC or DRM video. On X, `MediaTranslationShim` (X's page world) reroutes
-  Media Source appends to `IKCEFMediaBridge`, and `MediaTranslator` turns them into AV1 and FLAC (VideoToolbox,
-  SVT-AV1, AudioToolbox). `NativeVideoOverlay` plays with AVFoundation when that fails. DRM sites belong on WebKit.
+- **Media.** Ikago always ships its own CEF (`scripts/build_cef.py`: unforked, pinned Chromium, patches in `CEF/patches/`).
+  It builds like Chrome's release: official, PGO with Google's profiles, ThinLTO, and `framework-link-optimization.patch`
+  links the framework at Chrome's `thinlto_optimize_max` (CEF's default link does no cross-module optimization: about
+  10% on Speedometer). Benchmark a copy of `cefclient.app`: launching it from the build folder can hang.
+  It decodes H.264, HEVC and AAC through macOS (VideoToolbox, AudioToolbox): FFmpeg keeps Chromium's branding, so no
+  software H.264/AAC decoder is compiled in (the script audits this). It installs to the main checkout's `.cef/private/`
+  with `cef-private.json`; `fetch_cef.py` copies it into `.cef/distribution` only when its Chromium equals
+  `CEF/cef-lock.json`'s and the `ikago-codecs.json` marker is there (otherwise it warns and downloads the stock CEF for
+  development, and never deletes the private build). `release.py` refuses to publish without that marker. Pages play
+  their own video; Ikago rewrites no media and adds no fallback player. DRM video still belongs on WebKit, and
+  `UnplayableMedia` reports it. `CEFCodecChecks` (in `run_chromium_checks.py`) plays an H.264 + AAC MP4 written at check
+  time, as a file and through Media Source.
 - **Site lists** (`SiteEngineList.all`): ids are saved in preferences, so never rename or reuse one; a new list is just
   unset. A host is registrable and appears in one list only (`siteenginelistchecks`). Settings ▸ Engine by Site shows
   each list open to its sites; favicons come from the cache only, because listing sites must never contact them,
@@ -34,7 +43,7 @@
   script (Chromium only) reports `{mediaProblem}` once per kind per frame, `CEFWebTab` once per document, and
   `TabController` turns it into a per-window suggestion for the top site (frames count toward it). It never switches
   anything: Open Once moves one tab (`EngineCookieSync.siteOpensOnce` first), Always is a site rule, the card's ×
-  (always shown) is saved in `siteSuggestionsOff` (private windows remember nothing; `hide` is for the window). It skips X, popups,
+  (always shown) is saved in `siteSuggestionsOff` (private windows remember nothing; `hide` is for the window). It skips popups
   and web apps. A Chromium rule doesn't silence it: a site the person switched to Chromium by hand (the site card, a list) is where its video then fails, and the tab that follows the rule reports like any Chromium page. A WebKit rule never reaches it (the page isn't on Chromium). Limits: a direct 404 media file also errors with
   code 4; a stalled H.264 stream that never errors is not detected. `enginesuggestionchecks` runs the real flow against
   `scripts/fixtures/media-problem.html` (Chromium launch).
@@ -124,10 +133,9 @@
 - **Decision handlers run exactly once,** or WebKit raises. Permission handlers go through `PermissionRequest`.
 - **Extensions load before tabs exist.** `webExtensionController` is read when a web view is created.
 - **KVO on `WKWebView`** fires on the main thread; observers use `MainActor.assumeIsolated`.
-- **No document-start scripts on Chromium** unless needed (X's media shim): registering one stalls Back through a
+- **No document-start scripts on Chromium** unless needed: registering one stalls Back through a
   restored tab's history.
 - **Never enable DevTools' `Runtime` domain** on pages: pages can detect it.
-- **Media bytes are hostile.** `MP4Reader` checks every number before use; run `mediaparserchecks` after changing it.
 - **Audio.** Both engines play their own audio. Never route WebKit media through Web Audio (cross-origin media goes
   silent), and don't install a `CefAudioHandler`.
 - **`buttonNumber`** in `WKNavigationAction` is a mask (middle = 4), unlike AppKit (middle = 2).

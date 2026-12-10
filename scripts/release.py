@@ -9,9 +9,11 @@
   python3 scripts/release.py --export-update-key FILE / --import-update-key FILE   move the update key between Macs
 
 Needs, once per Mac: a "Developer ID Application" certificate, notarization credentials saved with
-`xcrun notarytool store-credentials ikago-notary`, and the update signing key in the login keychain. On GitHub
-Actions (`release_chromium.py`) the same come from the environment: IKAGO_NOTARY_KEY (an App Store Connect API key
-file) with IKAGO_NOTARY_KEY_ID and IKAGO_NOTARY_ISSUER, and IKAGO_UPDATE_KEY_FILE (the exported update key).
+`xcrun notarytool store-credentials ikago-notary`, and the update signing key in the login keychain. The automatic
+Chromium releases (`release_chromium.py`) run on this Mac and use the same.
+
+Publishing also needs Ikago's own CEF (`build_cef.py`, then `fetch_cef.py`): a release never ships without the
+platform codecs.
 
 A feature release refuses to publish while a newer stable Chromium is out: users would otherwise get an older
 Chromium than the automatic security releases gave them. Update it first (`chromium_lock.py --bump`).
@@ -33,10 +35,9 @@ ROOT = Path(__file__).resolve().parents[1]
 CONFIG_FILE = ROOT/'scripts/release.json'
 BUILDS = ROOT/'BUILDS.md'
 UNRELEASED = '## Unreleased'
+CODECS_MARKER = 'ikago-codecs.json'  # build_cef.py's mark of a CEF with the platform codecs
 CONFIG = json.loads(CONFIG_FILE.read_text())
 SPARKLE_BIN = ROOT/'.sparkle/Sparkle/bin'
-NOTARY_KEY = os.environ.get('IKAGO_NOTARY_KEY')
-UPDATE_KEY_FILE = os.environ.get('IKAGO_UPDATE_KEY_FILE')
 sys.path.insert(0, str(ROOT/'scripts'))
 import chromium_lock  # noqa: E402
 OUT = ROOT/'out/release'
@@ -59,20 +60,16 @@ def quiet(*command):
 # MARK: Credentials
 
 def notary_auth():
-    """An App Store Connect API key on GitHub Actions, the saved keychain profile on a Mac."""
-    if NOTARY_KEY:
-        return ['--key', NOTARY_KEY, '--key-id', os.environ['IKAGO_NOTARY_KEY_ID'], '--issuer', os.environ['IKAGO_NOTARY_ISSUER']]
+    """The notarization credentials saved in the login keychain."""
     return ['--keychain-profile', CONFIG['notaryProfile']]
 
 
 def update_key():
-    """How sign_update finds the private update key: a file on GitHub Actions, the login keychain on a Mac."""
-    return ['--ed-key-file', UPDATE_KEY_FILE] if UPDATE_KEY_FILE else ['--account', CONFIG['updateKeyAccount']]
+    """How sign_update finds the private update key: the login keychain."""
+    return ['--account', CONFIG['updateKeyAccount']]
 
 
 def public_update_key():
-    if UPDATE_KEY_FILE:
-        return quiet('swift', ROOT/'scripts/update_public_key.swift', UPDATE_KEY_FILE).stdout.strip()
     return quiet(SPARKLE_BIN/'generate_keys', '--account', CONFIG['updateKeyAccount'], '-p').stdout.strip()
 
 
@@ -107,6 +104,9 @@ def problems(publish, tag_only=False, older_chromium=False):
     if publish:
         if quiet('gh', 'auth', 'status').returncode:
             found.append('The GitHub CLI isn\'t signed in. Run: gh auth login')
+        if not (ROOT/'.cef/distribution'/CODECS_MARKER).exists():
+            found.append(f'.cef/distribution is the stock CEF (no {CODECS_MARKER}): the release would ship without the '
+                         'platform codecs. Build Ikago\'s own: python3 scripts/build_cef.py, then scripts/fetch_cef.py.')
     return found
 
 

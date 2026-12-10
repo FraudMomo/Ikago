@@ -95,7 +95,7 @@ enum ParserFuzzChecks {
         print("IKTEST parserfuzz PASS page ranges past every integer type don't end Ikago")
 
         var alive = 0
-        var rng = MediaParserChecks.SeededRandom(seed: 0x1CA61)
+        var rng = SeededRandom(seed: 0x1CA61)
         for index in 0..<iterations {
             let (name, seed) = files[index % files.count]
             let url = folder.appending(path: "\(index % 4)-\(name)")
@@ -148,8 +148,18 @@ enum ParserFuzzChecks {
         print("IKTEST parserfuzzchecks \(seedsParse ? "PASS" : "FAIL")")
     }
 
-    /// Flipped bytes, truncation, and huge values: the same corruptions as `MediaParserChecks`.
-    static func mutate(_ data: Data, _ rng: inout MediaParserChecks.SeededRandom) -> Data {
+    /// xorshift64*, so a failing corruption replays exactly.
+    struct SeededRandom {
+        var state: UInt64
+        init(seed: UInt64) { state = seed == 0 ? 1 : seed }
+        mutating func next() -> UInt64 {
+            state ^= state >> 12; state ^= state << 25; state ^= state >> 27
+            return state &* 0x2545_F491_4F6C_DD1D
+        }
+    }
+
+    /// Flipped bytes, truncation, and huge values.
+    static func mutate(_ data: Data, _ rng: inout SeededRandom) -> Data {
         var bytes = [UInt8](data)
         guard bytes.count > 8 else { return data }
         switch rng.next() % 4 {
@@ -160,7 +170,7 @@ enum ParserFuzzChecks {
             for offset in 0..<4 { bytes[at + offset] = offset == 3 ? UInt8(truncatingIfNeeded: rng.next()) : 0xFF }
         default:
             let at = Int(rng.next() % UInt64(bytes.count - 8))
-            bytes.replaceSubrange(at..<at + 8, with: MediaParserChecks.Fixture.be64(rng.next()))
+            bytes.replaceSubrange(at..<at + 8, with: withUnsafeBytes(of: rng.next().bigEndian) { Array($0) })
         }
         return Data(bytes)
     }

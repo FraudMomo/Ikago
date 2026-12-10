@@ -68,8 +68,7 @@ enum MediaPlaybackScript {
           available: media.length > 0, playing: media.some(playing),
           hasVideo: media.some(m => m.tagName === 'VIDEO'),
           canGoNext: media.length > 0 && !!next(), title: meta?.title || document.title,
-          artist: meta?.artist || '', artwork: art,
-          unsupportedVideo: all.some(m => m.tagName === 'VIDEO' && !!m.error)};
+          artist: meta?.artist || '', artwork: art};
       };
       const mute = value => {
         tabMuted = value;

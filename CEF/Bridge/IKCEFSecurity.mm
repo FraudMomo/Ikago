@@ -1,7 +1,6 @@
 #import "IKCEFSecurity.h"
 #import "IKCEFPageInternal.h"
 #include "IKCEFSecurityInternal.h"
-#include "IKCEFMediaBridgeInternal.h"
 #include "include/cef_parser.h"
 #include "include/cef_resource_request_handler.h"
 #include <atomic>
@@ -161,7 +160,6 @@ class Handler final : public CefRequestContextHandler {
   CefRefPtr<CefResourceRequestHandler> GetResourceRequestHandler(CefRefPtr<CefBrowser>,
       CefRefPtr<CefFrame> frame, CefRefPtr<CefRequest> request, bool navigation, bool,
       const CefString& initiator, bool&) override {
-    if (auto media = IKCEFMediaRoute(request, initiator)) return media;
     CefURLParts parts;
     if (!CefParseURL(request->GetURL(), parts)) return nullptr;
     const auto scheme = CefString(&parts.scheme).ToString();

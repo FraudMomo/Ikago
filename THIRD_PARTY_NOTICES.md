@@ -14,9 +14,6 @@ following third-party components, each under its own license.
 
 ## Bundled and linked components
 
-- **SVT-AV1** ([`CEF/svtav1-lock.json`](CEF/svtav1-lock.json)) is statically linked for media
-  translation. It uses the BSD-3-Clause-Clear license with the Alliance for Open Media
-  royalty-free patent license.
 - **Sparkle** ([`CEF/sparkle-lock.json`](CEF/sparkle-lock.json)) installs updates in downloaded builds. It is
   distributed under the MIT License, with the notices for its bundled components in its license file.
 - **Public Suffix List** ([`Ikago/Resources/public_suffix_list.dat`](Ikago/Resources/public_suffix_list.dat))

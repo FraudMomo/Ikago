@@ -31,8 +31,8 @@ scripts/         build, package, install, release, Chromium updates, crash tools
 - Chromium checks: build `--flavor checks`, then `python3 scripts/run_chromium_checks.py`.
 - Agent tools: `python3 scripts/agent_eval.py --model <m> --tasks fixtures --repeat 2 --label <name>` runs real agents on
   fixture tasks and reports turns, tokens and result sizes (`--compare` diffs two runs).
-- Crashes: `scripts/crash_explore.py` walks random, replayable driver sequences. `parserfuzzchecks` and
-  `mediaparserchecks` fuzz the parsers of outside data.
+- Crashes: `scripts/crash_explore.py` walks random, replayable driver sequences. `parserfuzzchecks` fuzzes the parsers of
+  outside data.
 - Launch with `open -n`, never from a shell: a shell launch takes the terminal's macOS permissions and hides crashes.
 - Another session may be running Ikago or its checks at the same time. Use your own profile and don't kill other
   copies.
@@ -42,7 +42,8 @@ scripts/         build, package, install, release, Chromium updates, crash tools
 
 These protect people's data, their trust, and the app's stability. Everything else is your judgment.
 
-1. **Prebuilt CEF only.** Never fork or compile Chromium. Objective-C++ lives only in `CEF/Bridge/`.
+1. **Never fork Chromium.** CEF is prebuilt: Spotify's, or the private system-decoder build from
+   `scripts/build_cef.py`; the app build never compiles it. Objective-C++ lives only in `CEF/Bridge/`.
 2. **No Chromium windows on screen, ever, in tests too.** Ikago draws all UI. Chromium's service windows and pages
    (extensions, settings) stay hidden, pages it opens become Ikago tabs, and DevTools docks in the window
    (`ChromiumWindowGuard`, `DevToolsDock`). A web feature's prompt is Ikago's own popover or modal; Chromium's modal

@@ -1,0 +1,272 @@
+diff --git a/media/BUILD.gn b/media/BUILD.gn
+index e28543530b..15b052dafd 100644
+--- a/media/BUILD.gn
++++ b/media/BUILD.gn
+@@ -87,11 +87,9 @@ buildflag_header("media_buildflags") {
+   }
+ }
+ 
+-if (proprietary_codecs && media_use_ffmpeg) {
+-  assert(
+-      ffmpeg_branding != "Chromium",
+-      "proprietary codecs and ffmpeg_branding set to Chromium are incompatible")
+-}
++# Ikago: proprietary codecs with the Chromium FFmpeg branding demux and parse
++# H.264/AAC in Chromium and decode them only with the platform (VideoToolbox,
++# AudioToolbox), so the assert against this combination is lifted.
+ 
+ # Common configuration for targets in the media directory; these must not be
+ # exported since things like USE_NEON have different meanings elsewhere in the
+diff --git a/media/ffmpeg/ffmpeg_common.cc b/media/ffmpeg/ffmpeg_common.cc
+index e4c443001d..bbce022201 100644
+--- a/media/ffmpeg/ffmpeg_common.cc
++++ b/media/ffmpeg/ffmpeg_common.cc
+@@ -403,6 +403,13 @@ bool AVCodecContextToAudioDecoderConfig(const AVCodecContext* codec_context,
+ #else
+       NOTREACHED();
+ #endif
++    // Without an FFmpeg AAC decoder (platform decoding only), FFmpeg doesn't
++    // fill |sample_fmt| either; the platform decoder outputs planar float.
++    case AudioCodec::kAAC:
++      if (codec_context->sample_fmt == AV_SAMPLE_FMT_NONE) {
++        sample_format = kSampleFormatPlanarF32;
++      }
++      break;
+ #if BUILDFLAG(ENABLE_PLATFORM_MPEG_H_AUDIO)
+     case AudioCodec::kMpegHAudio:
+       channel_layout = CHANNEL_LAYOUT_BITSTREAM;
+@@ -480,6 +487,10 @@ bool AVCodecContextToAudioDecoderConfig(const AVCodecContext* codec_context,
+   }
+ #endif
+ 
++  if (codec_context->sample_fmt == AV_SAMPLE_FMT_NONE) {
++    return true;
++  }
++
+   // Verify that AudioConfig.bytes_per_channel was calculated correctly for
+   // codecs that have |sample_fmt| set by FFmpeg.
+   DCHECK_EQ(av_get_bytes_per_sample(codec_context->sample_fmt),
+diff --git a/media/filters/mac/audio_toolbox_audio_decoder.cc b/media/filters/mac/audio_toolbox_audio_decoder.cc
+index 03c8cf1b0e..2dc4ef2ec0 100644
+--- a/media/filters/mac/audio_toolbox_audio_decoder.cc
++++ b/media/filters/mac/audio_toolbox_audio_decoder.cc
+@@ -5,6 +5,7 @@
+ #include "media/filters/mac/audio_toolbox_audio_decoder.h"
+ 
+ #include <algorithm>
++#include <cmath>
+ #include <optional>
+ 
+ #include "base/apple/osstatus_logging.h"
+@@ -25,6 +26,7 @@
+ #include "media/base/status.h"
+ #include "media/base/timestamp_constants.h"
+ #include "media/formats/mp4/es_descriptor.h"
++#include "media/formats/mpeg/adts_constants.h"
+ #include "media/media_buildflags.h"
+ 
+ namespace media {
+@@ -40,9 +42,42 @@ bool CanUseAudioToolbox(const AudioDecoderConfig& config) {
+     return true;
+   }
+ #endif
+-  // We use AudioToolbox for decoding xHE-AAC content and that's available on
+-  // macOS 10.15 or higher.
+-  return config.profile() == AudioCodecProfile::kXHE_AAC;
++  // Ikago: every AAC profile decodes with AudioToolbox (xHE-AAC as USAC, the
++  // others as MPEG-4 AAC); Ikago has no AAC decoder of its own.
++  return config.codec() == AudioCodec::kAAC;
++}
++
++// The length of an ADTS header that starts |data| and frames exactly all of
++// it, or 0. MSE's MP4 parser prepends ADTS headers; AudioToolbox wants raw AAC.
++size_t AdtsHeaderSize(base::span<const uint8_t> data) {
++  if (data.size() < static_cast<size_t>(kADTSHeaderMinSize) || data[0] != 0xFF ||
++      (data[1] & 0xF6) != 0xF0) {
++    return 0;
++  }
++  const size_t header_size = static_cast<size_t>(
++      (data[1] & 0x01) ? kADTSHeaderSizeNoCrc : kADTSHeaderSizeWithCrc);
++  const size_t frame_size = ((data[3] & 0x03) << 11) | (data[4] << 3) |
++                            ((data[5] & 0xE0) >> 5);
++  return frame_size == data.size() && frame_size > header_size ? header_size
++                                                               : 0;
++}
++
++// A two-byte AudioSpecificConfig (AAC-LC) for configs without one, such as
++// WebCodecs without a description.
++std::vector<uint8_t> MinimalAudioSpecificConfig(
++    const AudioDecoderConfig& config) {
++  const auto match = std::ranges::find(kADTSFrequencyTable,
++                                        config.samples_per_second());
++  if (match == kADTSFrequencyTable.end() || config.channels() < 1 ||
++      config.channels() > 7) {
++    return {};
++  }
++  const uint8_t frequency_index =
++      static_cast<uint8_t>(match - kADTSFrequencyTable.begin());
++  const uint8_t channels = static_cast<uint8_t>(config.channels());
++  constexpr uint8_t kAacLc = 2;
++  return {static_cast<uint8_t>((kAacLc << 3) | (frequency_index >> 1)),
++          static_cast<uint8_t>(((frequency_index & 1) << 7) | (channels << 3))};
+ }
+ 
+ struct InputData {
+@@ -172,6 +207,10 @@ void AudioToolboxAudioDecoder::Decode(scoped_refptr<DecoderBuffer> buffer,
+     }
+     last_input_timestamp_ = buffer->timestamp();
+     input_data.packet.mDataByteSize = buffer->size();
++    if (const size_t adts = AdtsHeaderSize(base::span(*buffer))) {
++      input_data.packet.mStartOffset = adts;
++      input_data.packet.mDataByteSize -= adts;
++    }
+   }
+ 
+   // Must be filled in each time in case AudioConverterFillComplexBuffer()
+@@ -272,10 +311,20 @@ bool AudioToolboxAudioDecoder::CreateDecoder(const AudioDecoderConfig& config) {
+ 
+   switch (config.codec()) {
+     case AudioCodec::kAAC: {
+-      // Input is xHE-AAC / USAC.
+-      CHECK_EQ(config.profile(), AudioCodecProfile::kXHE_AAC);
+-      input_format.mFormatID = kAudioFormatMPEGD_USAC;
+-      magic_cookie = mp4::ESDescriptor::CreateEsds(config.extra_data());
++      // Input is xHE-AAC / USAC, or (Ikago) any other AAC profile as MPEG-4
++      // AAC. The format must be set before FormatInfo reads the cookie.
++      const bool usac = config.profile() == AudioCodecProfile::kXHE_AAC;
++      input_format.mFormatID =
++          usac ? kAudioFormatMPEGD_USAC : kAudioFormatMPEG4AAC;
++      auto asc = config.extra_data();
++      if (asc.empty() && !usac) {
++        asc = MinimalAudioSpecificConfig(config);
++      }
++      if (asc.empty()) {
++        MEDIA_LOG(ERROR, media_log_) << "AAC without an AudioSpecificConfig";
++        return false;
++      }
++      magic_cookie = mp4::ESDescriptor::CreateEsds(asc);
+ 
+       // Have macOS fill in the rest of the input_format for us.
+       UInt32 format_size = sizeof(input_format);
+@@ -312,6 +361,23 @@ bool AudioToolboxAudioDecoder::CreateDecoder(const AudioDecoderConfig& config) {
+       NOTREACHED() << "Unsupported codec: " << config.codec();
+   }
+ 
++  // Ikago: AAC other than xHE-AAC decodes at the config's rate and channels:
++  // HE-AAC's SBR doubles the core rate FormatInfo reports, and HE-AACv2's
++  // parametric stereo makes stereo of a mono core.
++  const bool plain_aac = config.codec() == AudioCodec::kAAC &&
++                         config.profile() != AudioCodecProfile::kXHE_AAC;
++  const Float64 output_rate =
++      plain_aac ? config.samples_per_second() : input_format.mSampleRate;
++  const UInt32 output_channels =
++      plain_aac ? config.channels() : input_format.mChannelsPerFrame;
++  if (output_rate <= 0 || output_channels < 1 || input_format.mSampleRate <= 0) {
++    MEDIA_LOG(ERROR, media_log_) << "Unsupported audio format";
++    return false;
++  }
++  // SBR content can come out as up to twice the frames of each packet.
++  const UInt32 output_frames = static_cast<UInt32>(std::ceil(
++      input_format.mFramesPerPacket * output_rate / input_format.mSampleRate));
++
+   // Output is float planar. The output format has some peculiarities in how
+   // `mFramesPerPacket` is calculated, so scope it to AudioConverterNew().
+   {
+@@ -322,9 +388,9 @@ bool AudioToolboxAudioDecoder::CreateDecoder(const AudioDecoderConfig& config) {
+     output_format.mFramesPerPacket = 1;
+     output_format.mBitsPerChannel = 32;
+ 
+-    // We don't want any channel or sample rate conversion.
+-    output_format.mSampleRate = input_format.mSampleRate;
+-    output_format.mChannelsPerFrame = input_format.mChannelsPerFrame;
++    // We don't want any channel or sample rate conversion beyond SBR and PS.
++    output_format.mSampleRate = output_rate;
++    output_format.mChannelsPerFrame = output_channels;
+ 
+     // Note: This is important to get right or AudioConverterNew will balk. For
+     // interleaved data, this value should be multiplied by the channel count.
+@@ -342,7 +408,7 @@ bool AudioToolboxAudioDecoder::CreateDecoder(const AudioDecoderConfig& config) {
+   }
+ 
+   auto channel_layout = CHANNEL_LAYOUT_UNSUPPORTED;
+-  if (static_cast<int>(input_format.mChannelsPerFrame) >
++  if (static_cast<int>(output_channels) >
+       kMaxConcurrentChannels) {
+     channel_layout = CHANNEL_LAYOUT_DISCRETE;
+   } else {
+@@ -375,7 +441,7 @@ bool AudioToolboxAudioDecoder::CreateDecoder(const AudioDecoderConfig& config) {
+                                            &channel_layout)) {
+       // If we couldn't find a matched layout, use the guess result and hope
+       // for the best.
+-      channel_layout = GuessChannelLayout(input_format.mChannelsPerFrame);
++      channel_layout = GuessChannelLayout(output_channels);
+     }
+ 
+     // Testing shows channel count mismatches between the magic cookie and the
+@@ -386,20 +452,20 @@ bool AudioToolboxAudioDecoder::CreateDecoder(const AudioDecoderConfig& config) {
+     // layout may be set to discrete by GuessChannelLayout() above.
+     if (channel_layout != CHANNEL_LAYOUT_DISCRETE) {
+       CHECK_EQ(ChannelLayoutToChannelCount(channel_layout),
+-               static_cast<int>(input_format.mChannelsPerFrame));
++               static_cast<int>(output_channels));
+     }
+   }
+ 
+   if (channel_layout != config.channel_layout()) {
+     MEDIA_LOG(INFO, media_log_)
+-        << "Audio config updated: channels: " << input_format.mChannelsPerFrame
++        << "Audio config updated: channels: " << output_channels
+         << ", channel layout: " << ChannelLayoutToString(channel_layout);
+   }
+ 
+   // Next, convert back this layout to an audio channel layout with the same
+   // channel order description. This let decoder output correct orders.
+   auto ordered_layout = ChannelLayoutToAudioChannelLayout(
+-      ChannelLayoutConfig(channel_layout, input_format.mChannelsPerFrame));
++      ChannelLayoutConfig(channel_layout, output_channels));
+   if (!ordered_layout) {
+     MEDIA_LOG(ERROR, media_log_) << "Failed to create audio channel layout.";
+     return false;
+@@ -424,7 +490,9 @@ bool AudioToolboxAudioDecoder::CreateDecoder(const AudioDecoderConfig& config) {
+           << "AudioConverterSetProperty() failed";
+       return false;
+     }
++  }
+ 
++  if (config.codec() == AudioCodec::kAAC && !plain_aac) {
+     // macOS doesn't provide a default target loudness. Use the value
+     // recommended by Fraunhofer. AC3/E-AC3 doesn't support set this,
+     // so limit this to xHE-AAC only.
+@@ -453,16 +521,14 @@ bool AudioToolboxAudioDecoder::CreateDecoder(const AudioDecoderConfig& config) {
+   }
+ 
+   discard_helper_ = std::make_unique<AudioDiscardHelper>(
+-      input_format.mSampleRate, config.codec_delay(), false);
++      output_rate, config.codec_delay(), false);
+   discard_helper_->Reset(config.codec_delay());
+ 
+   // Create staging structures we'll give to macOS for writing data into.
+-  output_bus_ = AudioBus::Create(input_format.mChannelsPerFrame,
+-                                 input_format.mFramesPerPacket);
++  output_bus_ = AudioBus::Create(output_channels, output_frames);
+ 
+   limiter_queue_ = std::make_unique<LimitingAudioQueue>(
+-      channel_layout, input_format.mSampleRate, input_format.mChannelsPerFrame,
+-      input_format.mFramesPerPacket);
++      channel_layout, output_rate, output_channels, output_frames);
+ 
+   // AudioBufferList is a strange variable length structure that by default only
+   // includes one buffer slot, so we need to construct our own multichannel one.
+diff --git a/media/mojo/services/gpu_mojo_media_client_mac.cc b/media/mojo/services/gpu_mojo_media_client_mac.cc
+index 1d1ec8a5db..dd6c7a1c33 100644
+--- a/media/mojo/services/gpu_mojo_media_client_mac.cc
++++ b/media/mojo/services/gpu_mojo_media_client_mac.cc
+@@ -33,6 +33,8 @@ class GpuMojoMediaClientMac final : public GpuMojoMediaClient {
+   GetPlatformSupportedAudioDecoderConfigs() final {
+     SupportedAudioDecoderConfigs audio_configs;
+     audio_configs.emplace_back(AudioCodec::kAAC, AudioCodecProfile::kXHE_AAC);
++    // Ikago: AAC-LC, HE-AAC and HE-AACv2 decode with AudioToolbox too.
++    audio_configs.emplace_back(AudioCodec::kAAC, AudioCodecProfile::kUnknown);
+ #if BUILDFLAG(ENABLE_PLATFORM_AC3_EAC3_AUDIO)
+     audio_configs.emplace_back(AudioCodec::kAC3, AudioCodecProfile::kUnknown);
+     audio_configs.emplace_back(AudioCodec::kEAC3, AudioCodecProfile::kUnknown);
