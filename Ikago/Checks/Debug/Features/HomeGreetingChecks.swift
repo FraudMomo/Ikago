@@ -33,8 +33,16 @@ enum HomeGreetingChecks {
               && IntegratedTextPrompt.confirmed("   ", placeholder: "", limit: 40, allowsEmpty: false) == nil,
               "the name editor trims, and an empty field answers empty when allowed")
         check(HomeGreeting.text(hour: 8, name: "Sam") == "Good morning, Sam" && HomeGreeting.text(hour: 14, name: "") == "Good afternoon"
-              && HomeGreeting.text(hour: 19, name: "Sam") == "Good evening, Sam" && HomeGreeting.text(hour: 2, name: "Sam") == "Hello, Sam",
+              && HomeGreeting.text(hour: 19, name: "Sam") == "Good evening, Sam" && HomeGreeting.text(hour: 23, name: "Sam") == "Good night, Sam"
+              && HomeGreeting.text(hour: 1, name: "Sam") == "Up late, Sam?" && HomeGreeting.text(hour: 3, name: "Sam") == "Still awake, Sam?",
               "the greeting follows the time of day")
+        var easterCal = Calendar(identifier: .gregorian)
+        easterCal.timeZone = TimeZone(identifier: "UTC")!
+        let wish = easterCal.date(from: DateComponents(year: 2026, month: 12, day: 10, hour: 11, minute: 11))!
+        let notFound = easterCal.date(from: DateComponents(year: 2026, month: 12, day: 10, hour: 4, minute: 4))!
+        check(HomeGreeting.text(date: wish, name: "Sam", calendar: easterCal) == "Make a wish, Sam"
+              && HomeGreeting.text(date: notFound, name: "Sam", calendar: easterCal) == "404: Sleep not found, Sam",
+              "time easter eggs appear on their minutes")
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!
         let morning = Date(timeIntervalSince1970: TimeInterval(1_800_000_000 - 1_800_000_000 % 86_400 + 3_600))

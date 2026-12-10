@@ -38,9 +38,13 @@ struct HomePage: View {
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: 40) {
                     VStack(spacing: 20) {
-                        if showsGreeting && !greetingBelow { HomeGreetingLine(colors: colors, name: HomeGreeting.name(for: state.browserPreferences)) }
+                        if showsGreeting && !greetingBelow {
+                            HomeGreetingLine(colors: colors, name: HomeGreeting.name(for: state.browserPreferences), onSaveName: saveGreetingName)
+                        }
                         search(colors).zIndex(1)
-                        if showsGreeting && greetingBelow { HomeGreetingLine(colors: colors, name: HomeGreeting.name(for: state.browserPreferences)) }
+                        if showsGreeting && greetingBelow {
+                            HomeGreetingLine(colors: colors, name: HomeGreeting.name(for: state.browserPreferences), onSaveName: saveGreetingName)
+                        }
                     }
                     .zIndex(1)
                     if hasSections {
@@ -124,6 +128,16 @@ struct HomePage: View {
     private var showsGreeting: Bool { state.browserPreferences.homeGreeting == true }
     private var greetingBelow: Bool { state.browserPreferences.homeGreetingBelow == true }
     private var showsQuote: Bool { state.browserPreferences.homeQuote == true }
+
+    private func saveGreetingName(_ typed: String) {
+        if typed.isEmpty {
+            state.browserPreferences.homeGreetingName = nil
+            state.browserPreferences.homeGreetingHidesName = true
+        } else {
+            state.browserPreferences.homeGreetingName = typed
+            state.browserPreferences.homeGreetingHidesName = nil
+        }
+    }
 
     /// The pages visited most, one per address, web pages only.
     private var frequent: [Visit] {
