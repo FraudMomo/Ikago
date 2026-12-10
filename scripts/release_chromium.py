@@ -375,13 +375,37 @@ def main_checkout():
     return Path(common).parent
 
 
-def launch_agent_plist(main=None, python=None):
+def build_launcher(main, python):
+    """Compiles and signs a tiny native executable named 'Ikago Chromium Release' so macOS Login Items & Extensions
+    displays it clearly by name (and Developer ID) instead of 'python3'."""
+    launcher = main/'out/Ikago Chromium Release'
+    launcher.parent.mkdir(parents=True, exist_ok=True)
+    source = main/'out/ikago-chromium-release-launcher.c'
+    esc = lambda s: s.replace('\\', '\\\\').replace('"', '\\"')
+    source.write_text(
+        '#include <unistd.h>\n'
+        'int main(void) {\n'
+        f'    char *argv[] = {{"{esc(python)}", "{esc(str(main/"scripts/release_chromium.py"))}", "--scheduled", NULL}};\n'
+        '    execv(argv[0], argv);\n'
+        '    return 1;\n'
+        '}\n'
+    )
+    subprocess.run(['cc', '-O2', str(source), '-o', str(launcher)], check=True)
+    source.unlink(missing_ok=True)
+    identities = subprocess.run(['security', 'find-identity', '-v', '-p', 'codesigning'], capture_output=True, text=True).stdout
+    match = re.search(r'"(Developer ID Application: [^"]+)"', identities)
+    if match:
+        subprocess.run(['codesign', '--force', '--sign', match.group(1), '--options', 'runtime', str(launcher)], check=True)
+    return launcher
+
+
+def launch_agent_plist(main=None, python=None, program=None):
     main = main or main_checkout()
+    args = [str(program)] if program else [python or sys.executable, str(main/'scripts/release_chromium.py'), '--scheduled']
     return plistlib.dumps({
         'Label': LABEL,
-        # Attributes the LaunchAgent to Ikago in System Settings ▸ General ▸ Login Items & Extensions, with an On/Off toggle.
         'AssociatedBundleIdentifiers': ['app.ikago.browser'],
-        'ProgramArguments': [python or sys.executable, str(main/'scripts/release_chromium.py'), '--scheduled'],
+        'ProgramArguments': args,
         'WorkingDirectory': str(main),
         'StartCalendarInterval': SCHEDULE,
         # launchd's own PATH has no gh, cmake, ninja or Homebrew; use the one the person installed from.
@@ -403,21 +427,23 @@ def launchctl(*args):
 def install_schedule():
     main = main_checkout()
     (main/'out/chromium-release-logs').mkdir(parents=True, exist_ok=True)
+    launcher = build_launcher(main, sys.executable)
     path = agent_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(launch_agent_plist(main))
+    path.write_bytes(launch_agent_plist(main, program=launcher))
     domain = f'gui/{os.getuid()}'
     launchctl('bootout', f'{domain}/{LABEL}')  # replaces an older copy; fails harmlessly when none is loaded
     result = launchctl('bootstrap', domain, str(path))
     if result.returncode:
         raise SystemExit(f'launchctl bootstrap failed: {result.stderr.strip()}')
     print(f'Scheduled: daily at {SCHEDULE["Hour"]:02d}:{SCHEDULE["Minute"]:02d}, from {main}. Plist: {path}')
-    print('Manage it in System Settings ▸ General ▸ Login Items & Extensions (under Ikago).')
+    print('Manage it in System Settings ▸ General ▸ Login Items & Extensions (under "Ikago Chromium Release").')
 
 
 def remove_schedule():
     launchctl('bootout', f'gui/{os.getuid()}/{LABEL}')
     agent_path().unlink(missing_ok=True)
+    (main_checkout()/'out/Ikago Chromium Release').unlink(missing_ok=True)
     print('The daily Chromium release schedule is removed.')
 
 
