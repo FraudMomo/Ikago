@@ -379,6 +379,8 @@ def launch_agent_plist(main=None, python=None):
     main = main or main_checkout()
     return plistlib.dumps({
         'Label': LABEL,
+        # Attributes the LaunchAgent to Ikago in System Settings ▸ General ▸ Login Items & Extensions, with an On/Off toggle.
+        'AssociatedBundleIdentifiers': ['app.ikago.browser'],
         'ProgramArguments': [python or sys.executable, str(main/'scripts/release_chromium.py'), '--scheduled'],
         'WorkingDirectory': str(main),
         'StartCalendarInterval': SCHEDULE,
@@ -410,6 +412,7 @@ def install_schedule():
     if result.returncode:
         raise SystemExit(f'launchctl bootstrap failed: {result.stderr.strip()}')
     print(f'Scheduled: daily at {SCHEDULE["Hour"]:02d}:{SCHEDULE["Minute"]:02d}, from {main}. Plist: {path}')
+    print('Manage it in System Settings ▸ General ▸ Login Items & Extensions (under Ikago).')
 
 
 def remove_schedule():
