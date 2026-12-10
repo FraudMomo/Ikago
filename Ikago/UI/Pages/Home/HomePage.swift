@@ -17,6 +17,8 @@ struct HomePage: View {
     @State private var imageVersion = 0
     /// Moving bookmarks and folders around the grid.
     @State private var reorder = BookmarkReorder(layout: .grid)
+    /// Whether the interactive Customize Home panel is open in the corner.
+    @State private var showCustomize = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -61,7 +63,28 @@ struct HomePage: View {
             }
             .dragAutoscroll(reorder.autoscroll)
             .environment(\.homeFrost, frost)
-            .overlay(alignment: .bottomTrailing) { customize(colors).padding(16).environment(\.homeFrost, frost) }
+            .overlay(alignment: .bottomTrailing) {
+                customizeButton(colors).padding(16).environment(\.homeFrost, frost)
+            }
+            .overlay {
+                if showCustomize {
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            withAnimation(reduceMotion ? nil : .ikagoQuick) { showCustomize = false }
+                        }
+                }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if showCustomize {
+                    HomeCustomizeCard(state: state, pageColors: colors, imageVersion: $imageVersion) {
+                        withAnimation(reduceMotion ? nil : .ikagoQuick) { showCustomize = false }
+                    }
+                    .padding(.trailing, 16)
+                    .padding(.bottom, 58)
+                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottomTrailing)))
+                }
+            }
             .overlay(alignment: .bottom) {
                 // Clear of the photo's credit on the left and Customize on the right.
                 if showsQuote, geometry.size.width > 520 {
@@ -88,6 +111,10 @@ struct HomePage: View {
         .onAppear { if !state.isPrivate { HomePhoto.shared.attach() } }
         .onDisappear { if !state.isPrivate { HomePhoto.shared.detach() } }
         .task(id: photoOn) { if photoOn { HomePhoto.shared.update(enabled: true, mayFetch: !state.isPrivate) } }
+        .onReceive(NotificationCenter.default.publisher(for: .ikagoHomeCustomize)) { note in
+            let next = (note.object as? Bool) ?? !showCustomize
+            withAnimation(reduceMotion ? nil : .ikagoQuick) { showCustomize = next }
+        }
     }
 
     private var photoOn: Bool { state.browserPreferences.homePhoto == true }
@@ -96,34 +123,7 @@ struct HomePage: View {
     private var hasSections: Bool { showsFavorites || (showsFrequent && !frequent.isEmpty) }
     private var showsGreeting: Bool { state.browserPreferences.homeGreeting == true }
     private var greetingBelow: Bool { state.browserPreferences.homeGreetingBelow == true }
-    private var customGreetingName: String { state.browserPreferences.homeGreetingName ?? "" }
     private var showsQuote: Bool { state.browserPreferences.homeQuote == true }
-
-    private enum GreetingNameChoice: Hashable { case mac, custom, none }
-
-    /// What the greeting's name is now: none, the one typed (an empty one counts as the Mac's), or the Mac's.
-    private var greetingNameChoice: GreetingNameChoice {
-        if state.browserPreferences.homeGreetingHidesName == true { return .none }
-        return customGreetingName.isEmpty ? .mac : .custom
-    }
-
-    private func greetingName(_ choice: GreetingNameChoice) -> Binding<Bool> {
-        Binding(get: { greetingNameChoice == choice }, set: { _ in chooseGreetingName(choice) })
-    }
-
-    private func chooseGreetingName(_ choice: GreetingNameChoice) {
-        switch choice {
-        case .mac:
-            state.browserPreferences.homeGreetingName = nil
-            state.browserPreferences.homeGreetingHidesName = nil
-        case .none:
-            state.browserPreferences.homeGreetingName = nil
-            state.browserPreferences.homeGreetingHidesName = true
-        case .custom:
-            guard let window = (commands as? BrowserWindowController)?.window else { return }
-            Task { await HomeGreeting.askName(in: window, state: state) }
-        }
-    }
 
     /// The pages visited most, one per address, web pages only.
     private var frequent: [Visit] {
@@ -298,105 +298,15 @@ struct HomePage: View {
         return prefs.homeBackgroundColor
     }
 
-    /// Anything other than the page colour behind Ikago Home.
-    private var customBackground: Bool {
-        let prefs = state.browserPreferences
-        return prefs.homeBackgroundImage == true || prefs.homeBackgroundColor != nil || prefs.homeBackgroundPreset != nil || photoOn
-    }
-
-    /// What lies behind Ikago Home, as the backdrop picks it: the photo, then a preset, the person's image, a colour.
-    private enum BackgroundChoice: Equatable { case photo, preset(HomeBackground.Preset), image, color, plain }
-
-    private var background: BackgroundChoice {
-        let prefs = state.browserPreferences
-        if photoOn { return .photo }
-        if let preset = prefs.homeBackgroundPreset.flatMap(HomeBackground.Preset.init(rawValue:)) { return .preset(preset) }
-        if prefs.homeBackgroundImage == true { return .image }
-        return prefs.homeBackgroundColor != nil ? .color : .plain
-    }
-
-    /// A menu row checked while `choice` is the background; choosing it again (Color…, Image…) runs `choose` too.
-    private func chosen(_ choice: BackgroundChoice, _ choose: @escaping () -> Void) -> Binding<Bool> {
-        Binding(get: { background == choice }, set: { _ in choose() })
-    }
-
-    /// Clears every background, so the one chosen next is the only one. The person's image file stays for Image….
-    private func clearBackground(keepingImage: Bool = false) {
-        if photoOn { HomePhoto.shared.setEnabled(false, in: state) }
-        state.browserPreferences.homeBackgroundPreset = nil
-        state.browserPreferences.homeBackgroundColor = nil
-        if !keepingImage { state.browserPreferences.homeBackgroundImage = nil }
-    }
-
-    /// Customize, quietly in the page's corner: the background, the sections, and what new tabs open.
-    private func customize(_ colors: Palette) -> some View {
-        Menu {
-            // One background at a time, so one checkmark.
-            Section("Background") {
-                ForEach(HomeBackground.Preset.allCases) { preset in
-                    Toggle(preset.name, isOn: chosen(.preset(preset)) {
-                        clearBackground()
-                        state.browserPreferences.homeBackgroundPreset = preset.rawValue
-                    })
-                }
-                Toggle("Photo of the Day", isOn: chosen(.photo) {
-                    clearBackground()
-                    HomePhoto.shared.setEnabled(true, in: state)
-                })
-                Toggle("Color…", isOn: chosen(.color) {
-                    SystemColorPanel.shared.show(current: state.browserPreferences.homeBackgroundColor.map { Color(hex: $0) }
-                                               ?? colors.pageBackground) { color in
-                        clearBackground()
-                        state.browserPreferences.homeBackgroundColor = color.hexValue
-                    }
-                })
-                Toggle("Image…", isOn: chosen(.image) {
-                    if HomeBackground.choose() {
-                        clearBackground(keepingImage: true)
-                        state.browserPreferences.homeBackgroundImage = true
-                        imageVersion += 1
-                    }
-                })
-                Toggle("Plain", isOn: chosen(.plain) {
-                    clearBackground()
-                    HomeBackground.remove()
-                    imageVersion += 1
-                })
-                Divider()
-                Toggle("Blur", isOn: Binding(get: { state.browserPreferences.homeBackgroundBlur == true },
-                                             set: { state.browserPreferences.homeBackgroundBlur = $0 ? true : nil }))
-                    .disabled(!customBackground)
-            }
-            Section("Show") {
-                Toggle("Favorites", isOn: Binding(get: { showsFavorites },
-                                                  set: { state.browserPreferences.homeShowsFavorites = $0 ? nil : false }))
-                Toggle("Frequently Visited", isOn: Binding(get: { showsFrequent },
-                                                           set: { state.browserPreferences.homeShowsFrequent = $0 ? nil : false }))
-                Toggle("Greeting", isOn: Binding(get: { showsGreeting }, set: { state.browserPreferences.homeGreeting = $0 ? true : nil }))
-                if showsGreeting {
-                    // Toggles, so choosing Change Name… again opens the editor again; one checkmark.
-                    Menu("Greeting Name") {
-                        Toggle(HomeGreeting.firstName.isEmpty ? "Mac Name" : "Mac Name (\(HomeGreeting.firstName))",
-                               isOn: greetingName(.mac))
-                        Toggle(customGreetingName.isEmpty ? "Custom Name…" : "Change Name… (\(customGreetingName))",
-                               isOn: greetingName(.custom))
-                        Toggle("No Name", isOn: greetingName(.none))
-                    }
-                    Picker("Greeting Position", selection: Binding(get: { greetingBelow },
-                                                                   set: { state.browserPreferences.homeGreetingBelow = $0 ? true : nil })) {
-                        Text("Above Search").tag(false)
-                        Text("Below Search").tag(true)
-                    }
-                }
-                Toggle("Quote of the Day", isOn: Binding(get: { showsQuote }, set: { state.browserPreferences.homeQuote = $0 ? true : nil }))
-            }
-            Picker("New Tabs Open", selection: Binding(get: { state.newTabMode }, set: { state.newTabMode = $0 })) {
-                ForEach(NewTabMode.allCases) { Text($0.name).tag($0) }
-            }
+    /// Customize, quietly in the page's corner: opens the interactive `HomeCustomizeCard`.
+    private func customizeButton(_ colors: Palette) -> some View {
+        Button {
+            docked?.onDismiss()
+            withAnimation(reduceMotion ? nil : .ikagoQuick) { showCustomize.toggle() }
         } label: {
-            HomeCornerButtonLabel(colors: colors)
+            HomeCornerButtonLabel(colors: colors, active: showCustomize)
         }
-        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+        .buttonStyle(SiteCardPressStyle(scale: 0.92))
         .help("Customize Ikago Home")
         .accessibilityLabel("Customize Ikago Home")
     }
@@ -596,19 +506,22 @@ private struct FolderPreview: View {
     }
 }
 
-/// Customize's button in Home's corner: a quiet round icon, filled on hover.
+/// Customize's button in Home's corner: a quiet round icon, filled on hover or while the panel is open.
 private struct HomeCornerButtonLabel: View {
     let colors: Palette
+    var active = false
     @State private var hovering = false
 
     var body: some View {
-        Image(systemName: "slider.horizontal.3").font(.system(size: 13, weight: .medium))
-            .foregroundStyle(hovering ? colors.text : colors.secondary)
+        Image(systemName: active ? "xmark" : "slider.horizontal.3")
+            .font(.system(size: active ? 11 : 13, weight: active ? .semibold : .medium))
+            .foregroundStyle(hovering || active ? colors.text : colors.secondary)
             .frame(width: 32, height: 32)
-            .homeFrosted(Circle(), colors: colors, tint: hovering ? 0.1 : 0.05)
+            .homeFrosted(Circle(), colors: colors, tint: active ? 0.14 : (hovering ? 0.1 : 0.05))
             .contentShape(Circle())
             .onHover { hovering = $0 }
             .animation(.ikagoQuick, value: hovering)
+            .animation(.ikagoQuick, value: active)
     }
 }
 

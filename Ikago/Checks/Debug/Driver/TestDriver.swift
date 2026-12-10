@@ -1083,7 +1083,9 @@ enum TestDriver {
             state.browserPreferences.homeQuote = parts.contains("quote") ? true : nil
             state.browserPreferences.homeShowsFavorites = parts.contains("nosections") ? false : nil
             state.browserPreferences.homeShowsFrequent = parts.contains("nosections") ? false : nil
-        case "greetingnameprompt":  // Customize ▸ Greeting Name ▸ Custom Name…'s editor, left open (screenshots); prints the field it opened with
+        case "homecustomize":  // on | off: open or close Ikago Home's Customize panel (screenshots)
+            NotificationCenter.default.post(name: .ikagoHomeCustomize, object: arg != "off")
+        case "greetingnameprompt":  // legacy greeting name editor, left open (screenshots); prints the field it opened with
             if let window = c.window { Task { await HomeGreeting.askName(in: window, state: state) } }
             try? await Task.sleep(for: .seconds(0.3))
             print("IKTEST greetingnameprompt open=\(c.chrome.textPrompt != nil) title=\(c.chrome.textPrompt?.title ?? "-") text=\(c.chrome.textPrompt?.text ?? "-") limit=\(c.chrome.textPrompt?.limit ?? 0)")
@@ -1177,8 +1179,9 @@ enum TestDriver {
         case "overlayactive": RailOverlayPanel.looksActiveForChecks = arg != "off"  // Magnify's islands drawn as in an active window
         case "railhover": state.browserPreferences.railHoverEffect = RailHoverEffect(rawValue: arg)  // magnify | expand | off
         case "savepage": c.chrome.showSavePage = arg != "off"  // Save Page's choices
-        case "printcard":  // off | [landscape+a4+headers+nobackgrounds+scale=75+pages=1-2]: the Print card, with those choices
-            if arg == "off" { c.chrome.showPrintPage = false; break }
+        case "printcard":  // off | save | [landscape+a4+headers+nobackgrounds+scale=75+pages=1-2]: the Print & Save card
+            if arg == "off" { c.chrome.showPrintPage = false; c.chrome.showSavePage = false; break }
+            if arg == "save" { c.savePageAs(nil); break }
             var options = PrintOptions()
             for word in arg.split(separator: "+").map(String.init) {
                 if word == "landscape" { options.layout.landscape = true }

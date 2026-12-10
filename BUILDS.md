@@ -8,8 +8,8 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 - **Common videos play in Chromium tabs, using your Mac's decoders.** Chromium tabs now play H.264, HEVC and AAC video and audio with the hardware decoders built into your Mac, for smoother playback and less battery use. The old "Translate X videos" setting is gone, since X's videos now just play.
 - **Faster Chromium tabs.** Pages in Chromium tabs run about 10% faster.
 - **Share your screen.** Video calls such as Google Meet can share a window or your whole screen: Ikago asks every time, then macOS lets you pick what to share.
-- **A print window of Ikago's own.** ⌘P now opens a Print card like Save Page: a preview of the pages on the left, and the printer, copies, pages, orientation, paper size, scale, backgrounds and headers and footers on the right. Save as PDF… saves exactly what the preview shows, and Show System Dialog… hands the same pages to macOS's print panel when you need a printer setting the card doesn't have.
-- **Choose the greeting's name.** With the greeting on, Customize ▸ Greeting Name lets you keep your Mac's first name, type a name of your own, or show the greeting with no name at all.
+- **Print and Save Page together.** ⌘P and ⌘S now open one unified Print & Save card: preview pages on the left with printer, copies, page range, orientation, paper size, scale, backgrounds, and headers and footers on the right — plus one-click Pages PDF and Single-Page PDF export, or switch to Save Page for Web Archive, HTML, text, and full-page images.
+- **A new Customize panel for Ikago Home.** Clicking the customize button now opens an interactive panel with visual background previews, section toggles, and an inline greeting editor where you can pick your Mac's name, type a custom name live, or hide it.
 
 ## 0.13.0 — 2026-12-09
 
