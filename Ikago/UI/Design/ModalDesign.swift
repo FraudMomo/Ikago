@@ -26,16 +26,20 @@ extension View {
         }
     }
 
-    /// A text field on a card: a quiet fill, no outline.
+    /// A text field on a card: a recessed native fill with a crisp hairline edge.
     func modalInput(_ colors: Palette) -> some View {
-        textFieldStyle(.plain).font(.system(size: 13))
+        let shape = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+        return textFieldStyle(.plain).font(.system(size: 13))
             .padding(.horizontal, 10).frame(height: 32)
-            .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(ModalMetrics.field(colors)))
+            .background(shape.fill(ModalMetrics.input(colors)))
+            .overlay(shape.strokeBorder(ModalMetrics.inputBorder(colors), lineWidth: 0.5).allowsHitTesting(false))
     }
 
-    /// A group of rows on a card (a login's username and password, a list of choices): a quiet fill, no outline.
+    /// A group of rows on a card (a login's username and password, inspector sections): tactile macOS grouped container.
     func modalInset(_ colors: Palette, radius: CGFloat = Radius.control) -> some View {
-        background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(ModalMetrics.field(colors)))
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        return background(shape.fill(ModalMetrics.inset(colors)))
+            .overlay(shape.strokeBorder(ModalMetrics.insetBorder(colors), lineWidth: 0.5).allowsHitTesting(false))
     }
 }
 
@@ -44,8 +48,13 @@ enum ModalMetrics {
     /// Small cards at the window's corner (save a password, a permission, an update): this wide.
     static let promptWidth: CGFloat = 340
     static let padding: CGFloat = 16
-    static func card(_ colors: Palette) -> Color { colors.isDark ? Color(hex: 0x262628) : .white }
-    static func field(_ colors: Palette) -> Color { colors.isDark ? Color.white.opacity(0.06) : Color.black.opacity(0.04) }
+    static func card(_ colors: Palette) -> Color { colors.isDark ? Color(hex: 0x222225) : Color(hex: 0xF5F5F7) }
+    static func field(_ colors: Palette) -> Color { colors.isDark ? Color.white.opacity(0.065) : Color.black.opacity(0.05) }
+    /// Grouped section surface: lifted frosted white in light mode, subtle raised tray in dark mode (macOS inspector look).
+    static func inset(_ colors: Palette) -> Color { colors.isDark ? Color.white.opacity(0.055) : Color.white.opacity(0.62) }
+    static func insetBorder(_ colors: Palette) -> Color { colors.isDark ? Color.white.opacity(0.085) : Color.black.opacity(0.075) }
+    static func input(_ colors: Palette) -> Color { colors.isDark ? Color.black.opacity(0.28) : Color.black.opacity(0.045) }
+    static func inputBorder(_ colors: Palette) -> Color { colors.isDark ? Color.white.opacity(0.1) : Color.black.opacity(0.1) }
 }
 
 extension Palette {
@@ -60,31 +69,56 @@ private struct ModalSurface: ViewModifier {
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        surfaced(content, shape: shape)
+        let isGlass = colors.glassCards && !reduceTransparency
+        surfaced(content, shape: shape, isGlass: isGlass)
+            .overlay {
+                if !isGlass {
+                    shape.inset(by: 0.5)
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [.white.opacity(colors.isDark ? 0.16 : 0.85), .white.opacity(colors.isDark ? 0.02 : 0.15)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            ),
+                            lineWidth: 0.75
+                        )
+                        .allowsHitTesting(false)
+                }
+            }
+            .overlay {
+                if !isGlass {
+                    shape.strokeBorder(Color.black.opacity(colors.isDark ? 0.55 : 0.12), lineWidth: 0.5)
+                        .allowsHitTesting(false)
+                }
+            }
             .background {
-                CardShadow(shape: shape, color: .black.opacity(colors.isDark ? 0.45 : 0.14), radius: 28, y: 14)
-                CardShadow(shape: shape, color: .black.opacity(colors.isDark ? 0.25 : 0.06), radius: 6, y: 3)
-                CardShadow(shape: shape, color: .black.opacity(colors.isDark ? 0.35 : 0.08), radius: 1, y: 0.5)
+                CardShadow(shape: shape, color: .black.opacity(colors.isDark ? 0.56 : 0.2), radius: 38, y: 18)
+                CardShadow(shape: shape, color: .black.opacity(colors.isDark ? 0.34 : 0.09), radius: 10, y: 5)
+                CardShadow(shape: shape, color: .black.opacity(colors.isDark ? 0.48 : 0.12), radius: 1.5, y: 0.5)
             }
     }
 
-    /// Liquid Glass tinted with the card's color at the Everywhere level: it draws its own edge, so there is no line of ours
-    /// on it. Opaque below it or with Reduce Transparency, with a faint light edge from above on dark cards.
-    @ViewBuilder private func surfaced(_ content: Content, shape: RoundedRectangle) -> some View {
-        if colors.glassCards && !reduceTransparency {
-            content.glassEffect(.regular.tint(ModalMetrics.card(colors).opacity(colors.isDark ? 0.5 : 0.55)), in: shape)
+    /// Liquid Glass at Everywhere (genuine optical refraction and Apple's glass rim, tinted enough to stay crisp and
+    /// weighty over busy pages); heavy native `.thickMaterial` frost below Everywhere; solid only under Reduce Transparency.
+    @ViewBuilder private func surfaced(_ content: Content, shape: RoundedRectangle, isGlass: Bool) -> some View {
+        if reduceTransparency {
+            content.background(shape.fill(ModalMetrics.card(colors)))
+        } else if isGlass {
+            content.glassEffect(.regular.tint(ModalMetrics.card(colors).opacity(colors.isDark ? 0.48 : 0.58)), in: shape)
         } else {
-            content
-                .background(shape.fill(ModalMetrics.card(colors)))
-                .softEdge(shape, colors)
+            content.background {
+                shape.fill(.thickMaterial)
+                    .environment(\.colorScheme, colors.isDark ? .dark : .light)
+                    .overlay(shape.fill(ModalMetrics.card(colors).opacity(colors.isDark ? 0.55 : 0.68)))
+            }
         }
     }
 }
 
-/// The dim behind a modal: the page steps back without vanishing.
+/// The dim behind a modal: the page steps back so the floating sheet commands focus.
 struct ModalBackdrop: View {
     let isDark: Bool
-    var body: some View { Color.black.opacity(isDark ? 0.35 : 0.16) }
+    var body: some View { Color.black.opacity(isDark ? 0.42 : 0.22) }
 }
 
 /// The top of a prompt card: an icon on a quiet tile, the title and a line under it, and Close.

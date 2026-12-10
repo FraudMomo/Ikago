@@ -4,10 +4,12 @@ import SwiftUI
 /// The site card's building blocks: grouped sections, native pop-up menus, and controls that answer a press.
 
 extension View {
-    /// The card's grouped section: a quiet fill, no outline.
+    /// The card's grouped section: tactile frosted container with a crisp hairline edge.
     func siteCard(_ colors: Palette) -> some View {
         let shape = RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-        return background(shape.fill(ModalMetrics.field(colors))).clipShape(shape)
+        return background(shape.fill(ModalMetrics.inset(colors)))
+            .overlay(shape.strokeBorder(ModalMetrics.insetBorder(colors), lineWidth: 0.5).allowsHitTesting(false))
+            .clipShape(shape)
     }
 }
 
