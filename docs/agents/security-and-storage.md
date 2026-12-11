@@ -67,10 +67,19 @@
   Logins saved here and not yet in Apple Passwords are `unexported`; `awaitingExport` is those not set aside by Ignore
   This Time (`Login.exportIgnored`, sealed in the vault file, never in defaults). The blue dots (Passwords, and its Saved
   tab through `SettingsBadges`) and the weekly reminder read `awaitingExport`. A changed password is a new login, so it
-  asks again; Export All and Choose still use `unexported`. The exported CSV is owned by `PasswordExportHandoff`, not the
-  Settings view: it is erased when Ikago is active again after the file's access time moved (Passwords read it; only
-  then are its logins marked exported), after ten minutes, on Cancel and at quit. Never erase while Ikago is still in
-  the background: the erase writes zeros first, which would land under an import still reading.
+  asks again; Export New uses `unexported`, while Export All (when caught up, or in the menu) sends every login so
+  Apple Passwords can catch any missed ones and skip duplicates automatically. Signed builds with Developer ID
+  provisioning profiles (`scripts/package_app.py`, `.profiles/`) embed `IkagoCredentialProvider.appex`
+  (`CredentialProvider/`, `com.apple.developer.authentication-services.autofill-credential-provider` plus
+  `com.apple.application-identifier` and `com.apple.developer.team-identifier` on both app and extension) and hand
+  logins directly to Apple Passwords via macOS 26 `ASCredentialExportManager` (`PasswordCredentialExchange`), writing
+  no file to disk. Ad hoc debug builds fall back to CSV export owned by `PasswordExportHandoff`, not the Settings view:
+  it stays until the person clicks Imported, Erase File (`complete`, which marks its logins exported), clicks Cancel
+  (`cancel`), after ten minutes (`expire`), or at quit. Never auto-erase from file access time: Spotlight, Finder,
+  QuickLook and iCloud Drive read newly written files on their own and deleted the export before Passwords could import
+  it. Settings ▸ Passwords ▸ Saved (`PasswordSettingsSection`, `PasswordDetailView`) lets the person inspect, reveal
+  (Touch ID per reveal, 30s auto-hide and clear on resign-active/disappear), copy (concealed/transient pasteboard with
+  60s auto-clear), add, edit (`PasswordVault.update`), and delete (with confirmation) saved logins.
 - **Extensions.** Web Store packages are verified by `CRXVerifier` before unpacking. `ExtensionAccess` decides
   per-site access on both engines, and `ExtensionSync` keeps Web Store extensions in step between them. Safari
   extensions are found (`SafariExtensionScanner`), never added by themselves.

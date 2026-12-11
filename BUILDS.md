@@ -5,6 +5,9 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 
 ## Unreleased
 
+- **Export passwords straight to Apple Passwords.** Exporting from Settings ▸ Passwords now hands logins directly to Apple Passwords through macOS's built-in sheet—no plain-text `.csv` file on disk and no manual import step. You can also export all saved passwords at any time to catch any missed ones; Apple Passwords skips duplicates automatically.
+- **View, copy, add, edit, and delete saved passwords.** Settings ▸ Passwords ▸ Saved now lets you click any login to inspect it, reveal or securely copy its password after Touch ID (auto-hiding after 30 seconds and clearing the clipboard after 60 seconds), add new logins with a strong-password generator, edit existing ones, and delete with confirmation.
+
 ## 0.14.0 — 2026-12-10
 
 - **Common videos play in Chromium tabs, using your Mac's decoders.** Chromium tabs now play H.264, HEVC and AAC video and audio with the hardware decoders built into your Mac, for smoother playback and less battery use. The old "Translate X videos" setting is gone, since X's videos now just play.

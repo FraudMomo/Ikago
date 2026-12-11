@@ -71,16 +71,118 @@ def team_id(identity):
     return match.group(1) if match else None
 
 
-def with_app_group(entitlements, team):
+def with_app_group(entitlements, team, extra=None):
     """Adds the team-prefixed app group whose container macOS locks to this team (ProtectedStorage)."""
-    if not team:
+    if not team and not extra:
         return entitlements
     values = plistlib.loads(Path(entitlements).read_bytes())
-    values['com.apple.security.application-groups'] = [f'{team}.{BUNDLE_ID}']
-    out = ROOT/'out'/f'{Path(entitlements).stem}-{team}.entitlements'
+    if team:
+        values['com.apple.security.application-groups'] = [f'{team}.{BUNDLE_ID}']
+    if extra:
+        values.update(extra)
+    suffix = f'-{team}' if team else ''
+    if extra:
+        suffix += '-cxp'
+    out = ROOT/'out'/f'{Path(entitlements).stem}{suffix}.entitlements'
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(plistlib.dumps(values))
     return out
+
+
+def find_provisioning_profile(bundle_id, team):
+    """Finds a matching macOS provisioning profile with the AutoFill Credential Provider capability."""
+    if not team:
+        return None
+    target_app_id = f'{team}.{bundle_id}'
+    roots = [
+        ROOT/'.profiles',
+        Path.home()/'Downloads',
+        Path.home()/'Library/Developer/Xcode/UserData/Provisioning Profiles',
+        Path.home()/'Library/MobileDevice/Provisioning Profiles',
+    ]
+    candidates = []
+    for folder in roots:
+        if not folder.is_dir():
+            continue
+        for ext in ('*.provisionprofile', '*.mobileprovision'):
+            candidates.extend(folder.glob(ext))
+    best = None
+    for path in sorted(candidates, key=lambda p: p.stat().st_mtime, reverse=True):
+        decoded = subprocess.run(['security', 'cms', '-D', '-i', str(path)], capture_output=True).stdout
+        if not decoded:
+            continue
+        try:
+            profile = plistlib.loads(decoded)
+        except Exception:
+            continue
+        ent = profile.get('Entitlements', {})
+        app_id = ent.get('com.apple.application-identifier') or ent.get('application-identifier')
+        if app_id == target_app_id and ent.get('com.apple.developer.authentication-services.autofill-credential-provider'):
+            best = path
+            break
+    return best
+
+
+def embed_credential_provider(app, identity, team):
+    """Embeds IkagoCredentialProvider.appex when matching provisioning profiles are present."""
+    plug_in = app/'Contents/PlugIns/IkagoCredentialProvider.appex'
+    main_profile_dst = app/'Contents/embedded.provisionprofile'
+    shutil.rmtree(plug_in, ignore_errors=True)
+    main_profile_dst.unlink(missing_ok=True)
+    if identity == '-' or not team:
+        return False
+    ext_bundle_id = f'{BUNDLE_ID}.credential-provider'
+    main_profile = find_provisioning_profile(BUNDLE_ID, team)
+    ext_profile = find_provisioning_profile(ext_bundle_id, team)
+    if not main_profile or not ext_profile:
+        return False
+    ext_contents = plug_in/'Contents'
+    (ext_contents/'MacOS').mkdir(parents=True, exist_ok=True)
+    subprocess.run([
+        'xcrun', 'swiftc', '-module-cache-path', str(ROOT/'out/ModuleCache'), '-swift-version', '6', '-O',
+        '-target', 'arm64-apple-macos26.0', '-application-extension',
+        '-module-name', 'IkagoCredentialProvider',
+        '-Xlinker', '-e', '-Xlinker', '_NSExtensionMain',
+        '-framework', 'Foundation', '-framework', 'AppKit', '-framework', 'AuthenticationServices',
+        '-o', str(ext_contents/'MacOS/IkagoCredentialProvider'),
+        str(ROOT/'CredentialProvider/CredentialProviderViewController.swift'),
+    ], check=True)
+    (ext_contents/'Info.plist').write_bytes(plistlib.dumps({
+        'CFBundleDevelopmentRegion': 'en',
+        'CFBundleDisplayName': 'Ikago Passwords',
+        'CFBundleExecutable': 'IkagoCredentialProvider',
+        'CFBundleIdentifier': ext_bundle_id,
+        'CFBundleInfoDictionaryVersion': '6.0',
+        'CFBundleName': 'IkagoCredentialProvider',
+        'CFBundlePackageType': 'XPC!',
+        'CFBundleShortVersionString': VERSION,
+        'CFBundleVersion': BUILD,
+        'LSMinimumSystemVersion': '26.0',
+        'NSExtension': {
+            'NSExtensionPointIdentifier': 'com.apple.authentication-services-credential-provider-ui',
+            'NSExtensionPrincipalClass': 'CredentialProviderViewController',
+            'NSExtensionAttributes': {
+                'ASCredentialProviderExtensionCapabilities': {
+                    'ProvidesPasswords': True,
+                    'SupportsCredentialExchange': True,
+                    'SupportedCredentialExchangeVersions': ['1.0'],
+                },
+            },
+        },
+    }))
+    shutil.copy2(ext_profile, ext_contents/'embedded.provisionprofile')
+    ext_entitlements = ROOT/'out'/f'credential-provider-{team}.entitlements'
+    ext_entitlements.parent.mkdir(parents=True, exist_ok=True)
+    ext_entitlements.write_bytes(plistlib.dumps({
+        'com.apple.security.app-sandbox': True,
+        'com.apple.developer.authentication-services.autofill-credential-provider': True,
+        'com.apple.application-identifier': f'{team}.{ext_bundle_id}',
+        'com.apple.developer.team-identifier': team,
+    }))
+    sign(plug_in, identity, ext_entitlements)
+    shutil.copy2(main_profile, main_profile_dst)
+    print(f'Embedded Credential Exchange extension ({ext_bundle_id})')
+    return True
 
 
 def sign_bundle(app, framework, identity, entitlements):
@@ -99,14 +201,22 @@ def sign_bundle(app, framework, identity, entitlements):
     restricted = ROOT/('CEF/helper-restricted.entitlements' if identity != '-' else 'CEF/helper-restricted-development.entitlements')
     # Helpers read and write the Chromium profiles, so they need the same group as the app.
     team = team_id(identity)
-    entitlements, restricted = with_app_group(entitlements, team), with_app_group(restricted, team)
+    has_cxp = embed_credential_provider(app, identity, team)
+    app_extra = {
+        'com.apple.developer.authentication-services.autofill-credential-provider': True,
+        'com.apple.application-identifier': f'{team}.{BUNDLE_ID}',
+        'com.apple.developer.team-identifier': team,
+    } if has_cxp else None
+    app_entitlements = with_app_group(entitlements, team, extra=app_extra)
+    helper_entitlements = with_app_group(entitlements, team)
+    restricted = with_app_group(restricted, team)
     for helper in (app/'Contents/Frameworks').glob('Ikago Helper*.app'):
         # Only the base helper hosts Chromium's capture service; the others never need the devices.
-        sign(helper, identity, entitlements if helper.name == 'Ikago Helper.app' else restricted)
+        sign(helper, identity, helper_entitlements if helper.name == 'Ikago Helper.app' else restricted)
     # The stdio bridge for agents that only start local programs (AgentBridge/): no entitlements.
     if (app/'Contents/Helpers/ikago-mcp').exists():
         sign(app/'Contents/Helpers/ikago-mcp', identity)
-    sign(app, identity, entitlements)
+    sign(app, identity, app_entitlements)
 
 
 def package_cef_locales(framework, source_framework):

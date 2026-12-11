@@ -159,6 +159,35 @@ final class PasswordVault {
         return count
     }
 
+    /// Updates an existing login in place, re-encrypting the password to bind any changed site or username.
+    /// If the site, username or password changed, marks the login as needing export to Apple Passwords again.
+    func update(_ id: UUID, url: String, title: String?, username: String, password: String) throws {
+        try requireReadable()
+        let site = Self.site(URL(string: url)?.host ?? url)
+        guard !site.isEmpty else { throw Failure(errorDescription: "Enter a website address.") }
+        guard !password.isEmpty else { throw Failure(errorDescription: "Enter a password.") }
+        guard let index = logins.firstIndex(where: { $0.id == id }) else {
+            throw Failure(errorDescription: "This password is no longer saved.")
+        }
+        let previous = logins[index]
+        let publicKey = try vaultPublicKey()
+        let cleanTitle = title?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let secret = try Self.encrypt(password, to: publicKey, site: site, username: username)
+        let print = try? SealedStorage.fingerprint(Self.fingerprintText(site: site, username: username, password: password))
+        let unchanged = previous.fingerprint != nil && previous.fingerprint == print
+        var updated = logins
+        var edited = Login(id: id, site: site, title: cleanTitle?.isEmpty == false ? cleanTitle : nil,
+                           username: username, secret: secret, created: previous.created,
+                           lastUsed: previous.lastUsed, fingerprint: print)
+        edited.savedHere = unchanged ? previous.savedHere : true
+        edited.exported = unchanged ? previous.exported : nil
+        edited.exportIgnored = unchanged ? previous.exportIgnored : nil
+        updated[index] = edited
+        // Avoid duplicate entries if renamed onto an existing (site, username) pair.
+        updated.removeAll { $0.id != id && $0.site == site && $0.username == username }
+        try save(updated)
+    }
+
     func delete(_ ids: Set<UUID>) throws {
         try requireReadable()
         try save(logins.filter { !ids.contains($0.id) })

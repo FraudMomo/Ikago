@@ -1,9 +1,9 @@
-import AppKit
 import Foundation
 
-/// The file of passwords waiting for Apple Passwords to import it, erased without the person asking: as soon as they
-/// come back to Ikago after Passwords has read it (the logins then count as exported), after ten minutes whatever
-/// happened, and when Ikago quits. It lives here, not in Settings, so leaving the page never leaves the file behind.
+/// The file of passwords waiting for Apple Passwords to import it, owned here rather than in Settings so leaving the
+/// page never leaves a plain-text copy behind. Erased when the person confirms they imported it (`complete`), on
+/// `cancel`, after ten minutes (`expire`), or when Ikago quits. Never guesses from file access time: Spotlight, Finder,
+/// QuickLook and iCloud Drive read newly saved files on their own, which erased the file before Passwords could import it.
 @MainActor
 @Observable
 final class PasswordExportHandoff {
@@ -15,72 +15,55 @@ final class PasswordExportHandoff {
     private(set) var outcome: String?
 
     @ObservationIgnored private var logins: Set<UUID> = []
-    /// When the file was last read as it was written: a later time means something (Passwords) read it since.
-    @ObservationIgnored private var writtenAccess: timespec?
-    @ObservationIgnored private var returning: NSObjectProtocol?
     @ObservationIgnored private var deadline: Task<Void, Never>?
     private static let wait: Duration = .seconds(10 * 60)
 
-    /// Watches `url`, just written with `logins`, until it is imported or its time is up.
+    /// Watches `url`, just written with `logins`, until the person confirms import, cancels, or its time is up.
     func hand(_ url: URL, logins: Set<UUID>) {
-        if file != nil { finish(force: true) }
+        if file != nil { expire() }
         file = url
         self.logins = logins
-        writtenAccess = Self.accessTime(url)
         outcome = nil
-        returning = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { PasswordExportHandoff.shared.finish(force: false) }
-        }
         deadline = Task { [weak self] in
             try? await Task.sleep(for: Self.wait)
             guard !Task.isCancelled else { return }
-            self?.finish(force: true)
+            self?.expire()
         }
+    }
+
+    /// Marks the logins as exported and erases the plain-text file.
+    func complete() {
+        finish(imported: true, erasedMessage: "Exported. Ikago erased the file.")
     }
 
     /// Erases the file now and counts nothing as exported.
     func cancel() {
-        guard file != nil else { return }
-        logins = []
-        finish(force: true, cancelled: true)
+        finish(imported: false, erasedMessage: "Cancelled. The file was erased.")
     }
 
-    /// Erases the file once it has been read (or now, with `force`), counting its logins as exported if it was read.
-    func finish(force: Bool, cancelled: Bool = false) {
+    /// Erases an abandoned file (timeout or app quit) without counting its logins as exported.
+    func expire() {
+        finish(imported: false, erasedMessage: "Not imported in time, so Ikago erased the file.")
+    }
+
+    private func finish(imported: Bool, erasedMessage: String) {
         guard let url = file else { return }
-        let read = !cancelled && wasRead(url)
-        guard read || force else { return }
-        if read { try? PasswordVault.shared.markExported(logins) }
+        if imported { try? PasswordVault.shared.markExported(logins) }
         do {
             try PasswordImport.erase(url)
-            outcome = cancelled ? "Cancelled. The file was erased."
-                : read ? "Exported. Ikago erased the file." : "Not imported in time, so Ikago erased the file."
+            outcome = erasedMessage
         } catch {
             outcome = FileManager.default.fileExists(atPath: url.path)
-                ? "The file couldn’t be erased; delete “\(url.lastPathComponent)” yourself." : nil
+                ? "The file couldn’t be erased; delete “\(url.lastPathComponent)” yourself."
+                : (imported ? "Exported." : nil)
         }
         stop()
     }
 
     private func stop() {
-        if let returning { NotificationCenter.default.removeObserver(returning) }
-        returning = nil
         deadline?.cancel()
         deadline = nil
         file = nil
         logins = []
-        writtenAccess = nil
-    }
-
-    private func wasRead(_ url: URL) -> Bool {
-        guard let before = writtenAccess, let now = Self.accessTime(url) else { return false }
-        return (now.tv_sec, now.tv_nsec) > (before.tv_sec, before.tv_nsec)
-    }
-
-    /// The file's last access time: reading a file moves it on.
-    private static func accessTime(_ url: URL) -> timespec? {
-        var info = stat()
-        guard lstat(url.path, &info) == 0 else { return nil }
-        return info.st_atimespec
     }
 }

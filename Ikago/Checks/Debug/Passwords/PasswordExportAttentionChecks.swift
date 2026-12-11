@@ -52,24 +52,28 @@ enum PasswordExportAttentionChecks {
         save("four.test", "di", "fourth secret 4")
         check(dots().saved, "a later new login shows the dots")
 
-        // The exported file erases itself once read: not before, and the logins count as exported only if it was read.
+        // The exported file waits until confirmed, cancelled, or expired; an outside read (Spotlight, Finder, iCloud) must not erase it.
         let handoff = PasswordExportHandoff.shared
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("ikago-export-check-\(UUID().uuidString).csv")
         FileManager.default.createFile(atPath: file.path, contents: Data("Title,URL\n".utf8))
         handoff.hand(file, logins: Set(vault.unexported.map(\.id)))
-        try? await Task.sleep(for: .milliseconds(20))
-        handoff.finish(force: false)
-        check(FileManager.default.fileExists(atPath: file.path) && handoff.file != nil, "an unread export file waits")
         _ = try? Data(contentsOf: file)
-        handoff.finish(force: false)
+        check(FileManager.default.fileExists(atPath: file.path) && handoff.file == file && vault.unexported.count == 1,
+              "reading the file outside Ikago leaves it in place until confirmed")
+        handoff.complete()
         check(!FileManager.default.fileExists(atPath: file.path) && handoff.file == nil && vault.unexported.isEmpty,
-              "once read, coming back erases it and counts its logins as exported")
+              "confirming import erases the file and counts its logins as exported")
         save("five.test", "ed", "fifth secret 5")
         let other = FileManager.default.temporaryDirectory.appendingPathComponent("ikago-export-check-\(UUID().uuidString).csv")
         FileManager.default.createFile(atPath: other.path, contents: Data("Title,URL\n".utf8))
         handoff.hand(other, logins: Set(vault.unexported.map(\.id)))
         handoff.cancel()
         check(!FileManager.default.fileExists(atPath: other.path) && vault.unexported.count == 1, "Cancel erases it and exports nothing")
+        let expired = FileManager.default.temporaryDirectory.appendingPathComponent("ikago-export-check-\(UUID().uuidString).csv")
+        FileManager.default.createFile(atPath: expired.path, contents: Data("Title,URL\n".utf8))
+        handoff.hand(expired, logins: Set(vault.unexported.map(\.id)))
+        handoff.expire()
+        check(!FileManager.default.fileExists(atPath: expired.path) && vault.unexported.count == 1, "timeout or quit erases it and exports nothing")
         print("IKTEST passwordexportchecks \(failures == 0 ? "PASS" : "FAIL") failures=\(failures)")
     }
 }

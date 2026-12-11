@@ -40,6 +40,7 @@ google-api-key
 *.certSigningRequest
 *.mobileprovision
 *.provisionprofile
+.profiles/
 
 # Local planning notes
 TODO.md

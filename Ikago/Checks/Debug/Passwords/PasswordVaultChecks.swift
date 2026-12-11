@@ -44,7 +44,18 @@ enum PasswordVaultChecks {
         _ = try? reopened.add([.init(url: "https://example.com", title: nil, username: "ana@example.com", password: "changed 4")])
         let replaced = reopened.matches(for: "example.com").filter { $0.username == "ana@example.com" }
         check(replaced.count == 1, "importing the same login again replaces it")
-        if let login = replaced.first { check((try? await reopened.password(for: login, reason: "check")) == "changed 4", "the replaced password is the new one") }
+        if let login = replaced.first {
+            check((try? await reopened.password(for: login, reason: "check")) == "changed 4", "the replaced password is the new one")
+            try? reopened.markExported([login.id])
+            try? reopened.update(login.id, url: "https://edited.example.com", title: "Edited", username: "ana+new@example.com", password: "edited secret 9")
+            let reloaded = PasswordVault(directory: directory, usesTestKey: true)
+            reloaded.loadIfNeeded(force: true)
+            let edited = reloaded.logins.first { $0.id == login.id }
+            let decrypted = edited == nil ? nil : try? await reloaded.password(for: edited!, reason: "check")
+            check(edited?.site == "edited.example.com" && edited?.title == "Edited" && edited?.username == "ana+new@example.com"
+                  && decrypted == "edited secret 9" && edited?.exported == nil && edited?.savedHere == true,
+                  "updating a login re-encrypts with the new site and username and marks it for export")
+        }
 
         // A password moved to another site's entry doesn't decrypt there.
         if var forged = reopened.matches(for: "other.test").first, let donor = reopened.matches(for: "example.com").first {

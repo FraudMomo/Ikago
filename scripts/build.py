@@ -42,7 +42,7 @@ def compile_swift(app, flavor, threads):
             '-target', 'arm64-apple-macos26.0', '-I', str(ROOT/'CEF/Bridge'), '-I', str(cef_build(flavor)),
             '-L', str(cef_build(flavor)), '-lIKCEFBridge', '-L', str(cef_build(flavor)/'libcef_dll_wrapper'), '-lcef_dll_wrapper',
             '-lc++', '-Xlinker', '-ObjC', '-framework', 'AppKit', '-framework', 'WebKit', '-framework', 'Security',
-            '-framework', 'CoreAudio', '-framework', 'AVFoundation',
+            '-framework', 'AuthenticationServices', '-framework', 'CoreAudio', '-framework', 'AVFoundation',
             '-F', str(ROOT/'.sparkle/Sparkle'), '-framework', 'Sparkle', '-Xlinker', '-rpath', '-Xlinker', '@executable_path/../Frameworks', '-o', str(app/'Contents/MacOS/Ikago'), *map(str, sorted(snapshot.rglob('*.swift')))]
 
 

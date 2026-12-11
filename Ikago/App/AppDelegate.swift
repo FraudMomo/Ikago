@@ -247,7 +247,7 @@ final class AppDelegate: NSObject, IKCEFApplicationDelegate {
 
     private func beginQuit(_ sender: NSApplication) {
         DownloadCenter.shared.saveNow()
-        PasswordExportHandoff.shared.finish(force: true)
+        PasswordExportHandoff.shared.expire()
         let quit = {
             EngineCookieSync.exportIfSwitching(state: self.state) {
                 WebProfiles.flushCookies {
