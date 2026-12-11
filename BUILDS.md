@@ -5,6 +5,8 @@ What changed in each release of Ikago, newest first. Add changes under **Unrelea
 
 ## Unreleased
 
+## 0.14.1 — 2026-12-11
+
 - **Export passwords straight to Apple Passwords.** Exporting from Settings ▸ Passwords now hands logins directly to Apple Passwords through macOS's built-in sheet—no plain-text `.csv` file on disk and no manual import step. You can also export all saved passwords at any time to catch any missed ones; Apple Passwords skips duplicates automatically.
 - **View, copy, add, edit, and delete saved passwords.** Settings ▸ Passwords ▸ Saved now lets you click any login to inspect it, reveal or securely copy its password after Touch ID (auto-hiding after 30 seconds and clearing the clipboard after 60 seconds), add new logins with a strong-password generator, edit existing ones, and delete with confirmation.
 
